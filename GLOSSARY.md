@@ -9,11 +9,11 @@ The one company this library serves. Every **Employee**, **Workspace**, and **Do
 _Avoid_: Tenant, customer, account
 
 **Employee**:
-A person who belongs to the **Organization**, possibly to no **Workspace**. An **Administrator** creates the account, may set the password, and may disable it so the person can no longer sign in.
+A person who belongs to the **Organization**, possibly to no **Workspace**. An **Administrator** creates the account, may set the password, and may disable it so the person can no longer sign in. Disabling keeps the person's **Workspace** memberships and **Document**s; an **Administrator** can re-enable the account later.
 _Avoid_: User, member, staff
 
 **Administrator**:
-An **Employee** who manages accounts and **Workspace** membership, and who can read, change, or delete any **Document** without belonging to its **Workspace**. The first is created when the **Organization** is set up; others may be appointed or dismissed, but the last cannot be dismissed or disabled.
+An **Employee** who manages accounts and **Workspace** membership, and who can read, change, or delete any **Document** without belonging to its **Workspace**. The first is created when the **Organization** is set up; others may be appointed or dismissed, but the last cannot be dismissed or disabled. An **Administrator** cannot dismiss or disable themself; another **Administrator** must do it.
 _Avoid_: Admin, owner, superuser
 
 **Workspace**:
