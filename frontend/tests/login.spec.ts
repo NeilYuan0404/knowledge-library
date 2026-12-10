@@ -1,8 +1,8 @@
 import { expect, type Page, test } from "@playwright/test"
-import { firstSuperuser, firstSuperuserPassword } from "./config.ts"
-import { createUser } from "./utils/accountsApi.ts"
+import { firstAdministrator, firstAdministratorPassword } from "./config.ts"
+import { createEmployee } from "./utils/accountsApi.ts"
+import { logInEmployee, submitLoginForm } from "./utils/employee.ts"
 import { randomEmail, randomPassword } from "./utils/random.ts"
-import { logInUser, submitLoginForm } from "./utils/user.ts"
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
@@ -42,7 +42,7 @@ for (const path of [
 test("Log in with valid email and password ", async ({ page }) => {
   await page.goto("/login")
 
-  await submitLoginForm(page, firstSuperuser, firstSuperuserPassword)
+  await submitLoginForm(page, firstAdministrator, firstAdministratorPassword)
 
   await page.waitForURL("/")
 
@@ -54,7 +54,7 @@ test("Log in with valid email and password ", async ({ page }) => {
 test("Log in with invalid email", async ({ page }) => {
   await page.goto("/login")
 
-  await submitLoginForm(page, "invalidemail", firstSuperuserPassword)
+  await submitLoginForm(page, "invalidemail", firstAdministratorPassword)
 
   await expect(page.getByText("Invalid email address")).toBeVisible()
 })
@@ -63,25 +63,27 @@ test("Log in with invalid password", async ({ page }) => {
   const password = randomPassword()
 
   await page.goto("/login")
-  await submitLoginForm(page, firstSuperuser, password)
+  await submitLoginForm(page, firstAdministrator, password)
 
   await expect(page.getByText("Incorrect email or password")).toBeVisible()
 })
 
 test("Log in with unknown email shows the same error", async ({ page }) => {
   await page.goto("/login")
-  await submitLoginForm(page, randomEmail(), firstSuperuserPassword)
+  await submitLoginForm(page, randomEmail(), firstAdministratorPassword)
 
   await expect(page.getByText("Incorrect email or password")).toBeVisible()
 })
 
 test("Session survives a page reload", async ({ page }) => {
-  await logInUser(page, firstSuperuser, firstSuperuserPassword)
+  await logInEmployee(page, firstAdministrator, firstAdministratorPassword)
 
   await page.reload()
 
   await expect(page).toHaveURL("/")
-  await expect(page.getByTestId("user-menu")).toContainText(firstSuperuser)
+  await expect(page.getByTestId("employee-menu")).toContainText(
+    firstAdministrator,
+  )
 })
 
 test("Next Employee to log in does not see the previous Employee's data", async ({
@@ -89,27 +91,27 @@ test("Next Employee to log in does not see the previous Employee's data", async 
 }) => {
   const email = randomEmail()
   const password = randomPassword()
-  await createUser({ email, password })
-  await logInUser(page, firstSuperuser, firstSuperuserPassword)
-  await expect(page.getByRole("link", { name: "Admin" })).toBeVisible()
-  await page.getByTestId("user-menu").click()
+  await createEmployee({ email, password })
+  await logInEmployee(page, firstAdministrator, firstAdministratorPassword)
+  await expect(page.getByRole("link", { name: "Employees" })).toBeVisible()
+  await page.getByTestId("employee-menu").click()
   await page.getByRole("menuitem", { name: "Log out" }).click()
   await page.waitForURL("/login")
 
   // Keep the new Employee's own data from arriving, so anything shown is left over
-  await page.route("**/api/v1/users/me", () => {})
+  await page.route("**/api/v1/employees/me", () => {})
   await submitLoginForm(page, email, password)
   await page.waitForURL("/")
 
   await expect(page.getByRole("link", { name: "Dashboard" })).toBeVisible()
-  await expect(page.getByText(firstSuperuser)).toHaveCount(0)
-  await expect(page.getByRole("link", { name: "Admin" })).toHaveCount(0)
+  await expect(page.getByText(firstAdministrator)).toHaveCount(0)
+  await expect(page.getByRole("link", { name: "Employees" })).toHaveCount(0)
 })
 
 test("Successful log out", async ({ page }) => {
   await page.goto("/login")
 
-  await submitLoginForm(page, firstSuperuser, firstSuperuserPassword)
+  await submitLoginForm(page, firstAdministrator, firstAdministratorPassword)
 
   await page.waitForURL("/")
 
@@ -117,15 +119,15 @@ test("Successful log out", async ({ page }) => {
     page.getByText("Welcome back, nice to see you again!"),
   ).toBeVisible()
 
-  await page.getByTestId("user-menu").click()
+  await page.getByTestId("employee-menu").click()
   await page.getByRole("menuitem", { name: "Log out" }).click()
   await page.waitForURL("/login")
 })
 
-test("Logged-out user cannot access protected routes", async ({ page }) => {
+test("Logged-out employee cannot access protected routes", async ({ page }) => {
   await page.goto("/login")
 
-  await submitLoginForm(page, firstSuperuser, firstSuperuserPassword)
+  await submitLoginForm(page, firstAdministrator, firstAdministratorPassword)
 
   await page.waitForURL("/")
 
@@ -133,7 +135,7 @@ test("Logged-out user cannot access protected routes", async ({ page }) => {
     page.getByText("Welcome back, nice to see you again!"),
   ).toBeVisible()
 
-  await page.getByTestId("user-menu").click()
+  await page.getByTestId("employee-menu").click()
   await page.getByRole("menuitem", { name: "Log out" }).click()
   await page.waitForURL("/login")
 

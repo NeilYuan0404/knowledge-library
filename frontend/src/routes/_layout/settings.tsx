@@ -1,17 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-import ChangePassword from "@/components/UserSettings/ChangePassword"
-import UserInformation from "@/components/UserSettings/UserInformation"
+import ChangePassword from "@/components/EmployeeSettings/ChangePassword"
+import EmployeeInformation from "@/components/EmployeeSettings/EmployeeInformation"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import useAuth from "@/hooks/useAuth"
 
 const tabsConfig = [
-  { value: "my-profile", title: "My profile", component: UserInformation },
+  { value: "my-profile", title: "My profile", component: EmployeeInformation },
   { value: "password", title: "Password", component: ChangePassword },
 ]
 
 export const Route = createFileRoute("/_layout/settings")({
-  component: UserSettings,
+  component: EmployeeSettings,
   head: () => ({
     meta: [
       {
@@ -21,17 +21,17 @@ export const Route = createFileRoute("/_layout/settings")({
   }),
 })
 
-function UserSettings() {
-  const { user: currentUser } = useAuth()
+function EmployeeSettings() {
+  const { employee: currentEmployee } = useAuth()
 
-  if (!currentUser) {
+  if (!currentEmployee) {
     return null
   }
 
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">User Settings</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Employee Settings</h1>
         <p className="text-muted-foreground">
           Manage your account settings and preferences
         </p>

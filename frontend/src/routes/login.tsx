@@ -84,7 +84,7 @@ function Login() {
                   <FormControl>
                     <Input
                       data-testid="email-input"
-                      placeholder="user@example.com"
+                      placeholder="employee@example.com"
                       type="email"
                       {...field}
                     />

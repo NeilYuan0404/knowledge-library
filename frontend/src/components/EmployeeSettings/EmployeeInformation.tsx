@@ -4,7 +4,7 @@ import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
-import { UsersService, type UserUpdateMe } from "@/client"
+import { EmployeesService, type EmployeeUpdateMe } from "@/client"
 import { Button } from "@/components/ui/button"
 import {
   Form,
@@ -28,19 +28,19 @@ const formSchema = z.object({
 
 type FormData = z.infer<typeof formSchema>
 
-const UserInformation = () => {
+const EmployeeInformation = () => {
   const queryClient = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
   const [editMode, setEditMode] = useState(false)
-  const { user: currentUser } = useAuth()
+  const { employee: currentEmployee } = useAuth()
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
     mode: "onBlur",
     criteriaMode: "all",
     defaultValues: {
-      full_name: currentUser?.full_name ?? undefined,
-      email: currentUser?.email,
+      full_name: currentEmployee?.full_name ?? undefined,
+      email: currentEmployee?.email,
     },
   })
 
@@ -49,10 +49,10 @@ const UserInformation = () => {
   }
 
   const mutation = useMutation({
-    mutationFn: (data: UserUpdateMe) =>
-      UsersService.updateUserMe({ body: data }),
+    mutationFn: (data: EmployeeUpdateMe) =>
+      EmployeesService.updateEmployeeMe({ body: data }),
     onSuccess: () => {
-      showSuccessToast("User updated successfully")
+      showSuccessToast("Employee updated successfully")
       toggleEditMode()
     },
     onError: handleError.bind(showErrorToast),
@@ -62,13 +62,13 @@ const UserInformation = () => {
   })
 
   const onSubmit = (data: FormData) => {
-    const updateData: UserUpdateMe = {}
+    const updateData: EmployeeUpdateMe = {}
 
     // only include fields that have changed
-    if (data.full_name !== currentUser?.full_name) {
+    if (data.full_name !== currentEmployee?.full_name) {
       updateData.full_name = data.full_name
     }
-    if (data.email !== currentUser?.email) {
+    if (data.email !== currentEmployee?.email) {
       updateData.email = data.email
     }
 
@@ -82,7 +82,7 @@ const UserInformation = () => {
 
   return (
     <div className="max-w-md">
-      <h3 className="text-lg font-semibold py-4">User Information</h3>
+      <h3 className="text-lg font-semibold py-4">Employee Information</h3>
       <Form {...form}>
         <form
           onSubmit={form.handleSubmit(onSubmit)}
@@ -168,4 +168,4 @@ const UserInformation = () => {
   )
 }
 
-export default UserInformation
+export default EmployeeInformation

@@ -2,7 +2,7 @@
 
 import { type Client, type Options as Options2, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, usersCreateUserData, usersCreateUserErrors, usersCreateUserResponses, usersReadUserByIdData, usersReadUserByIdErrors, usersReadUserByIdResponses, usersReadUserMeData, usersReadUserMeResponses, usersReadUsersData, usersReadUsersErrors, usersReadUsersResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserData, usersUpdateUserErrors, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, usersUpdateUserResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses } from './types.gen';
+import type { employeesCreateEmployeeData, employeesCreateEmployeeErrors, employeesCreateEmployeeResponses, employeesReadEmployeeByIdData, employeesReadEmployeeByIdErrors, employeesReadEmployeeByIdResponses, employeesReadEmployeeMeData, employeesReadEmployeeMeResponses, employeesReadEmployeesData, employeesReadEmployeesErrors, employeesReadEmployeesResponses, employeesUpdateEmployeeData, employeesUpdateEmployeeErrors, employeesUpdateEmployeeMeData, employeesUpdateEmployeeMeErrors, employeesUpdateEmployeeMeResponses, employeesUpdateEmployeeResponses, employeesUpdatePasswordMeData, employeesUpdatePasswordMeErrors, employeesUpdatePasswordMeResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -52,31 +52,31 @@ export class LoginService {
     }
 }
 
-export class UsersService {
+export class EmployeesService {
     /**
-     * Read Users
+     * Read Employees
      *
-     * Retrieve users.
+     * Retrieve Employees.
      */
-    public static readUsers<ThrowOnError extends boolean = true>(options?: Options<usersReadUsersData, ThrowOnError>) {
-        return (options?.client ?? client).get<usersReadUsersResponses, usersReadUsersErrors, ThrowOnError>({
+    public static readEmployees<ThrowOnError extends boolean = true>(options?: Options<employeesReadEmployeesData, ThrowOnError>) {
+        return (options?.client ?? client).get<employeesReadEmployeesResponses, employeesReadEmployeesErrors, ThrowOnError>({
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
-            url: '/api/v1/users/',
+            url: '/api/v1/employees/',
             ...options
         });
     }
     
     /**
-     * Create User
+     * Create Employee
      *
-     * Create new user.
+     * Create new Employee.
      */
-    public static createUser<ThrowOnError extends boolean = true>(options: Options<usersCreateUserData, ThrowOnError>) {
-        return (options.client ?? client).post<usersCreateUserResponses, usersCreateUserErrors, ThrowOnError>({
+    public static createEmployee<ThrowOnError extends boolean = true>(options: Options<employeesCreateEmployeeData, ThrowOnError>) {
+        return (options.client ?? client).post<employeesCreateEmployeeResponses, employeesCreateEmployeeErrors, ThrowOnError>({
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
-            url: '/api/v1/users/',
+            url: '/api/v1/employees/',
             ...options,
             headers: {
                 'Content-Type': 'application/json',
@@ -86,29 +86,29 @@ export class UsersService {
     }
     
     /**
-     * Read User Me
+     * Read Employee Me
      *
-     * Get current user.
+     * Get current Employee.
      */
-    public static readUserMe<ThrowOnError extends boolean = true>(options?: Options<usersReadUserMeData, ThrowOnError>) {
-        return (options?.client ?? client).get<usersReadUserMeResponses, unknown, ThrowOnError>({
+    public static readEmployeeMe<ThrowOnError extends boolean = true>(options?: Options<employeesReadEmployeeMeData, ThrowOnError>) {
+        return (options?.client ?? client).get<employeesReadEmployeeMeResponses, unknown, ThrowOnError>({
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
-            url: '/api/v1/users/me',
+            url: '/api/v1/employees/me',
             ...options
         });
     }
     
     /**
-     * Update User Me
+     * Update Employee Me
      *
-     * Update own user.
+     * Update own Employee.
      */
-    public static updateUserMe<ThrowOnError extends boolean = true>(options: Options<usersUpdateUserMeData, ThrowOnError>) {
-        return (options.client ?? client).patch<usersUpdateUserMeResponses, usersUpdateUserMeErrors, ThrowOnError>({
+    public static updateEmployeeMe<ThrowOnError extends boolean = true>(options: Options<employeesUpdateEmployeeMeData, ThrowOnError>) {
+        return (options.client ?? client).patch<employeesUpdateEmployeeMeResponses, employeesUpdateEmployeeMeErrors, ThrowOnError>({
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
-            url: '/api/v1/users/me',
+            url: '/api/v1/employees/me',
             ...options,
             headers: {
                 'Content-Type': 'application/json',
@@ -122,11 +122,11 @@ export class UsersService {
      *
      * Update own password.
      */
-    public static updatePasswordMe<ThrowOnError extends boolean = true>(options: Options<usersUpdatePasswordMeData, ThrowOnError>) {
-        return (options.client ?? client).patch<usersUpdatePasswordMeResponses, usersUpdatePasswordMeErrors, ThrowOnError>({
+    public static updatePasswordMe<ThrowOnError extends boolean = true>(options: Options<employeesUpdatePasswordMeData, ThrowOnError>) {
+        return (options.client ?? client).patch<employeesUpdatePasswordMeResponses, employeesUpdatePasswordMeErrors, ThrowOnError>({
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
-            url: '/api/v1/users/me/password',
+            url: '/api/v1/employees/me/password',
             ...options,
             headers: {
                 'Content-Type': 'application/json',
@@ -136,29 +136,29 @@ export class UsersService {
     }
     
     /**
-     * Read User By Id
+     * Read Employee By Id
      *
-     * Get a specific user by id.
+     * Get a specific Employee by id.
      */
-    public static readUserById<ThrowOnError extends boolean = true>(options: Options<usersReadUserByIdData, ThrowOnError>) {
-        return (options.client ?? client).get<usersReadUserByIdResponses, usersReadUserByIdErrors, ThrowOnError>({
+    public static readEmployeeById<ThrowOnError extends boolean = true>(options: Options<employeesReadEmployeeByIdData, ThrowOnError>) {
+        return (options.client ?? client).get<employeesReadEmployeeByIdResponses, employeesReadEmployeeByIdErrors, ThrowOnError>({
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
-            url: '/api/v1/users/{user_id}',
+            url: '/api/v1/employees/{employee_id}',
             ...options
         });
     }
     
     /**
-     * Update User
+     * Update Employee
      *
-     * Update a user.
+     * Update an Employee.
      */
-    public static updateUser<ThrowOnError extends boolean = true>(options: Options<usersUpdateUserData, ThrowOnError>) {
-        return (options.client ?? client).patch<usersUpdateUserResponses, usersUpdateUserErrors, ThrowOnError>({
+    public static updateEmployee<ThrowOnError extends boolean = true>(options: Options<employeesUpdateEmployeeData, ThrowOnError>) {
+        return (options.client ?? client).patch<employeesUpdateEmployeeResponses, employeesUpdateEmployeeErrors, ThrowOnError>({
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
-            url: '/api/v1/users/{user_id}',
+            url: '/api/v1/employees/{employee_id}',
             ...options,
             headers: {
                 'Content-Type': 'application/json',

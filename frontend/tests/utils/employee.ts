@@ -10,7 +10,11 @@ export async function submitLoginForm(
   await page.getByRole("button", { name: "Log In" }).click()
 }
 
-export async function logInUser(page: Page, email: string, password: string) {
+export async function logInEmployee(
+  page: Page,
+  email: string,
+  password: string,
+) {
   await page.goto("/login")
 
   await submitLoginForm(page, email, password)
@@ -20,8 +24,8 @@ export async function logInUser(page: Page, email: string, password: string) {
   ).toBeVisible()
 }
 
-export async function logOutUser(page: Page) {
-  await page.getByTestId("user-menu").click()
+export async function logOutEmployee(page: Page) {
+  await page.getByTestId("employee-menu").click()
   await page.getByRole("menuitem", { name: "Log out" }).click()
   await page.goto("/login")
 }

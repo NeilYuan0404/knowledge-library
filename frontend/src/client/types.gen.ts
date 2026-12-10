@@ -35,6 +35,116 @@ export type Body_login_login_access_token = {
 };
 
 /**
+ * EmployeeCreate
+ */
+export type EmployeeCreate = {
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Is Active
+     */
+    is_active?: boolean;
+    /**
+     * Is Administrator
+     */
+    is_administrator?: boolean;
+    /**
+     * Full Name
+     */
+    full_name?: string | null;
+    /**
+     * Password
+     */
+    password: string;
+};
+
+/**
+ * EmployeePublic
+ */
+export type EmployeePublic = {
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Is Active
+     */
+    is_active?: boolean;
+    /**
+     * Is Administrator
+     */
+    is_administrator?: boolean;
+    /**
+     * Full Name
+     */
+    full_name?: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+};
+
+/**
+ * EmployeeUpdate
+ */
+export type EmployeeUpdate = {
+    /**
+     * Email
+     */
+    email?: string | null;
+    /**
+     * Is Active
+     */
+    is_active?: boolean | null;
+    /**
+     * Is Administrator
+     */
+    is_administrator?: boolean | null;
+    /**
+     * Full Name
+     */
+    full_name?: string | null;
+    /**
+     * Password
+     */
+    password?: string | null;
+};
+
+/**
+ * EmployeeUpdateMe
+ */
+export type EmployeeUpdateMe = {
+    /**
+     * Full Name
+     */
+    full_name?: string | null;
+    /**
+     * Email
+     */
+    email?: string | null;
+};
+
+/**
+ * EmployeesPublic
+ */
+export type EmployeesPublic = {
+    /**
+     * Data
+     */
+    data: Array<EmployeePublic>;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
  * HTTPValidationError
  */
 export type HTTPValidationError = {
@@ -80,116 +190,6 @@ export type UpdatePassword = {
      * New Password
      */
     new_password: string;
-};
-
-/**
- * UserCreate
- */
-export type UserCreate = {
-    /**
-     * Email
-     */
-    email: string;
-    /**
-     * Is Active
-     */
-    is_active?: boolean;
-    /**
-     * Is Superuser
-     */
-    is_superuser?: boolean;
-    /**
-     * Full Name
-     */
-    full_name?: string | null;
-    /**
-     * Password
-     */
-    password: string;
-};
-
-/**
- * UserPublic
- */
-export type UserPublic = {
-    /**
-     * Email
-     */
-    email: string;
-    /**
-     * Is Active
-     */
-    is_active?: boolean;
-    /**
-     * Is Superuser
-     */
-    is_superuser?: boolean;
-    /**
-     * Full Name
-     */
-    full_name?: string | null;
-    /**
-     * Id
-     */
-    id: string;
-    /**
-     * Created At
-     */
-    created_at?: string | null;
-};
-
-/**
- * UserUpdate
- */
-export type UserUpdate = {
-    /**
-     * Email
-     */
-    email?: string | null;
-    /**
-     * Is Active
-     */
-    is_active?: boolean | null;
-    /**
-     * Is Superuser
-     */
-    is_superuser?: boolean | null;
-    /**
-     * Full Name
-     */
-    full_name?: string | null;
-    /**
-     * Password
-     */
-    password?: string | null;
-};
-
-/**
- * UserUpdateMe
- */
-export type UserUpdateMe = {
-    /**
-     * Full Name
-     */
-    full_name?: string | null;
-    /**
-     * Email
-     */
-    email?: string | null;
-};
-
-/**
- * UsersPublic
- */
-export type UsersPublic = {
-    /**
-     * Data
-     */
-    data: Array<UserPublic>;
-    /**
-     * Count
-     */
-    count: number;
 };
 
 /**
@@ -256,12 +256,12 @@ export type loginTestTokenResponses = {
     /**
      * Successful Response
      */
-    200: UserPublic;
+    200: EmployeePublic;
 };
 
 export type loginTestTokenResponse = loginTestTokenResponses[keyof loginTestTokenResponses];
 
-export type usersReadUsersData = {
+export type employeesReadEmployeesData = {
     body?: never;
     path?: never;
     query?: {
@@ -274,177 +274,177 @@ export type usersReadUsersData = {
          */
         limit?: number;
     };
-    url: '/api/v1/users/';
+    url: '/api/v1/employees/';
 };
 
-export type usersReadUsersErrors = {
+export type employeesReadEmployeesErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type usersReadUsersError = usersReadUsersErrors[keyof usersReadUsersErrors];
+export type employeesReadEmployeesError = employeesReadEmployeesErrors[keyof employeesReadEmployeesErrors];
 
-export type usersReadUsersResponses = {
+export type employeesReadEmployeesResponses = {
     /**
      * Successful Response
      */
-    200: UsersPublic;
+    200: EmployeesPublic;
 };
 
-export type usersReadUsersResponse = usersReadUsersResponses[keyof usersReadUsersResponses];
+export type employeesReadEmployeesResponse = employeesReadEmployeesResponses[keyof employeesReadEmployeesResponses];
 
-export type usersCreateUserData = {
-    body: UserCreate;
+export type employeesCreateEmployeeData = {
+    body: EmployeeCreate;
     path?: never;
     query?: never;
-    url: '/api/v1/users/';
+    url: '/api/v1/employees/';
 };
 
-export type usersCreateUserErrors = {
+export type employeesCreateEmployeeErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type usersCreateUserError = usersCreateUserErrors[keyof usersCreateUserErrors];
+export type employeesCreateEmployeeError = employeesCreateEmployeeErrors[keyof employeesCreateEmployeeErrors];
 
-export type usersCreateUserResponses = {
+export type employeesCreateEmployeeResponses = {
     /**
      * Successful Response
      */
-    200: UserPublic;
+    200: EmployeePublic;
 };
 
-export type usersCreateUserResponse = usersCreateUserResponses[keyof usersCreateUserResponses];
+export type employeesCreateEmployeeResponse = employeesCreateEmployeeResponses[keyof employeesCreateEmployeeResponses];
 
-export type usersReadUserMeData = {
+export type employeesReadEmployeeMeData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/v1/users/me';
+    url: '/api/v1/employees/me';
 };
 
-export type usersReadUserMeResponses = {
+export type employeesReadEmployeeMeResponses = {
     /**
      * Successful Response
      */
-    200: UserPublic;
+    200: EmployeePublic;
 };
 
-export type usersReadUserMeResponse = usersReadUserMeResponses[keyof usersReadUserMeResponses];
+export type employeesReadEmployeeMeResponse = employeesReadEmployeeMeResponses[keyof employeesReadEmployeeMeResponses];
 
-export type usersUpdateUserMeData = {
-    body: UserUpdateMe;
+export type employeesUpdateEmployeeMeData = {
+    body: EmployeeUpdateMe;
     path?: never;
     query?: never;
-    url: '/api/v1/users/me';
+    url: '/api/v1/employees/me';
 };
 
-export type usersUpdateUserMeErrors = {
+export type employeesUpdateEmployeeMeErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type usersUpdateUserMeError = usersUpdateUserMeErrors[keyof usersUpdateUserMeErrors];
+export type employeesUpdateEmployeeMeError = employeesUpdateEmployeeMeErrors[keyof employeesUpdateEmployeeMeErrors];
 
-export type usersUpdateUserMeResponses = {
+export type employeesUpdateEmployeeMeResponses = {
     /**
      * Successful Response
      */
-    200: UserPublic;
+    200: EmployeePublic;
 };
 
-export type usersUpdateUserMeResponse = usersUpdateUserMeResponses[keyof usersUpdateUserMeResponses];
+export type employeesUpdateEmployeeMeResponse = employeesUpdateEmployeeMeResponses[keyof employeesUpdateEmployeeMeResponses];
 
-export type usersUpdatePasswordMeData = {
+export type employeesUpdatePasswordMeData = {
     body: UpdatePassword;
     path?: never;
     query?: never;
-    url: '/api/v1/users/me/password';
+    url: '/api/v1/employees/me/password';
 };
 
-export type usersUpdatePasswordMeErrors = {
+export type employeesUpdatePasswordMeErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type usersUpdatePasswordMeError = usersUpdatePasswordMeErrors[keyof usersUpdatePasswordMeErrors];
+export type employeesUpdatePasswordMeError = employeesUpdatePasswordMeErrors[keyof employeesUpdatePasswordMeErrors];
 
-export type usersUpdatePasswordMeResponses = {
+export type employeesUpdatePasswordMeResponses = {
     /**
      * Successful Response
      */
     200: Message;
 };
 
-export type usersUpdatePasswordMeResponse = usersUpdatePasswordMeResponses[keyof usersUpdatePasswordMeResponses];
+export type employeesUpdatePasswordMeResponse = employeesUpdatePasswordMeResponses[keyof employeesUpdatePasswordMeResponses];
 
-export type usersReadUserByIdData = {
+export type employeesReadEmployeeByIdData = {
     body?: never;
     path: {
         /**
-         * User Id
+         * Employee Id
          */
-        user_id: string;
+        employee_id: string;
     };
     query?: never;
-    url: '/api/v1/users/{user_id}';
+    url: '/api/v1/employees/{employee_id}';
 };
 
-export type usersReadUserByIdErrors = {
+export type employeesReadEmployeeByIdErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type usersReadUserByIdError = usersReadUserByIdErrors[keyof usersReadUserByIdErrors];
+export type employeesReadEmployeeByIdError = employeesReadEmployeeByIdErrors[keyof employeesReadEmployeeByIdErrors];
 
-export type usersReadUserByIdResponses = {
+export type employeesReadEmployeeByIdResponses = {
     /**
      * Successful Response
      */
-    200: UserPublic;
+    200: EmployeePublic;
 };
 
-export type usersReadUserByIdResponse = usersReadUserByIdResponses[keyof usersReadUserByIdResponses];
+export type employeesReadEmployeeByIdResponse = employeesReadEmployeeByIdResponses[keyof employeesReadEmployeeByIdResponses];
 
-export type usersUpdateUserData = {
-    body: UserUpdate;
+export type employeesUpdateEmployeeData = {
+    body: EmployeeUpdate;
     path: {
         /**
-         * User Id
+         * Employee Id
          */
-        user_id: string;
+        employee_id: string;
     };
     query?: never;
-    url: '/api/v1/users/{user_id}';
+    url: '/api/v1/employees/{employee_id}';
 };
 
-export type usersUpdateUserErrors = {
+export type employeesUpdateEmployeeErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type usersUpdateUserError = usersUpdateUserErrors[keyof usersUpdateUserErrors];
+export type employeesUpdateEmployeeError = employeesUpdateEmployeeErrors[keyof employeesUpdateEmployeeErrors];
 
-export type usersUpdateUserResponses = {
+export type employeesUpdateEmployeeResponses = {
     /**
      * Successful Response
      */
-    200: UserPublic;
+    200: EmployeePublic;
 };
 
-export type usersUpdateUserResponse = usersUpdateUserResponses[keyof usersUpdateUserResponses];
+export type employeesUpdateEmployeeResponse = employeesUpdateEmployeeResponses[keyof employeesUpdateEmployeeResponses];
 
 export type utilsTestEmailData = {
     body?: never;

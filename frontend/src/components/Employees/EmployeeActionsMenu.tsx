@@ -1,7 +1,7 @@
 import { EllipsisVertical } from "lucide-react"
 import { useState } from "react"
 
-import type { UserPublic } from "@/client"
+import type { EmployeePublic } from "@/client"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -9,17 +9,17 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import useAuth from "@/hooks/useAuth"
-import EditUser from "./EditUser"
+import EditEmployee from "./EditEmployee"
 
-interface UserActionsMenuProps {
-  user: UserPublic
+interface EmployeeActionsMenuProps {
+  employee: EmployeePublic
 }
 
-export const UserActionsMenu = ({ user }: UserActionsMenuProps) => {
+export const EmployeeActionsMenu = ({ employee }: EmployeeActionsMenuProps) => {
   const [open, setOpen] = useState(false)
-  const { user: currentUser } = useAuth()
+  const { employee: currentEmployee } = useAuth()
 
-  if (user.id === currentUser?.id) {
+  if (employee.id === currentEmployee?.id) {
     return null
   }
 
@@ -31,7 +31,7 @@ export const UserActionsMenu = ({ user }: UserActionsMenuProps) => {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <EditUser user={user} onSuccess={() => setOpen(false)} />
+        <EditEmployee employee={employee} onSuccess={() => setOpen(false)} />
       </DropdownMenuContent>
     </DropdownMenu>
   )

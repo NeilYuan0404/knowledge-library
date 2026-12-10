@@ -6,7 +6,7 @@ from app.core.config import settings
 
 
 def test_administrator_can_send_a_test_email(
-    client: TestClient, superuser_token_headers: dict[str, str]
+    client: TestClient, administrator_token_headers: dict[str, str]
 ) -> None:
     with (
         patch("app.core.config.settings.SMTP_HOST", "smtp.example.com"),
@@ -15,7 +15,7 @@ def test_administrator_can_send_a_test_email(
     ):
         r = client.post(
             f"{settings.API_V1_STR}/utils/test-email/",
-            headers=superuser_token_headers,
+            headers=administrator_token_headers,
             params={"email_to": "someone@example.com"},
         )
 

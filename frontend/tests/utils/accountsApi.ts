@@ -1,6 +1,6 @@
-import { LoginService, UsersService } from "../../src/client"
+import { EmployeesService, LoginService } from "../../src/client"
 import { client } from "../../src/client/client.gen"
-import { firstSuperuser, firstSuperuserPassword } from "../config.ts"
+import { firstAdministrator, firstAdministratorPassword } from "../config.ts"
 
 client.setConfig({
   baseURL: `${process.env.VITE_API_URL}`,
@@ -8,7 +8,7 @@ client.setConfig({
 
 // Accounts only exist because an Administrator created them, so tests create
 // theirs the same way.
-export const createUser = async ({
+export const createEmployee = async ({
   email,
   password,
 }: {
@@ -16,14 +16,17 @@ export const createUser = async ({
   password: string
 }) => {
   const { data: token } = await LoginService.loginAccessToken({
-    body: { username: firstSuperuser, password: firstSuperuserPassword },
+    body: {
+      username: firstAdministrator,
+      password: firstAdministratorPassword,
+    },
   })
-  const response = await UsersService.createUser({
+  const response = await EmployeesService.createEmployee({
     headers: { Authorization: `Bearer ${token.access_token}` },
     body: {
       email,
       password,
-      full_name: "Test User",
+      full_name: "Test Employee",
     },
   })
   return response.data

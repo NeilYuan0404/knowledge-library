@@ -1,31 +1,37 @@
 import { expect, test } from "@playwright/test"
-import { firstSuperuser, firstSuperuserPassword } from "./config.ts"
-import { createUser } from "./utils/accountsApi"
+import { firstAdministrator, firstAdministratorPassword } from "./config.ts"
+import { createEmployee } from "./utils/accountsApi"
+import {
+  logInEmployee,
+  openSignedOutPage,
+  submitLoginForm,
+} from "./utils/employee"
 import { randomEmail, randomPassword } from "./utils/random"
-import { logInUser, openSignedOutPage, submitLoginForm } from "./utils/user"
 
-test("Admin page is accessible and shows correct title", async ({ page }) => {
-  await page.goto("/admin")
-  await expect(page.getByRole("heading", { name: "Users" })).toBeVisible()
+test("Employees page is accessible and shows correct title", async ({
+  page,
+}) => {
+  await page.goto("/employees")
+  await expect(page.getByRole("heading", { name: "Employees" })).toBeVisible()
   await expect(
-    page.getByText("Manage user accounts and permissions"),
+    page.getByText("Manage Employee accounts and permissions"),
   ).toBeVisible()
 })
 
-test("Add User button is visible", async ({ page }) => {
-  await page.goto("/admin")
-  await expect(page.getByRole("button", { name: "Add User" })).toBeVisible()
+test("Add Employee button is visible", async ({ page }) => {
+  await page.goto("/employees")
+  await expect(page.getByRole("button", { name: "Add Employee" })).toBeVisible()
 })
 
-test.describe("Admin user management", () => {
-  test("Create a new user successfully", async ({ page }) => {
-    await page.goto("/admin")
+test.describe("Employee management", () => {
+  test("Create a new Employee successfully", async ({ page }) => {
+    await page.goto("/employees")
 
     const email = randomEmail()
     const password = randomPassword()
-    const fullName = "Test User Admin"
+    const fullName = "Test Employee"
 
-    await page.getByRole("button", { name: "Add User" }).click()
+    await page.getByRole("button", { name: "Add Employee" }).click()
 
     await page.getByPlaceholder("Email").fill(email)
     await page.getByPlaceholder("Full name").fill(fullName)
@@ -34,12 +40,12 @@ test.describe("Admin user management", () => {
 
     await page.getByRole("button", { name: "Save" }).click()
 
-    await expect(page.getByText("User created successfully")).toBeVisible()
+    await expect(page.getByText("Employee created successfully")).toBeVisible()
 
     await expect(page.getByRole("dialog")).not.toBeVisible()
 
-    const userRow = page.getByRole("row").filter({ hasText: email })
-    await expect(userRow).toBeVisible()
+    const employeeRow = page.getByRole("row").filter({ hasText: email })
+    await expect(employeeRow).toBeVisible()
   })
 
   test("A created Employee can sign in with the initial password", async ({
@@ -49,72 +55,72 @@ test.describe("Admin user management", () => {
     const email = randomEmail()
     const password = randomPassword()
 
-    await page.goto("/admin")
-    await page.getByRole("button", { name: "Add User" }).click()
+    await page.goto("/employees")
+    await page.getByRole("button", { name: "Add Employee" }).click()
     await page.getByPlaceholder("Email").fill(email)
     await page.getByPlaceholder("Password").first().fill(password)
     await page.getByPlaceholder("Password").last().fill(password)
     await page.getByRole("button", { name: "Save" }).click()
-    await expect(page.getByText("User created successfully")).toBeVisible()
+    await expect(page.getByText("Employee created successfully")).toBeVisible()
 
     const employeePage = await openSignedOutPage(browser)
-    await logInUser(employeePage, email, password)
+    await logInEmployee(employeePage, email, password)
     await expect(
       employeePage.getByText("There are no Documents to read yet"),
     ).toBeVisible()
   })
 
-  test("Create a superuser", async ({ page }) => {
-    await page.goto("/admin")
+  test("Create an Administrator", async ({ page }) => {
+    await page.goto("/employees")
 
     const email = randomEmail()
     const password = randomPassword()
 
-    await page.getByRole("button", { name: "Add User" }).click()
+    await page.getByRole("button", { name: "Add Employee" }).click()
 
     await page.getByPlaceholder("Email").fill(email)
     await page.getByPlaceholder("Password").first().fill(password)
     await page.getByPlaceholder("Password").last().fill(password)
-    await page.getByLabel("Is superuser?").check()
+    await page.getByLabel("Is Administrator?").check()
     await page.getByLabel("Is active?").check()
 
     await page.getByRole("button", { name: "Save" }).click()
 
-    await expect(page.getByText("User created successfully")).toBeVisible()
+    await expect(page.getByText("Employee created successfully")).toBeVisible()
 
     await expect(page.getByRole("dialog")).not.toBeVisible()
 
-    const userRow = page.getByRole("row").filter({ hasText: email })
-    await expect(userRow.getByText("Superuser")).toBeVisible()
+    const employeeRow = page.getByRole("row").filter({ hasText: email })
+    await expect(employeeRow.getByText("Administrator")).toBeVisible()
   })
 
-  test("Edit a user successfully", async ({ page }) => {
-    await page.goto("/admin")
+  test("Edit an Employee successfully", async ({ page }) => {
+    await page.goto("/employees")
 
     const email = randomEmail()
     const password = randomPassword()
     const originalName = "Original Name"
     const updatedName = "Updated Name"
 
-    await page.getByRole("button", { name: "Add User" }).click()
+    await page.getByRole("button", { name: "Add Employee" }).click()
     await page.getByPlaceholder("Email").fill(email)
     await page.getByPlaceholder("Full name").fill(originalName)
     await page.getByPlaceholder("Password").first().fill(password)
     await page.getByPlaceholder("Password").last().fill(password)
     await page.getByRole("button", { name: "Save" }).click()
 
-    await expect(page.getByText("User created successfully")).toBeVisible()
+    await expect(page.getByText("Employee created successfully")).toBeVisible()
     await expect(page.getByRole("dialog")).not.toBeVisible()
 
-    const userRow = page.getByRole("row").filter({ hasText: email })
-    await userRow.getByRole("button").click()
+    const employeeRow = page.getByRole("row").filter({ hasText: email })
+    await employeeRow.getByRole("button").click()
 
-    await page.getByRole("menuitem", { name: "Edit User" }).click()
+    await page.getByRole("menuitem", { name: "Edit Employee" }).click()
 
     await page.getByPlaceholder("Full name").fill(updatedName)
     await page.getByRole("button", { name: "Save" }).click()
 
-    await expect(page.getByText("User updated successfully")).toBeVisible()
+    await expect(page.getByText("Employee updated successfully")).toBeVisible()
     await expect(page.getByText(updatedName)).toBeVisible()
   })
 
@@ -122,16 +128,16 @@ test.describe("Admin user management", () => {
     const email = randomEmail()
     const oldPassword = randomPassword()
     const newPassword = randomPassword()
-    await createUser({ email, password: oldPassword })
+    await createEmployee({ email, password: oldPassword })
 
-    await page.goto("/admin")
-    const userRow = page.getByRole("row").filter({ hasText: email })
-    await userRow.getByRole("button").click()
-    await page.getByRole("menuitem", { name: "Edit User" }).click()
+    await page.goto("/employees")
+    const employeeRow = page.getByRole("row").filter({ hasText: email })
+    await employeeRow.getByRole("button").click()
+    await page.getByRole("menuitem", { name: "Edit Employee" }).click()
     await page.getByPlaceholder("Password").first().fill(newPassword)
     await page.getByPlaceholder("Password").last().fill(newPassword)
     await page.getByRole("button", { name: "Save" }).click()
-    await expect(page.getByText("User updated successfully")).toBeVisible()
+    await expect(page.getByText("Employee updated successfully")).toBeVisible()
 
     const employeePage = await openSignedOutPage(browser)
     await employeePage.goto("/login")
@@ -139,27 +145,27 @@ test.describe("Admin user management", () => {
     await expect(
       employeePage.getByText("Incorrect email or password"),
     ).toBeVisible()
-    await logInUser(employeePage, email, newPassword)
+    await logInEmployee(employeePage, email, newPassword)
   })
 
   test("Employees cannot be deleted", async ({ page }) => {
     const email = randomEmail()
-    await createUser({ email, password: randomPassword() })
+    await createEmployee({ email, password: randomPassword() })
 
-    await page.goto("/admin")
-    const userRow = page.getByRole("row").filter({ hasText: email })
-    await userRow.getByRole("button").click()
+    await page.goto("/employees")
+    const employeeRow = page.getByRole("row").filter({ hasText: email })
+    await employeeRow.getByRole("button").click()
 
     await expect(
-      page.getByRole("menuitem", { name: "Edit User" }),
+      page.getByRole("menuitem", { name: "Edit Employee" }),
     ).toBeVisible()
     await expect(page.getByRole("menuitem", { name: /delete/i })).toHaveCount(0)
   })
 
-  test("Cancel user creation", async ({ page }) => {
-    await page.goto("/admin")
+  test("Cancel employee creation", async ({ page }) => {
+    await page.goto("/employees")
 
-    await page.getByRole("button", { name: "Add User" }).click()
+    await page.getByRole("button", { name: "Add Employee" }).click()
     await page.getByPlaceholder("Email").fill("test@example.com")
 
     await page.getByRole("button", { name: "Cancel" }).click()
@@ -168,9 +174,9 @@ test.describe("Admin user management", () => {
   })
 
   test("Email is required and must be valid", async ({ page }) => {
-    await page.goto("/admin")
+    await page.goto("/employees")
 
-    await page.getByRole("button", { name: "Add User" }).click()
+    await page.getByRole("button", { name: "Add Employee" }).click()
 
     await page.getByPlaceholder("Email").fill("invalid-email")
     await page.getByPlaceholder("Email").blur()
@@ -179,9 +185,9 @@ test.describe("Admin user management", () => {
   })
 
   test("Password must be at least 8 characters", async ({ page }) => {
-    await page.goto("/admin")
+    await page.goto("/employees")
 
-    await page.getByRole("button", { name: "Add User" }).click()
+    await page.getByRole("button", { name: "Add Employee" }).click()
 
     await page.getByPlaceholder("Email").fill(randomEmail())
     await page.getByPlaceholder("Password").first().fill("short")
@@ -194,9 +200,9 @@ test.describe("Admin user management", () => {
   })
 
   test("Passwords must match", async ({ page }) => {
-    await page.goto("/admin")
+    await page.goto("/employees")
 
-    await page.getByRole("button", { name: "Add User" }).click()
+    await page.getByRole("button", { name: "Add Employee" }).click()
 
     await page.getByPlaceholder("Email").fill(randomEmail())
     await page.getByPlaceholder("Password").first().fill(randomPassword())
@@ -207,27 +213,29 @@ test.describe("Admin user management", () => {
   })
 })
 
-test.describe("Admin page access control", () => {
+test.describe("Employees page access control", () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
-  test("Non-superuser cannot access admin page", async ({ page }) => {
+  test("Non-administrator cannot access Employees page", async ({ page }) => {
     const email = randomEmail()
     const password = randomPassword()
 
-    await createUser({ email, password })
-    await logInUser(page, email, password)
+    await createEmployee({ email, password })
+    await logInEmployee(page, email, password)
 
-    await page.goto("/admin")
+    await page.goto("/employees")
 
-    await expect(page.getByRole("heading", { name: "Users" })).not.toBeVisible()
-    await expect(page).not.toHaveURL(/\/admin/)
+    await expect(
+      page.getByRole("heading", { name: "Employees" }),
+    ).not.toBeVisible()
+    await expect(page).not.toHaveURL(/\/employees/)
   })
 
-  test("Superuser can access admin page", async ({ page }) => {
-    await logInUser(page, firstSuperuser, firstSuperuserPassword)
+  test("Administrator can access Employees page", async ({ page }) => {
+    await logInEmployee(page, firstAdministrator, firstAdministratorPassword)
 
-    await page.goto("/admin")
+    await page.goto("/employees")
 
-    await expect(page.getByRole("heading", { name: "Users" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Employees" })).toBeVisible()
   })
 })
