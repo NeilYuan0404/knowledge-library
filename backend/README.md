@@ -90,6 +90,14 @@ docker compose exec backend bash scripts/tests-start.sh -x
 
 When the tests run, they generate `htmlcov/index.html`. Open it in your browser to inspect the test coverage.
 
+## Accounts and Sessions
+
+The only way in is an account an Administrator created. The first Administrator is created by `scripts/prestart.sh` from `FIRST_SUPERUSER` and `FIRST_SUPERUSER_PASSWORD`. There is no self-registration, no password recovery by email, and no way to delete an account. An Employee who forgets their password asks an Administrator to set a new one.
+
+A session lasts 8 days from sign-in and is not extended by activity; after that the Employee signs in again. To change the lifetime, set `ACCESS_TOKEN_EXPIRE_MINUTES` in the backend's environment (the default is `11520`). With Docker Compose, also add the variable to the `backend` service in `compose.yml`.
+
+The session is a signed token kept in the browser's local storage, so it survives page reloads. Signing out removes it from that browser. The server keeps no list of sessions: a token copied elsewhere stays valid until it expires, and setting a new password does not end sessions that are already open.
+
 ## Migrations
 
 Make sure you create a revision of your models and upgrade the database with that revision every time you change them. From the `backend` directory, use `uv` to run Alembic against the PostgreSQL container:

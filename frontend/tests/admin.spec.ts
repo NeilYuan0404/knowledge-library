@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { firstSuperuser, firstSuperuserPassword } from "./config.ts"
-import { createUser } from "./utils/privateApi"
+import { createUser } from "./utils/accountsApi"
 import { randomEmail, randomPassword } from "./utils/random"
 import { logInUser } from "./utils/user"
 
@@ -40,6 +40,32 @@ test.describe("Admin user management", () => {
 
     const userRow = page.getByRole("row").filter({ hasText: email })
     await expect(userRow).toBeVisible()
+  })
+
+  test("A created user can sign in with the initial password", async ({
+    page,
+    browser,
+  }) => {
+    const email = randomEmail()
+    const password = randomPassword()
+
+    await page.goto("/admin")
+    await page.getByRole("button", { name: "Add User" }).click()
+    await page.getByPlaceholder("Email").fill(email)
+    await page.getByPlaceholder("Password").first().fill(password)
+    await page.getByPlaceholder("Password").last().fill(password)
+    await page.getByRole("button", { name: "Save" }).click()
+    await expect(page.getByText("User created successfully")).toBeVisible()
+
+    const context = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+    })
+    const employeePage = await context.newPage()
+    await logInUser(employeePage, email, password)
+    await expect(
+      employeePage.getByText("There are no Documents to read yet"),
+    ).toBeVisible()
+    await context.close()
   })
 
   test("Create a superuser", async ({ page }) => {
@@ -96,36 +122,48 @@ test.describe("Admin user management", () => {
     await expect(page.getByText(updatedName)).toBeVisible()
   })
 
-  test("Delete a user successfully", async ({ page }) => {
-    await page.goto("/admin")
-
+  test("Set a new password for a user", async ({ page, browser }) => {
     const email = randomEmail()
-    const password = randomPassword()
+    const oldPassword = randomPassword()
+    const newPassword = randomPassword()
+    await createUser({ email, password: oldPassword })
 
-    await page.getByRole("button", { name: "Add User" }).click()
-    await page.getByPlaceholder("Email").fill(email)
-    await page.getByPlaceholder("Password").first().fill(password)
-    await page.getByPlaceholder("Password").last().fill(password)
+    await page.goto("/admin")
+    const userRow = page.getByRole("row").filter({ hasText: email })
+    await userRow.getByRole("button").click()
+    await page.getByRole("menuitem", { name: "Edit User" }).click()
+    await page.getByPlaceholder("Password").first().fill(newPassword)
+    await page.getByPlaceholder("Password").last().fill(newPassword)
     await page.getByRole("button", { name: "Save" }).click()
+    await expect(page.getByText("User updated successfully")).toBeVisible()
 
-    await expect(page.getByText("User created successfully")).toBeVisible()
+    const context = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+    })
+    const employeePage = await context.newPage()
+    await employeePage.goto("/login")
+    await employeePage.getByTestId("email-input").fill(email)
+    await employeePage.getByTestId("password-input").fill(oldPassword)
+    await employeePage.getByRole("button", { name: "Log In" }).click()
+    await expect(
+      employeePage.getByText("Incorrect email or password"),
+    ).toBeVisible()
+    await logInUser(employeePage, email, newPassword)
+    await context.close()
+  })
 
-    await expect(page.getByRole("dialog")).not.toBeVisible()
+  test("Users cannot be deleted", async ({ page }) => {
+    const email = randomEmail()
+    await createUser({ email, password: randomPassword() })
 
+    await page.goto("/admin")
     const userRow = page.getByRole("row").filter({ hasText: email })
     await userRow.getByRole("button").click()
 
-    await page.getByRole("menuitem", { name: "Delete User" }).click()
-
-    await page.getByRole("button", { name: "Delete" }).click()
-
     await expect(
-      page.getByText("The user was deleted successfully"),
+      page.getByRole("menuitem", { name: "Edit User" }),
     ).toBeVisible()
-
-    await expect(
-      page.getByRole("row").filter({ hasText: email }),
-    ).not.toBeVisible()
+    await expect(page.getByRole("menuitem", { name: /delete/i })).toHaveCount(0)
   })
 
   test("Cancel user creation", async ({ page }) => {

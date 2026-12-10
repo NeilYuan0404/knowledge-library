@@ -26,6 +26,8 @@ To enable emails, add these optional environment variables with values from your
 
 To enable Sentry, configure `SENTRY_DSN`.
 
+To change how long a session lasts, set `ACCESS_TOKEN_EXPIRE_MINUTES`. The default is 8 days; see [Accounts and Sessions](./backend/README.md#accounts-and-sessions).
+
 ### Secrets
 
 Add these required values and mark them as secrets:
