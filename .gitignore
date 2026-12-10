@@ -12,3 +12,8 @@ backend/app/frontend/
 .env
 .env.*
 !.env.example
+
+# Auto-generated skill symlinks for Claude Code (canonical copies live in .agents/skills)
+.claude/skills/*
+!.claude/skills/fastapi
+!.claude/skills/library-skills
