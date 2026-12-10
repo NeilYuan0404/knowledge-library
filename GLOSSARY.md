@@ -21,7 +21,7 @@ A named partition of the **Organization**; no two share a name. Only an **Admini
 _Avoid_: Department, team, folder, project, library
 
 **Document**:
-A piece of knowledge one **Employee** publishes into exactly one **Workspace** they belong to, and it stays there, under a title that **Employee** chooses and that need not be unique: text they wrote or a file they uploaded. It names that **Employee** and any **Administrator** who later changes it; that **Employee** can change or delete it only while they can still read it, and an **Administrator** always can.
+A piece of knowledge one **Employee** publishes into exactly one **Workspace** they belong to, and it stays there, under a title that **Employee** chooses and that need not be unique. It is either Markdown the **Employee** wrote directly in the library, edited in place, or a PDF or `.docx` file they uploaded, which is replaced rather than edited. It names that **Employee** and any **Administrator** who later changes it; that **Employee** can change or delete it only while they can still read it, and an **Administrator** always can.
 _Avoid_: Article, PDF, file, literature, 文献, draft
 
 **Conversation**:
