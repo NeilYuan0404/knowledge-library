@@ -7,6 +7,12 @@ backend/app/frontend/
 /blob-report/
 /playwright/.cache/
 
+# Environment variables and local secrets.
+# Keep committed examples such as .env.example.
+.env
+.env.*
+!.env.example
+
 # Auto-generated skill symlinks for Claude Code (canonical copies live in .agents/skills)
 .claude/skills/*
 !.claude/skills/fastapi

@@ -4,6 +4,13 @@
 
 For local development, run PostgreSQL and Mailpit with Docker Compose, and run the FastAPI and Vite development servers locally.
 
+Copy the committed examples to local env files. Those local files are gitignored:
+
+```bash
+cp .env.example .env
+cp frontend/.env.example frontend/.env
+```
+
 Start the supporting services:
 
 ```bash
@@ -99,7 +106,7 @@ docker compose watch
 
 ## The `.env` File
 
-The tracked `.env` file contains local development defaults, passwords, and other configuration. Its hostnames use `localhost` for processes running on your machine. Docker Compose overrides hostnames such as the database and SMTP server with their Compose service names.
+`.env.example` and `frontend/.env.example` are the committed local-development templates. Copy them to `.env` and `frontend/.env` before running the project. The copied files hold local defaults, passwords, and other configuration, and Git ignores them so machine-specific secrets stay untracked. Hostnames in the examples use `localhost` for processes running on your machine. Docker Compose overrides hostnames such as the database and SMTP server with their Compose service names.
 
 Do not store deployment secrets in `.env`. Configure them as described in the [FastAPI Cloud deployment guide](./deployment.md) or the [Docker Compose deployment guide](./deployment-docker-compose.md).
 
