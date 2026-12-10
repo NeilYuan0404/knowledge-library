@@ -1,7 +1,9 @@
 import uuid
 from datetime import UTC, datetime
+from typing import Annotated
 
-from pydantic import EmailStr
+from pydantic import AfterValidator, EmailStr, validate_email
+from pydantic_core import PydanticCustomError
 from sqlmodel import Field, SQLModel
 
 
@@ -9,9 +11,21 @@ def get_datetime_utc() -> datetime:
     return datetime.now(UTC)
 
 
+def normalize_email(email: str) -> str:
+    """The one form an email is stored and looked up in, whatever was typed."""
+    try:
+        _, email = validate_email(email)
+    except PydanticCustomError:
+        pass  # Not an email, so no account matches it
+    return email.lower()
+
+
+NormalizedEmail = Annotated[EmailStr, AfterValidator(normalize_email)]
+
+
 # Shared properties
 class UserBase(SQLModel):
-    email: EmailStr = Field(unique=True, index=True, max_length=255)
+    email: NormalizedEmail = Field(unique=True, index=True, max_length=255)
     is_active: bool = True
     is_superuser: bool = False
     full_name: str | None = Field(default=None, max_length=255)
@@ -24,7 +38,7 @@ class UserCreate(UserBase):
 
 # Properties to receive via API on update, all are optional
 class UserUpdate(SQLModel):
-    email: EmailStr | None = Field(default=None, max_length=255)
+    email: NormalizedEmail | None = Field(default=None, max_length=255)
     is_active: bool | None = None
     is_superuser: bool | None = None
     full_name: str | None = Field(default=None, max_length=255)
@@ -33,7 +47,7 @@ class UserUpdate(SQLModel):
 
 class UserUpdateMe(SQLModel):
     full_name: str | None = Field(default=None, max_length=255)
-    email: EmailStr | None = Field(default=None, max_length=255)
+    email: NormalizedEmail | None = Field(default=None, max_length=255)
 
 
 class UpdatePassword(SQLModel):

@@ -2,14 +2,9 @@ import { expect, type Page, test } from "@playwright/test"
 import { firstSuperuser, firstSuperuserPassword } from "./config.ts"
 import { createUser } from "./utils/accountsApi.ts"
 import { randomEmail, randomPassword } from "./utils/random.ts"
-import { logInUser } from "./utils/user.ts"
+import { logInUser, submitLoginForm } from "./utils/user.ts"
 
 test.use({ storageState: { cookies: [], origins: [] } })
-
-const fillForm = async (page: Page, email: string, password: string) => {
-  await page.getByTestId("email-input").fill(email)
-  await page.getByTestId("password-input").fill(password)
-}
 
 const verifyInput = async (page: Page, testId: string) => {
   const input = page.getByTestId(testId)
@@ -47,8 +42,7 @@ for (const path of [
 test("Log in with valid email and password ", async ({ page }) => {
   await page.goto("/login")
 
-  await fillForm(page, firstSuperuser, firstSuperuserPassword)
-  await page.getByRole("button", { name: "Log In" }).click()
+  await submitLoginForm(page, firstSuperuser, firstSuperuserPassword)
 
   await page.waitForURL("/")
 
@@ -60,8 +54,7 @@ test("Log in with valid email and password ", async ({ page }) => {
 test("Log in with invalid email", async ({ page }) => {
   await page.goto("/login")
 
-  await fillForm(page, "invalidemail", firstSuperuserPassword)
-  await page.getByRole("button", { name: "Log In" }).click()
+  await submitLoginForm(page, "invalidemail", firstSuperuserPassword)
 
   await expect(page.getByText("Invalid email address")).toBeVisible()
 })
@@ -70,16 +63,14 @@ test("Log in with invalid password", async ({ page }) => {
   const password = randomPassword()
 
   await page.goto("/login")
-  await fillForm(page, firstSuperuser, password)
-  await page.getByRole("button", { name: "Log In" }).click()
+  await submitLoginForm(page, firstSuperuser, password)
 
   await expect(page.getByText("Incorrect email or password")).toBeVisible()
 })
 
 test("Log in with unknown email shows the same error", async ({ page }) => {
   await page.goto("/login")
-  await fillForm(page, randomEmail(), firstSuperuserPassword)
-  await page.getByRole("button", { name: "Log In" }).click()
+  await submitLoginForm(page, randomEmail(), firstSuperuserPassword)
 
   await expect(page.getByText("Incorrect email or password")).toBeVisible()
 })
@@ -93,7 +84,7 @@ test("Session survives a page reload", async ({ page }) => {
   await expect(page.getByTestId("user-menu")).toContainText(firstSuperuser)
 })
 
-test("Next user to log in does not see the previous user's data", async ({
+test("Next Employee to log in does not see the previous Employee's data", async ({
   page,
 }) => {
   const email = randomEmail()
@@ -105,10 +96,9 @@ test("Next user to log in does not see the previous user's data", async ({
   await page.getByRole("menuitem", { name: "Log out" }).click()
   await page.waitForURL("/login")
 
-  // Keep the new user's own data from arriving, so anything shown is left over
+  // Keep the new Employee's own data from arriving, so anything shown is left over
   await page.route("**/api/v1/users/me", () => {})
-  await fillForm(page, email, password)
-  await page.getByRole("button", { name: "Log In" }).click()
+  await submitLoginForm(page, email, password)
   await page.waitForURL("/")
 
   await expect(page.getByRole("link", { name: "Dashboard" })).toBeVisible()
@@ -119,8 +109,7 @@ test("Next user to log in does not see the previous user's data", async ({
 test("Successful log out", async ({ page }) => {
   await page.goto("/login")
 
-  await fillForm(page, firstSuperuser, firstSuperuserPassword)
-  await page.getByRole("button", { name: "Log In" }).click()
+  await submitLoginForm(page, firstSuperuser, firstSuperuserPassword)
 
   await page.waitForURL("/")
 
@@ -136,8 +125,7 @@ test("Successful log out", async ({ page }) => {
 test("Logged-out user cannot access protected routes", async ({ page }) => {
   await page.goto("/login")
 
-  await fillForm(page, firstSuperuser, firstSuperuserPassword)
-  await page.getByRole("button", { name: "Log In" }).click()
+  await submitLoginForm(page, firstSuperuser, firstSuperuserPassword)
 
   await page.waitForURL("/")
 

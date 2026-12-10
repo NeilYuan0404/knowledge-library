@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test"
 import { firstSuperuser, firstSuperuserPassword } from "./config.ts"
 import { createUser } from "./utils/accountsApi"
 import { randomEmail, randomPassword } from "./utils/random"
-import { logInUser, openSignedOutPage } from "./utils/user"
+import { logInUser, openSignedOutPage, submitLoginForm } from "./utils/user"
 
 test("Admin page is accessible and shows correct title", async ({ page }) => {
   await page.goto("/admin")
@@ -42,7 +42,7 @@ test.describe("Admin user management", () => {
     await expect(userRow).toBeVisible()
   })
 
-  test("A created user can sign in with the initial password", async ({
+  test("A created Employee can sign in with the initial password", async ({
     page,
     browser,
   }) => {
@@ -118,7 +118,7 @@ test.describe("Admin user management", () => {
     await expect(page.getByText(updatedName)).toBeVisible()
   })
 
-  test("Set a new password for a user", async ({ page, browser }) => {
+  test("Set a new password for an Employee", async ({ page, browser }) => {
     const email = randomEmail()
     const oldPassword = randomPassword()
     const newPassword = randomPassword()
@@ -135,16 +135,14 @@ test.describe("Admin user management", () => {
 
     const employeePage = await openSignedOutPage(browser)
     await employeePage.goto("/login")
-    await employeePage.getByTestId("email-input").fill(email)
-    await employeePage.getByTestId("password-input").fill(oldPassword)
-    await employeePage.getByRole("button", { name: "Log In" }).click()
+    await submitLoginForm(employeePage, email, oldPassword)
     await expect(
       employeePage.getByText("Incorrect email or password"),
     ).toBeVisible()
     await logInUser(employeePage, email, newPassword)
   })
 
-  test("Users cannot be deleted", async ({ page }) => {
+  test("Employees cannot be deleted", async ({ page }) => {
     const email = randomEmail()
     await createUser({ email, password: randomPassword() })
 

@@ -1,5 +1,7 @@
 """Accounts exist only because an Administrator created them."""
 
+from unittest.mock import patch
+
 import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
@@ -45,13 +47,71 @@ def test_employee_created_by_administrator_can_sign_in(
     assert me.json()["is_superuser"] is False
 
 
-def test_sign_in_accepts_the_email_exactly_as_the_administrator_typed_it(
+@pytest.mark.parametrize("typed", ["{0}.Alice@Example.COM", "{0}.alice@example.com"])
+def test_letter_case_of_the_email_does_not_matter_at_sign_in(
+    client: TestClient, superuser_token_headers: dict[str, str], typed: str
+) -> None:
+    unique, password = random_lower_string(), random_lower_string()
+    created_as = f"{unique}.Alice@Example.COM"
+    create_employee(client, superuser_token_headers, created_as, password)
+
+    assert sign_in(client, typed.format(unique), password).status_code == 200
+
+
+def test_two_employees_cannot_have_emails_differing_only_in_letter_case(
     client: TestClient, superuser_token_headers: dict[str, str]
 ) -> None:
-    email, password = f"{random_lower_string()}@Example.COM", random_lower_string()
-    create_employee(client, superuser_token_headers, email, password)
+    unique, password = random_lower_string(), random_lower_string()
+    create_employee(
+        client, superuser_token_headers, f"{unique}.alice@example.com", password
+    )
 
-    assert sign_in(client, email, password).status_code == 200
+    r = client.post(
+        f"{settings.API_V1_STR}/users/",
+        headers=superuser_token_headers,
+        json={"email": f"{unique}.Alice@Example.COM", "password": password},
+    )
+
+    assert r.status_code == 400
+
+
+def test_changed_email_is_normalized_like_a_new_one(
+    client: TestClient, superuser_token_headers: dict[str, str]
+) -> None:
+    unique, password = random_lower_string(), random_lower_string()
+    employee_id = create_employee(
+        client, superuser_token_headers, random_email(), password
+    )
+
+    by_administrator = client.patch(
+        f"{settings.API_V1_STR}/users/{employee_id}",
+        headers=superuser_token_headers,
+        json={"email": f"{unique}.Alice@Example.COM"},
+    )
+    assert by_administrator.json()["email"] == f"{unique}.alice@example.com"
+
+    token = sign_in(client, f"{unique}.alice@example.com", password).json()
+    by_employee = client.patch(
+        f"{settings.API_V1_STR}/users/me",
+        headers={"Authorization": f"Bearer {token['access_token']}"},
+        json={"email": f"{unique}.Bob@Example.COM"},
+    )
+    assert by_employee.json()["email"] == f"{unique}.bob@example.com"
+
+
+def test_creating_an_employee_sends_no_email(
+    client: TestClient, superuser_token_headers: dict[str, str]
+) -> None:
+    with (
+        patch("app.core.config.settings.SMTP_HOST", "smtp.example.com"),
+        patch("app.core.config.settings.EMAILS_FROM_EMAIL", "info@example.com"),
+        patch("emails.message.Message.send") as send,
+    ):
+        create_employee(
+            client, superuser_token_headers, random_email(), random_lower_string()
+        )
+
+    send.assert_not_called()
 
 
 def test_new_password_set_by_administrator_replaces_the_old_one(
@@ -84,6 +144,15 @@ def test_wrong_email_and_wrong_password_get_the_same_error(
         == wrong_email.json()
         == {"detail": "Incorrect email or password"}
     )
+
+
+def test_signing_in_with_something_that_is_not_an_email_gets_the_same_error(
+    client: TestClient,
+) -> None:
+    r = sign_in(client, "not-an-email", random_lower_string())
+
+    assert r.status_code == 400
+    assert r.json() == {"detail": "Incorrect email or password"}
 
 
 def test_nobody_can_register_themself(client: TestClient) -> None:
