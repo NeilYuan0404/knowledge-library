@@ -24,11 +24,11 @@ def test_get_employee_me_as_administrator(
     assert current_employee["email"] == settings.FIRST_SUPERUSER
 
 
-def test_get_employee_me_as_employee(
-    client: TestClient, employee_token_headers: dict[str, str]
+def test_get_employee_me_as_non_administrator(
+    client: TestClient, non_administrator_token_headers: dict[str, str]
 ) -> None:
     r = client.get(
-        f"{settings.API_V1_STR}/employees/me", headers=employee_token_headers
+        f"{settings.API_V1_STR}/employees/me", headers=non_administrator_token_headers
     )
     current_employee = r.json()
     assert current_employee
@@ -117,13 +117,13 @@ def test_get_existing_employee_current_employee(
 def test_get_existing_employee_permissions_error(
     db: Session,
     client: TestClient,
-    employee_token_headers: dict[str, str],
+    non_administrator_token_headers: dict[str, str],
 ) -> None:
     employee = create_random_employee(db)
 
     r = client.get(
         f"{settings.API_V1_STR}/employees/{employee.id}",
-        headers=employee_token_headers,
+        headers=non_administrator_token_headers,
     )
     assert r.status_code == 403
     assert r.json() == {"detail": "The Employee doesn't have enough privileges"}
@@ -131,13 +131,13 @@ def test_get_existing_employee_permissions_error(
 
 def test_get_non_existing_employee_permissions_error(
     client: TestClient,
-    employee_token_headers: dict[str, str],
+    non_administrator_token_headers: dict[str, str],
 ) -> None:
     employee_id = uuid.uuid4()
 
     r = client.get(
         f"{settings.API_V1_STR}/employees/{employee_id}",
-        headers=employee_token_headers,
+        headers=non_administrator_token_headers,
     )
     assert r.status_code == 403
     assert r.json() == {"detail": "The Employee doesn't have enough privileges"}
@@ -162,14 +162,14 @@ def test_create_employee_existing_email(
 
 
 def test_create_employee_by_non_administrator(
-    client: TestClient, employee_token_headers: dict[str, str]
+    client: TestClient, non_administrator_token_headers: dict[str, str]
 ) -> None:
     email = random_email()
     password = random_lower_string()
     data = {"email": email, "password": password}
     r = client.post(
         f"{settings.API_V1_STR}/employees/",
-        headers=employee_token_headers,
+        headers=non_administrator_token_headers,
         json=data,
     )
     assert r.status_code == 403
@@ -200,14 +200,14 @@ def test_retrieve_employees(
 
 
 def test_update_employee_me(
-    client: TestClient, employee_token_headers: dict[str, str], db: Session
+    client: TestClient, non_administrator_token_headers: dict[str, str], db: Session
 ) -> None:
     full_name = "Updated Name"
     email = random_email()
     data = {"full_name": full_name, "email": email}
     r = client.patch(
         f"{settings.API_V1_STR}/employees/me",
-        headers=employee_token_headers,
+        headers=non_administrator_token_headers,
         json=data,
     )
     assert r.status_code == 200
@@ -281,7 +281,7 @@ def test_update_password_me_incorrect_password(
 
 
 def test_update_employee_me_email_exists(
-    client: TestClient, employee_token_headers: dict[str, str], db: Session
+    client: TestClient, non_administrator_token_headers: dict[str, str], db: Session
 ) -> None:
     email = random_email()
     password = random_lower_string()
@@ -291,7 +291,7 @@ def test_update_employee_me_email_exists(
     data = {"email": employee.email}
     r = client.patch(
         f"{settings.API_V1_STR}/employees/me",
-        headers=employee_token_headers,
+        headers=non_administrator_token_headers,
         json=data,
     )
     assert r.status_code == 409

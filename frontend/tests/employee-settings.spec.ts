@@ -22,7 +22,7 @@ test("Only profile and password tabs are shown", async ({ page }) => {
   }
 })
 
-test.describe("Edit employee profile", () => {
+test.describe("Edit Employee profile", () => {
   test.use({ storageState: { cookies: [], origins: [] } })
   let email: string
   let password: string
@@ -39,7 +39,7 @@ test.describe("Edit employee profile", () => {
     await page.getByRole("tab", { name: "My profile" }).click()
   })
 
-  test("Edit employee name with a valid name", async ({ page }) => {
+  test("Edit Employee name with a valid name", async ({ page }) => {
     const updatedName = "Test Employee 2"
 
     await page.getByRole("button", { name: "Edit" }).click()
@@ -52,7 +52,7 @@ test.describe("Edit employee profile", () => {
     ).toBeVisible()
   })
 
-  test("Edit employee email with an invalid email shows error", async ({
+  test("Edit Employee email with an invalid email shows error", async ({
     page,
   }) => {
     await page.getByRole("button", { name: "Edit" }).click()
@@ -63,10 +63,10 @@ test.describe("Edit employee profile", () => {
   })
 })
 
-test.describe("Edit employee email", () => {
+test.describe("Edit Employee email", () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
-  test("Edit employee email with a valid email", async ({ page }) => {
+  test("Edit Employee email with a valid email", async ({ page }) => {
     const email = randomEmail()
     const password = randomPassword()
     const updatedEmail = randomEmail()

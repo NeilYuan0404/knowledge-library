@@ -162,7 +162,7 @@ test.describe("Employee management", () => {
     await expect(page.getByRole("menuitem", { name: /delete/i })).toHaveCount(0)
   })
 
-  test("Cancel employee creation", async ({ page }) => {
+  test("Cancel Employee creation", async ({ page }) => {
     await page.goto("/employees")
 
     await page.getByRole("button", { name: "Add Employee" }).click()

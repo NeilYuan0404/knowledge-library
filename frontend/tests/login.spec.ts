@@ -124,7 +124,7 @@ test("Successful log out", async ({ page }) => {
   await page.waitForURL("/login")
 })
 
-test("Logged-out employee cannot access protected routes", async ({ page }) => {
+test("Logged-out Employee cannot access protected routes", async ({ page }) => {
   await page.goto("/login")
 
   await submitLoginForm(page, firstAdministrator, firstAdministratorPassword)
