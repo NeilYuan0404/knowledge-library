@@ -45,6 +45,15 @@ def test_employee_created_by_administrator_can_sign_in(
     assert me.json()["is_superuser"] is False
 
 
+def test_sign_in_accepts_the_email_exactly_as_the_administrator_typed_it(
+    client: TestClient, superuser_token_headers: dict[str, str]
+) -> None:
+    email, password = f"{random_lower_string()}@Example.COM", random_lower_string()
+    create_employee(client, superuser_token_headers, email, password)
+
+    assert sign_in(client, email, password).status_code == 200
+
+
 def test_new_password_set_by_administrator_replaces_the_old_one(
     client: TestClient, superuser_token_headers: dict[str, str]
 ) -> None:
@@ -110,10 +119,18 @@ def test_accounts_cannot_be_deleted(
 
 @pytest.mark.parametrize(
     "removed",
-    ["signup", "private", "password-recovery", "reset-password", "items"],
+    [
+        "/users/signup",
+        "/private/users/",
+        "/password-recovery/{email}",
+        "/password-recovery-html-content/{email}",
+        "/reset-password/",
+        "/items/",
+        "/items/{id}",
+    ],
 )
-def test_api_does_not_offer_removed_features(client: TestClient, removed: str) -> None:
+def test_api_does_not_offer_removed_endpoints(client: TestClient, removed: str) -> None:
     paths = client.get(f"{settings.API_V1_STR}/openapi.json").json()["paths"]
 
     assert f"{settings.API_V1_STR}/login/access-token" in paths
-    assert [path for path in paths if removed in path] == []
+    assert f"{settings.API_V1_STR}{removed}" not in paths

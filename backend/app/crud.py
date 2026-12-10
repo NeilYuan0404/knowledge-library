@@ -1,5 +1,7 @@
 from typing import Any
 
+from pydantic import validate_email
+from pydantic_core import PydanticCustomError
 from sqlmodel import Session, select
 
 from app.core.security import get_password_hash, verify_password
@@ -42,6 +44,11 @@ DUMMY_HASH = "$argon2id$v=19$m=65536,t=3,p=4$MjQyZWE1MzBjYjJlZTI0Yw$YTU4NGM5ZTZm
 
 
 def authenticate(*, session: Session, email: str, password: str) -> User | None:
+    try:
+        # Accounts store the email as EmailStr normalizes it (lowercase domain)
+        _, email = validate_email(email)
+    except PydanticCustomError:
+        pass  # Not an email, so no account matches it
     db_user = get_user_by_email(session=session, email=email)
     if not db_user:
         # Prevent timing attacks by running password verification even when user doesn't exist

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test"
 import { firstSuperuser, firstSuperuserPassword } from "./config.ts"
 import { createUser } from "./utils/accountsApi"
 import { randomEmail, randomPassword } from "./utils/random"
-import { logInUser } from "./utils/user"
+import { logInUser, openSignedOutPage } from "./utils/user"
 
 test("Admin page is accessible and shows correct title", async ({ page }) => {
   await page.goto("/admin")
@@ -57,15 +57,11 @@ test.describe("Admin user management", () => {
     await page.getByRole("button", { name: "Save" }).click()
     await expect(page.getByText("User created successfully")).toBeVisible()
 
-    const context = await browser.newContext({
-      storageState: { cookies: [], origins: [] },
-    })
-    const employeePage = await context.newPage()
+    const employeePage = await openSignedOutPage(browser)
     await logInUser(employeePage, email, password)
     await expect(
       employeePage.getByText("There are no Documents to read yet"),
     ).toBeVisible()
-    await context.close()
   })
 
   test("Create a superuser", async ({ page }) => {
@@ -137,10 +133,7 @@ test.describe("Admin user management", () => {
     await page.getByRole("button", { name: "Save" }).click()
     await expect(page.getByText("User updated successfully")).toBeVisible()
 
-    const context = await browser.newContext({
-      storageState: { cookies: [], origins: [] },
-    })
-    const employeePage = await context.newPage()
+    const employeePage = await openSignedOutPage(browser)
     await employeePage.goto("/login")
     await employeePage.getByTestId("email-input").fill(email)
     await employeePage.getByTestId("password-input").fill(oldPassword)
@@ -149,7 +142,6 @@ test.describe("Admin user management", () => {
       employeePage.getByText("Incorrect email or password"),
     ).toBeVisible()
     await logInUser(employeePage, email, newPassword)
-    await context.close()
   })
 
   test("Users cannot be deleted", async ({ page }) => {
