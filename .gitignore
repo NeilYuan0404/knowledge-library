@@ -6,3 +6,8 @@ backend/app/frontend/
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# Auto-generated skill symlinks for Claude Code (canonical copies live in .agents/skills)
+.claude/skills/*
+!.claude/skills/fastapi
+!.claude/skills/library-skills
