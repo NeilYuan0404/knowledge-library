@@ -9,21 +9,21 @@ The one company this library serves. Every **Employee**, **Workspace**, and **Do
 _Avoid_: Tenant, customer, account
 
 **Employee**:
-A person who belongs to the **Organization**. Their account is created by an **Administrator**; they do not register themselves.
+A person who belongs to the **Organization**, possibly to no **Workspace**. An **Administrator** creates the account, may set the password, and may disable it so the person can no longer sign in.
 _Avoid_: User, member, staff
 
 **Administrator**:
-An **Employee** who can create **Employee** accounts.
+An **Employee** who manages accounts and **Workspace** membership, and who can read, change, or delete any **Document** without belonging to its **Workspace**. The first is created when the **Organization** is set up; others may be appointed or dismissed, but the last cannot be dismissed or disabled.
 _Avoid_: Admin, owner, superuser
 
 **Workspace**:
-A named partition of the **Organization**. An **Employee** is not in every **Workspace**, and can read or publish only in **Workspace**s they belong to.
+A named partition of the **Organization**; no two share a name. Only an **Administrator** creates, renames, or deletes one, or changes which **Employee**s belong to it; ending that belonging leaves its **Document**s in place, and a **Workspace** that still contains a **Document** cannot be deleted.
 _Avoid_: Department, team, folder, project, library
 
 **Document**:
-A piece of knowledge an **Employee** publishes into exactly one **Workspace**. It is either text that **Employee** wrote or a file that **Employee** uploaded, and every **Employee** in that **Workspace** can read it as soon as it is published.
+A piece of knowledge one **Employee** publishes into exactly one **Workspace** they belong to, and it stays there, under a title that **Employee** chooses and that need not be unique: text they wrote or a file they uploaded. It names that **Employee** and any **Administrator** who later changes it; that **Employee** can change or delete it only while they can still read it, and an **Administrator** always can.
 _Avoid_: Article, PDF, file, literature, 文献, draft
 
 **Conversation**:
-A private session owned by one **Employee**. Its answers are drawn only from **Document**s in **Workspace**s that **Employee** belongs to, and each answer names those **Document**s.
+A private session kept for one **Employee**; no other **Employee** can read it. Answers come only from **Document**s that **Employee** can currently read, each citing one specific **Document** by its title, and admit when none apply; earlier answers remain after a cited **Document** can no longer be opened.
 _Avoid_: Search, chat
