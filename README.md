@@ -1,48 +1,88 @@
-# knowledge-library
+# Full Stack FastAPI Template
 
-A minimal FastAPI application template.
+[![Test Docker Compose](../../actions/workflows/test-docker-compose.yml/badge.svg)](../../actions/workflows/test-docker-compose.yml)
+[![Test Backend](../../actions/workflows/test-backend.yml/badge.svg)](../../actions/workflows/test-backend.yml)
 
-## Install
+## Technology Stack and Features
 
-```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
-```
+- ⚡ [**FastAPI**](https://fastapi.tiangolo.com) for the Python backend API.
+  - 🧰 [SQLModel](https://sqlmodel.tiangolo.com) for the Python SQL database interactions (ORM).
+  - 🔍 [Pydantic](https://docs.pydantic.dev), used by FastAPI, for the data validation and settings management.
+  - 💾 [PostgreSQL](https://www.postgresql.org) as the SQL database.
+- 🚀 [React](https://react.dev) for the frontend.
+  - 🧩 Built into the backend application and served by FastAPI on the same domain as the API.
+  - 💃 Using TypeScript, hooks, [Vite](https://vitejs.dev), and other parts of a modern frontend stack.
+  - 🎨 [Tailwind CSS](https://tailwindcss.com) and [shadcn/ui](https://ui.shadcn.com) for the frontend components.
+  - 🤖 An automatically generated frontend client.
+  - 🧪 [Playwright](https://playwright.dev) for end-to-end testing.
+  - 🦇 Dark mode support.
+- ☁️ [FastAPI Cloud](https://fastapicloud.com) for deployment.
+- 🐋 [Docker Compose](https://www.docker.com) for local services and self-hosted deployment.
+  - 📞 [Traefik](https://traefik.io) as a reverse proxy with automatic HTTPS.
+- 🔒 Secure password hashing by default.
+- 🔑 JWT (JSON Web Token) authentication.
+- 📫 Email-based password recovery.
+- ✉️ [React Email](https://react.email) for email templates.
+- 📬 [Mailpit](https://mailpit.axllent.org) for local email testing during development.
+- ✅ Tests with [Pytest](https://pytest.org).
+- 🏭 CI (continuous integration) and CD (continuous deployment) based on GitHub Actions.
 
-## Run
+### Dashboard Login
 
-```bash
-uvicorn app.main:app --reload
-```
+![Dashboard login screenshot](img/login.png)
 
-The server listens on http://127.0.0.1:8000.
+### Dashboard - Admin
 
-- Health check: http://127.0.0.1:8000/health
-- Interactive docs: http://127.0.0.1:8000/docs
+![Admin dashboard screenshot](img/dashboard.png)
 
-## Configuration
+### Dashboard - Items
 
-Settings come from environment variables. Both have defaults, so the app runs without a `.env` file.
+![Items dashboard screenshot](img/dashboard-items.png)
 
-| Variable | Default | Description |
-| --- | --- | --- |
-| `APP_NAME` | `knowledge-library` | Title shown in the API docs |
-| `APP_DEBUG` | `false` | Enable FastAPI debug mode |
+### Dashboard - Dark Mode
 
-## Test
+![Dark mode dashboard screenshot](img/dashboard-dark.png)
 
-```bash
-pytest
-```
+### React Email Templates
 
-## Official full-stack template
+![Email templates screenshot](img/react-email.png)
 
-The FastAPI docs' project template is vendored, unchanged, at `full-stack-fastapi-template/`.
+### Mailpit - Local Email Testing
 
-- Upstream: https://github.com/fastapi/full-stack-fastapi-template
-- Ref: `master` at `a79cf1cd4c4b3884b24a9361844726736ae423fb` (2026-12-05 11:27 UTC)
+![Mailpit screenshot](img/mailpit.png)
 
-The latest release tag, `0.12.0` (`84c5a9e11a9e58262599e3d772f5386924e02ca7`), is an older commit. This copy follows the default branch, which is what GitHub's "Use this template" uses.
+### Interactive API Documentation
 
-That directory is a full project (FastAPI backend, React frontend, Docker Compose). Follow its own README from inside the directory. The small app at this repository root is separate.
+![API docs](img/docs.png)
+
+## How to Use It
+
+Click the **Use this template** button at the top of this page to create a new repository.
+
+## Backend Development
+
+Backend docs: [backend/README.md](./backend/README.md).
+
+## Frontend Development
+
+Frontend docs: [frontend/README.md](./frontend/README.md).
+
+## Deployment
+
+FastAPI Cloud deployment: [deployment.md](./deployment.md).
+
+Self-hosted deployment with Docker Compose: [deployment-docker-compose.md](./deployment-docker-compose.md).
+
+## Development
+
+General development docs: [development.md](./development.md).
+
+This includes the local FastAPI and Vite workflow, Docker Compose services, `.env` configuration, and more.
+
+## Release Notes
+
+Check the file [release-notes.md](./release-notes.md).
+
+## License
+
+The Full Stack FastAPI Template is licensed under the terms of the MIT license.
