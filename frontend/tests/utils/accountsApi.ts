@@ -11,9 +11,11 @@ client.setConfig({
 export const createEmployee = async ({
   email,
   password,
+  is_active = true,
 }: {
   email: string
   password: string
+  is_active?: boolean
 }) => {
   const { data: token } = await LoginService.loginAccessToken({
     body: {
@@ -27,6 +29,7 @@ export const createEmployee = async ({
       email,
       password,
       full_name: "Test Employee",
+      is_active,
     },
   })
   return response.data

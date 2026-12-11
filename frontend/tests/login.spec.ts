@@ -75,6 +75,19 @@ test("Log in with unknown email shows the same error", async ({ page }) => {
   await expect(page.getByText("Incorrect email or password")).toBeVisible()
 })
 
+test("Disabled Employee cannot log in and sees the same error", async ({
+  page,
+}) => {
+  const email = randomEmail()
+  const password = randomPassword()
+  await createEmployee({ email, password, is_active: false })
+
+  await page.goto("/login")
+  await submitLoginForm(page, email, password)
+
+  await expect(page.getByText("Incorrect email or password")).toBeVisible()
+})
+
 test("Session survives a page reload", async ({ page }) => {
   await logInEmployee(page, firstAdministrator, firstAdministratorPassword)
 

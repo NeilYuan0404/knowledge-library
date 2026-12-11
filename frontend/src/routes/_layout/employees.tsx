@@ -31,7 +31,7 @@ export const Route = createFileRoute("/_layout/employees")({
   head: () => ({
     meta: [
       {
-        title: "Employees - FastAPI Template",
+        title: "Employees - Knowledge Library",
       },
     ],
   }),
