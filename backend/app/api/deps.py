@@ -11,7 +11,7 @@ from sqlmodel import Session
 from app.core import security
 from app.core.config import settings
 from app.core.db import engine
-from app.models import TokenPayload, User
+from app.models import Employee, TokenPayload
 
 reusable_oauth2 = OAuth2PasswordBearer(
     tokenUrl=f"{settings.API_V1_STR}/login/access-token"
@@ -27,7 +27,7 @@ SessionDep = Annotated[Session, Depends(get_db)]
 TokenDep = Annotated[str, Depends(reusable_oauth2)]
 
 
-def get_current_user(session: SessionDep, token: TokenDep) -> User:
+def get_current_employee(session: SessionDep, token: TokenDep) -> Employee:
     try:
         payload = jwt.decode(
             token, settings.SECRET_KEY, algorithms=[security.ALGORITHM]
@@ -38,20 +38,20 @@ def get_current_user(session: SessionDep, token: TokenDep) -> User:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Could not validate credentials",
         )
-    user = session.get(User, token_data.sub)
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-    if not user.is_active:
-        raise HTTPException(status_code=400, detail="Inactive user")
-    return user
+    employee = session.get(Employee, token_data.sub)
+    if not employee:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    if not employee.is_active:
+        raise HTTPException(status_code=400, detail="Inactive Employee")
+    return employee
 
 
-CurrentUser = Annotated[User, Depends(get_current_user)]
+CurrentEmployee = Annotated[Employee, Depends(get_current_employee)]
 
 
-def get_current_active_superuser(current_user: CurrentUser) -> User:
-    if not current_user.is_superuser:
+def get_current_active_administrator(current_employee: CurrentEmployee) -> Employee:
+    if not current_employee.is_administrator:
         raise HTTPException(
-            status_code=403, detail="The user doesn't have enough privileges"
+            status_code=403, detail="The Employee doesn't have enough privileges"
         )
-    return current_user
+    return current_employee

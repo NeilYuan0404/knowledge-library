@@ -1,16 +1,16 @@
 import type { ColumnDef } from "@tanstack/react-table"
 
-import type { UserPublic } from "@/client"
+import type { EmployeePublic } from "@/client"
 import type { DataTableFeatures } from "@/components/Common/DataTable"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
-import { UserActionsMenu } from "./UserActionsMenu"
+import { EmployeeActionsMenu } from "./EmployeeActionsMenu"
 
-export type UserTableData = UserPublic & {
-  isCurrentUser: boolean
+export type EmployeeTableData = EmployeePublic & {
+  isCurrentEmployee: boolean
 }
 
-export const columns: ColumnDef<DataTableFeatures, UserTableData>[] = [
+export const columns: ColumnDef<DataTableFeatures, EmployeeTableData>[] = [
   {
     accessorKey: "full_name",
     header: "Full Name",
@@ -23,7 +23,7 @@ export const columns: ColumnDef<DataTableFeatures, UserTableData>[] = [
           >
             {fullName || "N/A"}
           </span>
-          {row.original.isCurrentUser && (
+          {row.original.isCurrentEmployee && (
             <Badge variant="outline" className="text-xs">
               You
             </Badge>
@@ -40,11 +40,11 @@ export const columns: ColumnDef<DataTableFeatures, UserTableData>[] = [
     ),
   },
   {
-    accessorKey: "is_superuser",
+    accessorKey: "is_administrator",
     header: "Role",
     cell: ({ row }) => (
-      <Badge variant={row.original.is_superuser ? "default" : "secondary"}>
-        {row.original.is_superuser ? "Superuser" : "User"}
+      <Badge variant={row.original.is_administrator ? "default" : "secondary"}>
+        {row.original.is_administrator ? "Administrator" : "Employee"}
       </Badge>
     ),
   },
@@ -70,7 +70,7 @@ export const columns: ColumnDef<DataTableFeatures, UserTableData>[] = [
     header: () => <span className="sr-only">Actions</span>,
     cell: ({ row }) => (
       <div className="flex justify-end">
-        <UserActionsMenu user={row.original} />
+        <EmployeeActionsMenu employee={row.original} />
       </div>
     ),
   },

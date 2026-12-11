@@ -19,17 +19,17 @@ import {
 import useAuth from "@/hooks/useAuth"
 import { getInitials } from "@/utils"
 
-interface UserInfoProps {
+interface EmployeeInfoProps {
   fullName?: string
   email?: string
 }
 
-function UserInfo({ fullName, email }: UserInfoProps) {
+function EmployeeInfo({ fullName, email }: EmployeeInfoProps) {
   return (
     <div className="flex items-center gap-2.5 w-full min-w-0">
       <Avatar className="size-8">
         <AvatarFallback className="bg-zinc-600 text-white">
-          {getInitials(fullName || "User")}
+          {getInitials(fullName || "Employee")}
         </AvatarFallback>
       </Avatar>
       <div className="flex flex-col items-start min-w-0">
@@ -40,11 +40,11 @@ function UserInfo({ fullName, email }: UserInfoProps) {
   )
 }
 
-export function User({ user }: { user: any }) {
+export function Employee({ employee }: { employee: any }) {
   const { logout } = useAuth()
   const { isMobile, setOpenMobile } = useSidebar()
 
-  if (!user) return null
+  if (!employee) return null
 
   const handleMenuClick = () => {
     if (isMobile) {
@@ -63,9 +63,12 @@ export function User({ user }: { user: any }) {
             <SidebarMenuButton
               size="lg"
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-              data-testid="user-menu"
+              data-testid="employee-menu"
             >
-              <UserInfo fullName={user?.full_name} email={user?.email} />
+              <EmployeeInfo
+                fullName={employee?.full_name}
+                email={employee?.email}
+              />
               <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
@@ -76,13 +79,16 @@ export function User({ user }: { user: any }) {
             sideOffset={4}
           >
             <DropdownMenuLabel className="p-0 font-normal">
-              <UserInfo fullName={user?.full_name} email={user?.email} />
+              <EmployeeInfo
+                fullName={employee?.full_name}
+                email={employee?.email}
+              />
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <RouterLink to="/settings" onClick={handleMenuClick}>
               <DropdownMenuItem>
                 <Settings />
-                User Settings
+                Employee Settings
               </DropdownMenuItem>
             </RouterLink>
             <DropdownMenuItem onClick={handleLogout}>

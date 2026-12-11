@@ -31,9 +31,9 @@
 
 ![Dashboard login screenshot](img/login.png)
 
-### Dashboard - Admin
+### Dashboard - Administrator
 
-![Admin dashboard screenshot](img/dashboard.png)
+![Administrator dashboard screenshot](img/dashboard.png)
 
 ### Dashboard - Dark Mode
 

@@ -109,7 +109,7 @@ Make sure you create a revision of your models and upgrade the database with tha
 * After changing a model (for example, adding a column), create a revision:
 
 ```console
-$ uv run alembic revision --autogenerate -m "Add column last_name to User model"
+$ uv run alembic revision --autogenerate -m "Add column last_name to Employee model"
 ```
 
 * Commit to the git repository the files generated in the alembic directory.

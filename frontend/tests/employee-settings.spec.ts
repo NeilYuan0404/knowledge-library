@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test"
-import { firstSuperuser, firstSuperuserPassword } from "./config.ts"
-import { createUser } from "./utils/accountsApi.ts"
+import { firstAdministrator, firstAdministratorPassword } from "./config.ts"
+import { createEmployee } from "./utils/accountsApi.ts"
+import { logInEmployee, logOutEmployee } from "./utils/employee"
 import { randomEmail, randomPassword } from "./utils/random"
-import { logInUser, logOutUser } from "./utils/user"
 
 const tabs = ["My profile", "Password"]
 
@@ -22,7 +22,7 @@ test("Only profile and password tabs are shown", async ({ page }) => {
   }
 })
 
-test.describe("Edit user profile", () => {
+test.describe("Edit Employee profile", () => {
   test.use({ storageState: { cookies: [], origins: [] } })
   let email: string
   let password: string
@@ -30,29 +30,29 @@ test.describe("Edit user profile", () => {
   test.beforeAll(async () => {
     email = randomEmail()
     password = randomPassword()
-    await createUser({ email, password })
+    await createEmployee({ email, password })
   })
 
   test.beforeEach(async ({ page }) => {
-    await logInUser(page, email, password)
+    await logInEmployee(page, email, password)
     await page.goto("/settings")
     await page.getByRole("tab", { name: "My profile" }).click()
   })
 
-  test("Edit user name with a valid name", async ({ page }) => {
-    const updatedName = "Test User 2"
+  test("Edit Employee name with a valid name", async ({ page }) => {
+    const updatedName = "Test Employee 2"
 
     await page.getByRole("button", { name: "Edit" }).click()
     await page.getByLabel("Full name").fill(updatedName)
     await page.getByRole("button", { name: "Save" }).click()
 
-    await expect(page.getByText("User updated successfully")).toBeVisible()
+    await expect(page.getByText("Employee updated successfully")).toBeVisible()
     await expect(
       page.locator("form").getByText(updatedName, { exact: true }),
     ).toBeVisible()
   })
 
-  test("Edit user email with an invalid email shows error", async ({
+  test("Edit Employee email with an invalid email shows error", async ({
     page,
   }) => {
     await page.getByRole("button", { name: "Edit" }).click()
@@ -63,16 +63,16 @@ test.describe("Edit user profile", () => {
   })
 })
 
-test.describe("Edit user email", () => {
+test.describe("Edit Employee email", () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
-  test("Edit user email with a valid email", async ({ page }) => {
+  test("Edit Employee email with a valid email", async ({ page }) => {
     const email = randomEmail()
     const password = randomPassword()
     const updatedEmail = randomEmail()
 
-    await createUser({ email, password })
-    await logInUser(page, email, password)
+    await createEmployee({ email, password })
+    await logInEmployee(page, email, password)
     await page.goto("/settings")
     await page.getByRole("tab", { name: "My profile" }).click()
 
@@ -80,7 +80,7 @@ test.describe("Edit user email", () => {
     await page.getByLabel("Email").fill(updatedEmail)
     await page.getByRole("button", { name: "Save" }).click()
 
-    await expect(page.getByText("User updated successfully")).toBeVisible()
+    await expect(page.getByText("Employee updated successfully")).toBeVisible()
     await expect(
       page.locator("form").getByText(updatedEmail, { exact: true }),
     ).toBeVisible()
@@ -93,26 +93,28 @@ test.describe("Cancel edit actions", () => {
   test("Cancel edit action restores original name", async ({ page }) => {
     const email = randomEmail()
     const password = randomPassword()
-    const user = await createUser({ email, password })
+    const employee = await createEmployee({ email, password })
 
-    await logInUser(page, email, password)
+    await logInEmployee(page, email, password)
     await page.goto("/settings")
     await page.getByRole("tab", { name: "My profile" }).click()
     await page.getByRole("button", { name: "Edit" }).click()
-    await page.getByLabel("Full name").fill("Test User")
+    await page.getByLabel("Full name").fill("Test Employee")
     await page.getByRole("button", { name: "Cancel" }).first().click()
 
     await expect(
-      page.locator("form").getByText(user.full_name as string, { exact: true }),
+      page
+        .locator("form")
+        .getByText(employee.full_name as string, { exact: true }),
     ).toBeVisible()
   })
 
   test("Cancel edit action restores original email", async ({ page }) => {
     const email = randomEmail()
     const password = randomPassword()
-    await createUser({ email, password })
+    await createEmployee({ email, password })
 
-    await logInUser(page, email, password)
+    await logInEmployee(page, email, password)
     await page.goto("/settings")
     await page.getByRole("tab", { name: "My profile" }).click()
     await page.getByRole("button", { name: "Edit" }).click()
@@ -133,8 +135,8 @@ test.describe("Change password", () => {
     const password = randomPassword()
     const newPassword = randomPassword()
 
-    await createUser({ email, password })
-    await logInUser(page, email, password)
+    await createEmployee({ email, password })
+    await logInEmployee(page, email, password)
 
     await page.goto("/settings")
     await page.getByRole("tab", { name: "Password" }).click()
@@ -145,8 +147,8 @@ test.describe("Change password", () => {
 
     await expect(page.getByText("Password updated successfully")).toBeVisible()
 
-    await logOutUser(page)
-    await logInUser(page, email, newPassword)
+    await logOutEmployee(page)
+    await logInEmployee(page, email, newPassword)
   })
 })
 
@@ -158,11 +160,11 @@ test.describe("Change password validation", () => {
   test.beforeAll(async () => {
     email = randomEmail()
     password = randomPassword()
-    await createUser({ email, password })
+    await createEmployee({ email, password })
   })
 
   test.beforeEach(async ({ page }) => {
-    await logInUser(page, email, password)
+    await logInEmployee(page, email, password)
     await page.goto("/settings")
     await page.getByRole("tab", { name: "Password" }).click()
   })
@@ -208,7 +210,7 @@ test("Appearance button is visible in sidebar", async ({ page }) => {
   await expect(page.getByTestId("theme-button")).toBeVisible()
 })
 
-test("User can switch between theme modes", async ({ page }) => {
+test("Employee can switch between theme modes", async ({ page }) => {
   await page.goto("/settings")
 
   await page.getByTestId("theme-button").click()
@@ -247,8 +249,8 @@ test("Selected mode is preserved across sessions", async ({ page }) => {
   )
   expect(isDarkMode).toBe(true)
 
-  await logOutUser(page)
-  await logInUser(page, firstSuperuser, firstSuperuserPassword)
+  await logOutEmployee(page)
+  await logInEmployee(page, firstAdministrator, firstAdministratorPassword)
 
   isDarkMode = await page.evaluate(() =>
     document.documentElement.classList.contains("dark"),

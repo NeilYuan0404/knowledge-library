@@ -3,9 +3,9 @@ import { useNavigate } from "@tanstack/react-router"
 
 import {
   type Body_login_login_access_token as AccessToken,
+  type EmployeePublic,
+  EmployeesService,
   LoginService,
-  type UserPublic,
-  UsersService,
 } from "@/client"
 import { handleError } from "@/utils"
 import useCustomToast from "./useCustomToast"
@@ -19,9 +19,9 @@ const useAuth = () => {
   const queryClient = useQueryClient()
   const { showErrorToast } = useCustomToast()
 
-  const { data: user } = useQuery<UserPublic | null, Error>({
-    queryKey: ["currentUser"],
-    queryFn: async () => (await UsersService.readUserMe()).data,
+  const { data: employee } = useQuery<EmployeePublic | null, Error>({
+    queryKey: ["currentEmployee"],
+    queryFn: async () => (await EmployeesService.readEmployeeMe()).data,
     enabled: isLoggedIn(),
   })
 
@@ -50,7 +50,7 @@ const useAuth = () => {
   return {
     loginMutation,
     logout,
-    user,
+    employee,
   }
 }
 

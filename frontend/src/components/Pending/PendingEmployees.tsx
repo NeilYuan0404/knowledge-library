@@ -8,7 +8,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 
-const PendingUsers = () => (
+const PendingEmployees = () => (
   <Table>
     <TableHeader>
       <TableRow>
@@ -50,4 +50,4 @@ const PendingUsers = () => (
   </Table>
 )
 
-export default PendingUsers
+export default PendingEmployees

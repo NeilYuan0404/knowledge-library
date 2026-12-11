@@ -4,7 +4,7 @@ from sqlmodel import Session
 
 from app.core.config import settings
 from app.core.security import get_password_hash, verify_password
-from app.models import User
+from app.models import Employee
 from tests.utils.utils import random_email, random_lower_string
 
 
@@ -30,11 +30,11 @@ def test_get_access_token_incorrect_password(client: TestClient) -> None:
 
 
 def test_use_access_token(
-    client: TestClient, superuser_token_headers: dict[str, str]
+    client: TestClient, administrator_token_headers: dict[str, str]
 ) -> None:
     r = client.post(
         f"{settings.API_V1_STR}/login/test-token",
-        headers=superuser_token_headers,
+        headers=administrator_token_headers,
     )
     result = r.json()
     assert r.status_code == 200
@@ -53,12 +53,12 @@ def test_login_with_bcrypt_password_upgrades_to_argon2(
     bcrypt_hash = bcrypt_hasher.hash(password)
     assert bcrypt_hash.startswith("$2")  # bcrypt hashes start with $2
 
-    user = User(email=email, hashed_password=bcrypt_hash, is_active=True)
-    db.add(user)
+    employee = Employee(email=email, hashed_password=bcrypt_hash, is_active=True)
+    db.add(employee)
     db.commit()
-    db.refresh(user)
+    db.refresh(employee)
 
-    assert user.hashed_password.startswith("$2")
+    assert employee.hashed_password.startswith("$2")
 
     login_data = {"username": email, "password": password}
     r = client.post(f"{settings.API_V1_STR}/login/access-token", data=login_data)
@@ -66,12 +66,12 @@ def test_login_with_bcrypt_password_upgrades_to_argon2(
     tokens = r.json()
     assert "access_token" in tokens
 
-    db.refresh(user)
+    db.refresh(employee)
 
     # Verify the hash was upgraded to argon2
-    assert user.hashed_password.startswith("$argon2")
+    assert employee.hashed_password.startswith("$argon2")
 
-    verified, updated_hash = verify_password(password, user.hashed_password)
+    verified, updated_hash = verify_password(password, employee.hashed_password)
     assert verified
     # Should not need another update since it's already argon2
     assert updated_hash is None
@@ -86,13 +86,13 @@ def test_login_with_argon2_password_keeps_hash(client: TestClient, db: Session) 
     argon2_hash = get_password_hash(password)
     assert argon2_hash.startswith("$argon2")
 
-    # Create user with argon2 hash
-    user = User(email=email, hashed_password=argon2_hash, is_active=True)
-    db.add(user)
+    # Create Employee with argon2 hash
+    employee = Employee(email=email, hashed_password=argon2_hash, is_active=True)
+    db.add(employee)
     db.commit()
-    db.refresh(user)
+    db.refresh(employee)
 
-    original_hash = user.hashed_password
+    original_hash = employee.hashed_password
 
     login_data = {"username": email, "password": password}
     r = client.post(f"{settings.API_V1_STR}/login/access-token", data=login_data)
@@ -100,7 +100,7 @@ def test_login_with_argon2_password_keeps_hash(client: TestClient, db: Session) 
     tokens = r.json()
     assert "access_token" in tokens
 
-    db.refresh(user)
+    db.refresh(employee)
 
-    assert user.hashed_password == original_hash
-    assert user.hashed_password.startswith("$argon2")
+    assert employee.hashed_password == original_hash
+    assert employee.hashed_password.startswith("$argon2")
