@@ -1,12 +1,19 @@
 """Accounts exist only because an Administrator created them."""
 
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
+from sqlalchemy import text
+from sqlmodel import Session, select
 
 from app.core.config import settings
+from app.core.db import engine
+from app.models import Employee
 from tests.utils.utils import random_email, random_lower_string
 
 
@@ -188,6 +195,172 @@ def test_accounts_cannot_be_deleted(
     assert by_administrator.status_code == 405
     assert by_employee.status_code == 405
     assert sign_in(client, email, password).status_code == 200
+
+
+def test_disabled_employee_cannot_sign_in_and_gets_the_same_error(
+    client: TestClient, administrator_token_headers: dict[str, str]
+) -> None:
+    email, password = random_email(), random_lower_string()
+    employee_id = create_employee(client, administrator_token_headers, email, password)
+
+    disable = client.patch(
+        f"{settings.API_V1_STR}/employees/{employee_id}",
+        headers=administrator_token_headers,
+        json={"is_active": False},
+    )
+    assert disable.status_code == 200
+    assert disable.json()["is_active"] is False
+
+    r = sign_in(client, email, password)
+    assert r.status_code == 400
+    assert r.json() == {"detail": "Incorrect email or password"}
+
+    reenable = client.patch(
+        f"{settings.API_V1_STR}/employees/{employee_id}",
+        headers=administrator_token_headers,
+        json={"is_active": True},
+    )
+    assert reenable.status_code == 200
+    assert sign_in(client, email, password).status_code == 200
+
+
+def test_disabled_employee_cannot_use_existing_token(
+    client: TestClient, administrator_token_headers: dict[str, str]
+) -> None:
+    email, password = random_email(), random_lower_string()
+    employee_id = create_employee(client, administrator_token_headers, email, password)
+    token = sign_in(client, email, password).json()["access_token"]
+
+    disable = client.patch(
+        f"{settings.API_V1_STR}/employees/{employee_id}",
+        headers=administrator_token_headers,
+        json={"is_active": False},
+    )
+    assert disable.status_code == 200
+
+    me = client.get(
+        f"{settings.API_V1_STR}/employees/me",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert me.status_code == 400
+
+
+def test_administrator_cannot_dismiss_or_disable_themself(
+    client: TestClient, administrator_token_headers: dict[str, str]
+) -> None:
+    me = client.get(
+        f"{settings.API_V1_STR}/employees/me",
+        headers=administrator_token_headers,
+    )
+    administrator_id = me.json()["id"]
+
+    dismiss_self = client.patch(
+        f"{settings.API_V1_STR}/employees/{administrator_id}",
+        headers=administrator_token_headers,
+        json={"is_administrator": False},
+    )
+    assert dismiss_self.status_code == 400
+    assert dismiss_self.json() == {"detail": "An Administrator cannot dismiss themself"}
+
+    disable_self = client.patch(
+        f"{settings.API_V1_STR}/employees/{administrator_id}",
+        headers=administrator_token_headers,
+        json={"is_active": False},
+    )
+    assert disable_self.status_code == 400
+    assert disable_self.json() == {"detail": "An Administrator cannot disable themself"}
+
+
+def wait_for_a_request_to_block_on_a_row_lock(holder: Session) -> None:
+    for _ in range(100):
+        blocked = holder.execute(
+            text(
+                "SELECT count(*) FROM pg_stat_activity "
+                "WHERE wait_event_type = 'Lock' AND query LIKE '%FOR UPDATE%'"
+            )
+        ).scalar_one()
+        if blocked:
+            return
+        time.sleep(0.05)
+
+
+def test_two_changes_cannot_leave_no_active_administrator(
+    client: TestClient, administrator_token_headers: dict[str, str]
+) -> None:
+    """
+    An Administrator disabling the other Administrator while the other one is
+    disabling them must not leave zero active Administrators.
+    """
+    me = client.get(
+        f"{settings.API_V1_STR}/employees/me", headers=administrator_token_headers
+    )
+    superuser_id = me.json()["id"]
+
+    email, password = random_email(), random_lower_string()
+    r = client.post(
+        f"{settings.API_V1_STR}/employees/",
+        headers=administrator_token_headers,
+        json={"email": email, "password": password, "is_administrator": True},
+    )
+    assert r.status_code == 200
+    other_id = uuid.UUID(r.json()["id"])
+    other_token = sign_in(client, email, password).json()["access_token"]
+    other_headers = {"Authorization": f"Bearer {other_token}"}
+
+    # Stand in for a change that is still in flight: it has locked the other
+    # Administrator's row and disabled them, but has not committed yet.
+    with Session(engine) as holder:
+        other = holder.exec(
+            select(Employee).where(Employee.id == other_id).with_for_update()
+        ).one()
+        other.is_active = False
+        holder.add(other)
+        holder.flush()
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pending = pool.submit(
+                client.patch,
+                f"{settings.API_V1_STR}/employees/{superuser_id}",
+                headers=other_headers,
+                json={"is_active": False},
+            )
+            wait_for_a_request_to_block_on_a_row_lock(holder)
+            holder.commit()
+            response = pending.result()
+
+    assert response.status_code == 400
+    assert response.json() == {
+        "detail": "The last Administrator cannot be dismissed or disabled"
+    }
+
+
+def test_administrator_can_dismiss_or_disable_another_administrator(
+    client: TestClient, administrator_token_headers: dict[str, str]
+) -> None:
+    email, password = random_email(), random_lower_string()
+    r = client.post(
+        f"{settings.API_V1_STR}/employees/",
+        headers=administrator_token_headers,
+        json={"email": email, "password": password, "is_administrator": True},
+    )
+    assert r.status_code == 200
+    second_administrator_id = r.json()["id"]
+
+    dismiss = client.patch(
+        f"{settings.API_V1_STR}/employees/{second_administrator_id}",
+        headers=administrator_token_headers,
+        json={"is_administrator": False},
+    )
+    assert dismiss.status_code == 200
+    assert dismiss.json()["is_administrator"] is False
+
+    disable = client.patch(
+        f"{settings.API_V1_STR}/employees/{second_administrator_id}",
+        headers=administrator_token_headers,
+        json={"is_active": False},
+    )
+    assert disable.status_code == 200
+    assert disable.json()["is_active"] is False
 
 
 @pytest.mark.parametrize(

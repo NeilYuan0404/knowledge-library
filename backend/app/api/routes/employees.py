@@ -1,8 +1,8 @@
 import uuid
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlmodel import col, func, select
+from sqlmodel import Session, col, func, select
 
 from app import crud
 from app.api.deps import (
@@ -23,6 +23,35 @@ from app.models import (
 )
 
 router = APIRouter(prefix="/employees", tags=["employees"])
+
+
+def _lock_active_administrator_ids(session: Session) -> list[uuid.UUID]:
+    """
+    Lock every active Administrator row until the transaction ends.
+
+    Two concurrent changes that each count the other Administrator as still
+    active would otherwise both pass the last-Administrator check. The locking
+    read makes the second change wait, then re-check against the committed state.
+    """
+    statement = (
+        select(Employee.id)
+        .where(
+            col(Employee.is_administrator).is_(True),
+            col(Employee.is_active).is_(True),
+        )
+        .with_for_update()
+    )
+    return list(session.exec(statement).all())
+
+
+def _ensure_email_available(
+    session: SessionDep, email: str, exclude_employee_id: uuid.UUID
+) -> None:
+    existing_employee = crud.get_employee_by_email(session=session, email=email)
+    if existing_employee and existing_employee.id != exclude_employee_id:
+        raise HTTPException(
+            status_code=409, detail="Employee with this email already exists"
+        )
 
 
 @router.get(
@@ -84,13 +113,11 @@ def update_employee_me(
     """
 
     if employee_in.email:
-        existing_employee = crud.get_employee_by_email(
-            session=session, email=employee_in.email
+        _ensure_email_available(
+            session=session,
+            email=employee_in.email,
+            exclude_employee_id=current_employee.id,
         )
-        if existing_employee and existing_employee.id != current_employee.id:
-            raise HTTPException(
-                status_code=409, detail="Employee with this email already exists"
-            )
     employee_data = employee_in.model_dump(exclude_unset=True)
     current_employee.sqlmodel_update(employee_data)
     session.add(current_employee)
@@ -152,7 +179,6 @@ def read_employee_by_id(
 
 @router.patch(
     "/{employee_id}",
-    dependencies=[Depends(get_current_active_administrator)],
     response_model=EmployeePublic,
 )
 def update_employee(
@@ -160,6 +186,7 @@ def update_employee(
     session: SessionDep,
     employee_id: uuid.UUID,
     employee_in: EmployeeUpdate,
+    current_employee: Annotated[Employee, Depends(get_current_active_administrator)],
 ) -> Any:
     """
     Update an Employee.
@@ -171,14 +198,33 @@ def update_employee(
             status_code=404,
             detail="The Employee with this id does not exist in the system",
         )
-    if employee_in.email:
-        existing_employee = crud.get_employee_by_email(
-            session=session, email=employee_in.email
-        )
-        if existing_employee and existing_employee.id != employee_id:
+    if db_employee.id == current_employee.id:
+        if employee_in.is_administrator is False:
             raise HTTPException(
-                status_code=409, detail="Employee with this email already exists"
+                status_code=400,
+                detail="An Administrator cannot dismiss themself",
             )
+        if employee_in.is_active is False:
+            raise HTTPException(
+                status_code=400,
+                detail="An Administrator cannot disable themself",
+            )
+    if employee_in.is_administrator is False or employee_in.is_active is False:
+        active_administrator_ids = _lock_active_administrator_ids(session)
+        if (
+            employee_id in active_administrator_ids
+            and len(active_administrator_ids) <= 1
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="The last Administrator cannot be dismissed or disabled",
+            )
+    if employee_in.email:
+        _ensure_email_available(
+            session=session,
+            email=employee_in.email,
+            exclude_employee_id=employee_id,
+        )
 
     db_employee = crud.update_employee(
         session=session, db_employee=db_employee, employee_in=employee_in
