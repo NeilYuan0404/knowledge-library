@@ -219,6 +219,13 @@ def update_employee(
                 status_code=400,
                 detail="The last Administrator cannot be dismissed or disabled",
             )
+        # The sender may have been disabled or dismissed by a change that
+        # committed while this request waited for the lock.
+        if current_employee.id not in active_administrator_ids:
+            raise HTTPException(
+                status_code=403,
+                detail="The Employee doesn't have enough privileges",
+            )
     if employee_in.email:
         _ensure_email_available(
             session=session,

@@ -42,7 +42,8 @@ def get_current_employee(session: SessionDep, token: TokenDep) -> Employee:
     if not employee:
         raise HTTPException(status_code=404, detail="Employee not found")
     if not employee.is_active:
-        raise HTTPException(status_code=400, detail="Inactive Employee")
+        # 401 so the UI treats the session as over and returns to sign-in
+        raise HTTPException(status_code=401, detail="Inactive Employee")
     return employee
 
 
