@@ -3,6 +3,7 @@
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
@@ -13,6 +14,7 @@ from sqlmodel import Session, select
 
 from app.core.config import settings
 from app.core.db import engine
+from app.core.security import create_access_token
 from app.models import Employee
 from tests.utils.employee import employee_authentication_headers
 from tests.utils.utils import random_email, random_lower_string
@@ -252,6 +254,20 @@ def test_session_that_is_not_valid_is_refused_with_401(client: TestClient) -> No
     r = client.get(
         f"{settings.API_V1_STR}/employees/me",
         headers={"Authorization": "Bearer not-a-valid-token"},
+    )
+
+    assert r.status_code == 401
+    assert r.json() == {"detail": "Could not validate credentials"}
+
+
+def test_session_of_an_unknown_employee_is_refused_with_401(
+    client: TestClient,
+) -> None:
+    token = create_access_token(uuid.uuid4(), expires_delta=timedelta(minutes=5))
+
+    r = client.get(
+        f"{settings.API_V1_STR}/employees/me",
+        headers={"Authorization": f"Bearer {token}"},
     )
 
     assert r.status_code == 401
@@ -585,12 +601,25 @@ def test_two_changes_cannot_leave_no_active_administrator(
     assert me["is_administrator"] is True
 
 
-def test_administrator_disabled_meanwhile_cannot_finish_disabling_another(
-    client: TestClient, administrator_token_headers: dict[str, str]
+@pytest.mark.parametrize(
+    ("in_flight_field", "status_code", "detail"),
+    [
+        ("is_active", 401, "Inactive Employee"),
+        ("is_administrator", 403, "The Employee doesn't have enough privileges"),
+    ],
+    ids=["sender-disabled", "sender-dismissed"],
+)
+def test_administrator_changed_meanwhile_cannot_finish_disabling_another(
+    client: TestClient,
+    administrator_token_headers: dict[str, str],
+    in_flight_field: str,
+    status_code: int,
+    detail: str,
 ) -> None:
     """
-    Three Administrators disabling each other in a ring must not get through on
-    the strength of a request that started before its sender was disabled.
+    Administrators disabling or dismissing each other in a ring must not get
+    through on the strength of a request that started before its sender was
+    disabled (session over: 401) or dismissed (still signed in: 403).
     """
     email, password = random_email(), random_lower_string()
     r = client.post(
@@ -610,11 +639,11 @@ def test_administrator_disabled_meanwhile_cannot_finish_disabling_another(
     )
     target_id = r.json()["id"]
 
-    # Another Administrator is disabling the actor while the actor disables
-    # the target.
+    # Another Administrator is disabling (or dismissing) the actor while the
+    # actor disables the target.
     response = patch_while_another_change_is_in_flight(
         client,
-        in_flight=(actor_id, "is_active"),
+        in_flight=(actor_id, in_flight_field),
         url=f"{settings.API_V1_STR}/employees/{target_id}",
         headers=employee_authentication_headers(
             client=client, email=email, password=password
@@ -622,7 +651,8 @@ def test_administrator_disabled_meanwhile_cannot_finish_disabling_another(
         json={"is_active": False},
     )
 
-    assert response.status_code == 403
+    assert response.status_code == status_code
+    assert response.json() == {"detail": detail}
     target = client.get(
         f"{settings.API_V1_STR}/employees/{target_id}",
         headers=administrator_token_headers,

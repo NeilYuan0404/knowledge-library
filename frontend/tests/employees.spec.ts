@@ -240,20 +240,28 @@ test.describe("Employees page access control", () => {
   })
 })
 
-test.describe("Disabling, re-enabling, appointing and dismissing", () => {
-  const openActions = async (page: Page, email: string) => {
-    await page
-      .getByRole("row")
-      .filter({ hasText: email })
-      .getByRole("button", { name: "Employee actions" })
-      .click()
-  }
+// Other workers keep creating Employees, and the table lists the newest
+// first, so after a refetch a row can slip off a 10-row first page.
+const openEmployeesShowingFiftyRows = async (page: Page) => {
+  await page.goto("/employees")
+  await page.getByRole("combobox").click()
+  await page.getByRole("option", { name: "50" }).click()
+}
 
+const openActions = async (page: Page, email: string) => {
+  await page
+    .getByRole("row")
+    .filter({ hasText: email })
+    .getByRole("button", { name: "Employee actions" })
+    .click()
+}
+
+test.describe("Disabling, re-enabling, appointing and dismissing", () => {
   test("Disable and re-enable an Employee", async ({ page, browser }) => {
     const email = randomEmail()
     const password = randomPassword()
     await createEmployee({ email, password })
-    await page.goto("/employees")
+    await openEmployeesShowingFiftyRows(page)
     const row = page.getByRole("row").filter({ hasText: email })
 
     await openActions(page, email)
@@ -280,7 +288,7 @@ test.describe("Disabling, re-enabling, appointing and dismissing", () => {
   }) => {
     const email = randomEmail()
     await createEmployee({ email, password: randomPassword() })
-    await page.goto("/employees")
+    await openEmployeesShowingFiftyRows(page)
     const row = page.getByRole("row").filter({ hasText: email })
 
     await openActions(page, email)
@@ -318,7 +326,7 @@ test.describe("Disabling, re-enabling, appointing and dismissing", () => {
         },
       })
     })
-    await page.goto("/employees")
+    await openEmployeesShowingFiftyRows(page)
 
     await openActions(page, email)
     await page.getByRole("menuitem", { name: "Disable Employee" }).click()
@@ -384,17 +392,12 @@ test.describe("Dismissed Administrator", () => {
     const other = randomEmail()
     await createEmployee({ email: other, password: randomPassword() })
     await logInEmployee(page, email, password)
-    await page.goto("/employees")
-    await expect(page.getByRole("heading", { name: "Employees" })).toBeVisible()
+    await openEmployeesShowingFiftyRows(page)
 
     await changeEmployee(administrator.id, { is_administrator: false })
 
     // An action from the page they still have open is refused...
-    await page
-      .getByRole("row")
-      .filter({ hasText: other })
-      .getByRole("button", { name: "Employee actions" })
-      .click()
+    await openActions(page, other)
     await page.getByRole("menuitem", { name: "Disable Employee" }).click()
     await expect(
       page.getByText("The Employee doesn't have enough privileges"),

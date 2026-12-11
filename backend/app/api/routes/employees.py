@@ -223,8 +223,13 @@ def update_employee(
                 detail="The last Administrator cannot be dismissed or disabled",
             )
         # The sender may have been disabled or dismissed by a change that
-        # committed while this request waited for the lock.
+        # committed while this request waited for the lock. Answer as the
+        # next request would: a disabled sender's session is over (401), a
+        # dismissed one is merely no longer an Administrator (403).
         if current_employee.id not in active_administrator_ids:
+            session.refresh(current_employee)
+            if not current_employee.is_active:
+                raise HTTPException(status_code=401, detail="Inactive Employee")
             raise HTTPException(
                 status_code=403,
                 detail="The Employee doesn't have enough privileges",
