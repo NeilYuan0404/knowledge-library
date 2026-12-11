@@ -1,8 +1,12 @@
+from unittest.mock import patch
+
 from fastapi.encoders import jsonable_encoder
 from pwdlib.hashers.bcrypt import BcryptHasher
 from sqlmodel import Session
 
 from app import crud
+from app.core.config import settings
+from app.core.db import init_db
 from app.core.security import verify_password
 from app.models import User, UserCreate, UserUpdate
 from tests.utils.utils import random_email, random_lower_string
@@ -128,3 +132,16 @@ def test_authenticate_user_with_bcrypt_upgrades_to_argon2(db: Session) -> None:
     assert verified
     # Should not need another update since it's already argon2
     assert updated_hash is None
+
+
+def test_first_administrator_is_created_once_whatever_the_letter_case(
+    db: Session,
+) -> None:
+    email = random_email()
+    with patch("app.core.config.settings.FIRST_SUPERUSER", email.capitalize()):
+        init_db(db)
+        init_db(db)
+
+    assert crud.authenticate(
+        session=db, email=email, password=settings.FIRST_SUPERUSER_PASSWORD
+    )

@@ -21,7 +21,7 @@
   - 📞 [Traefik](https://traefik.io) as a reverse proxy with automatic HTTPS.
 - 🔒 Secure password hashing by default.
 - 🔑 JWT (JSON Web Token) authentication.
-- 📫 Email-based password recovery.
+- 👤 Accounts created only by an Administrator, with no self-registration.
 - ✉️ [React Email](https://react.email) for email templates.
 - 📬 [Mailpit](https://mailpit.axllent.org) for local email testing during development.
 - ✅ Tests with [Pytest](https://pytest.org).
@@ -35,17 +35,9 @@
 
 ![Admin dashboard screenshot](img/dashboard.png)
 
-### Dashboard - Items
-
-![Items dashboard screenshot](img/dashboard-items.png)
-
 ### Dashboard - Dark Mode
 
 ![Dark mode dashboard screenshot](img/dashboard-dark.png)
-
-### React Email Templates
-
-![Email templates screenshot](img/react-email.png)
 
 ### Mailpit - Local Email Testing
 

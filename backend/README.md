@@ -90,6 +90,16 @@ docker compose exec backend bash scripts/tests-start.sh -x
 
 When the tests run, they generate `htmlcov/index.html`. Open it in your browser to inspect the test coverage.
 
+## Accounts and Sessions
+
+The only way in is an account an Administrator created. The first Administrator is created by `scripts/prestart.sh` from `FIRST_SUPERUSER` and `FIRST_SUPERUSER_PASSWORD`. There is no self-registration, no password recovery by email, and no way to delete an account. An Employee who forgets their password asks an Administrator to set a new one.
+
+Nothing is emailed when an account is created, so the Administrator passes the initial password on themself. Emails are stored in lowercase, and letter case does not matter at sign-in.
+
+A session lasts 8 days from sign-in and is not extended by activity; after that the Employee signs in again. To change the lifetime, set `ACCESS_TOKEN_EXPIRE_MINUTES` in the backend's environment (the default is `11520`). With Docker Compose, also add the variable to the `backend` service in `compose.yml`.
+
+The session is a signed token kept in the browser's local storage, so it survives page reloads. Signing out removes it from that browser. The server keeps no list of sessions: a token copied elsewhere stays valid until it expires, and setting a new password does not end sessions that are already open.
+
 ## Migrations
 
 Make sure you create a revision of your models and upgrade the database with that revision every time you change them. From the `backend` directory, use `uv` to run Alembic against the PostgreSQL container:
@@ -126,7 +136,7 @@ If you don't want to start with the default models and want to remove them / mod
 
 ## Email Templates
 
-The email templates are written with [React Email](https://react.email) in `./packages/react-email/`. The `emails` directory holds one component per email and the `ui` directory holds the shared components (layout, heading, button, link, callout).
+The email templates are written with [React Email](https://react.email) in `./packages/react-email/`. The `emails` directory holds one component per email and the `ui` directory holds the shared components (layout, heading, callout).
 
 The rendered HTML in `./backend/app/email-templates/` is generated from those components. It is what the application sends and should not be edited by hand.
 
@@ -136,7 +146,7 @@ To preview the emails while editing them, start the dev server from the root of 
 $ bun run email:dev
 ```
 
-Values coming from the backend are declared as Jinja placeholders in the component props, for example `username = "{{ username }}"`. The context for each email is built in `generate_*_email()` in `./backend/app/utils.py`, so a new placeholder needs to be added there too.
+Values coming from the backend are declared as Jinja placeholders in the component props, for example `email = "{{ email }}"`. The context for each email is built in `generate_*_email()` in `./backend/app/utils.py`, so a new placeholder needs to be added there too.
 
 Once you are done, regenerate the templates used by the application:
 
