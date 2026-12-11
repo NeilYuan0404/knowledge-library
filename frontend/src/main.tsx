@@ -1,9 +1,4 @@
-import {
-  MutationCache,
-  QueryCache,
-  QueryClient,
-  QueryClientProvider,
-} from "@tanstack/react-query"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createRouter, RouterProvider } from "@tanstack/react-router"
 import { AxiosError } from "axios"
 import { StrictMode } from "react"
@@ -19,7 +14,9 @@ client.setConfig({
   auth: () => localStorage.getItem("access_token") || "",
 })
 
-const handleApiError = (error: Error) => {
+// Every API call, including route guards that bypass React Query, returns a
+// disabled Employee (or an otherwise invalid session) to the sign-in page.
+client.instance.interceptors.response.use(undefined, (error) => {
   if (
     error instanceof AxiosError &&
     [401, 403].includes(error.response?.status ?? 0)
@@ -27,15 +24,10 @@ const handleApiError = (error: Error) => {
     localStorage.removeItem("access_token")
     window.location.href = "/login"
   }
-}
-const queryClient = new QueryClient({
-  queryCache: new QueryCache({
-    onError: handleApiError,
-  }),
-  mutationCache: new MutationCache({
-    onError: handleApiError,
-  }),
+  return Promise.reject(error)
 })
+
+const queryClient = new QueryClient()
 
 const router = createRouter({ routeTree })
 declare module "@tanstack/react-router" {

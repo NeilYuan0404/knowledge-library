@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test"
+import { expect, type Page, test } from "@playwright/test"
 import { firstAdministrator, firstAdministratorPassword } from "./config.ts"
-import { createEmployee } from "./utils/accountsApi"
+import { createEmployee, disableEmployee } from "./utils/accountsApi"
 import {
   logInEmployee,
   openSignedOutPage,
@@ -238,4 +238,132 @@ test.describe("Employees page access control", () => {
 
     await expect(page.getByRole("heading", { name: "Employees" })).toBeVisible()
   })
+})
+
+test.describe("Disabling, re-enabling, appointing and dismissing", () => {
+  const openActions = async (page: Page, email: string) => {
+    await page
+      .getByRole("row")
+      .filter({ hasText: email })
+      .getByRole("button", { name: "Employee actions" })
+      .click()
+  }
+
+  test("Disable and re-enable an Employee", async ({ page, browser }) => {
+    const email = randomEmail()
+    const password = randomPassword()
+    await createEmployee({ email, password })
+    await page.goto("/employees")
+    const row = page.getByRole("row").filter({ hasText: email })
+
+    await openActions(page, email)
+    await page.getByRole("menuitem", { name: "Disable Employee" }).click()
+    await expect(page.getByText("Employee disabled")).toBeVisible()
+    await expect(row.getByText("Inactive")).toBeVisible()
+
+    const employeePage = await openSignedOutPage(browser)
+    await employeePage.goto("/login")
+    await submitLoginForm(employeePage, email, password)
+    await expect(
+      employeePage.getByText("Incorrect email or password"),
+    ).toBeVisible()
+
+    await openActions(page, email)
+    await page.getByRole("menuitem", { name: "Re-enable Employee" }).click()
+    await expect(page.getByText("Employee re-enabled")).toBeVisible()
+    await expect(row.getByText("Active")).toBeVisible()
+    await logInEmployee(employeePage, email, password)
+  })
+
+  test("Appoint an Employee as Administrator and dismiss them", async ({
+    page,
+  }) => {
+    const email = randomEmail()
+    await createEmployee({ email, password: randomPassword() })
+    await page.goto("/employees")
+    const row = page.getByRole("row").filter({ hasText: email })
+
+    await openActions(page, email)
+    await page
+      .getByRole("menuitem", { name: "Appoint as Administrator" })
+      .click()
+    await expect(
+      page.getByText("Employee appointed as Administrator"),
+    ).toBeVisible()
+    await expect(row.getByText("Administrator")).toBeVisible()
+
+    await openActions(page, email)
+    await page
+      .getByRole("menuitem", { name: "Dismiss as Administrator" })
+      .click()
+    await expect(page.getByText("Administrator dismissed")).toBeVisible()
+    await expect(row.getByText("Administrator")).toHaveCount(0)
+  })
+
+  test("A refused change shows the reason", async ({ page }) => {
+    const email = randomEmail()
+    await createEmployee({
+      email,
+      password: randomPassword(),
+      is_administrator: true,
+    })
+    // Only a race between two Administrators makes the server refuse this,
+    // so stand in for its answer.
+    await page.route("**/api/v1/employees/*", async (route) => {
+      if (route.request().method() !== "PATCH") return route.fallback()
+      await route.fulfill({
+        status: 400,
+        json: {
+          detail: "The last Administrator cannot be dismissed or disabled",
+        },
+      })
+    })
+    await page.goto("/employees")
+
+    await openActions(page, email)
+    await page.getByRole("menuitem", { name: "Disable Employee" }).click()
+
+    await expect(
+      page.getByText("The last Administrator cannot be dismissed or disabled"),
+    ).toBeVisible()
+    await expect(page).toHaveURL(/\/employees/)
+  })
+
+  test("Own row offers no actions", async ({ browser }) => {
+    const email = randomEmail()
+    const password = randomPassword()
+    await createEmployee({ email, password, is_administrator: true })
+    const page = await openSignedOutPage(browser)
+    await logInEmployee(page, email, password)
+    await page.goto("/employees")
+
+    const ownRow = page.getByRole("row").filter({ hasText: email })
+    await expect(ownRow.getByText("You")).toBeVisible()
+    await expect(
+      ownRow.getByRole("button", { name: "Employee actions" }),
+    ).toHaveCount(0)
+  })
+})
+
+test.describe("Disabled Employee's session", () => {
+  test.use({ storageState: { cookies: [], origins: [] } })
+
+  for (const path of ["/", "/settings", "/employees"]) {
+    test(`is returned to sign-in from ${path}`, async ({ page }) => {
+      const email = randomEmail()
+      const password = randomPassword()
+      const employee = await createEmployee({
+        email,
+        password,
+        is_administrator: path === "/employees",
+      })
+      await logInEmployee(page, email, password)
+
+      await disableEmployee(employee.id)
+      await page.goto(path)
+
+      await page.waitForURL("/login")
+      await expect(page.getByRole("button", { name: "Log In" })).toBeVisible()
+    })
+  }
 })

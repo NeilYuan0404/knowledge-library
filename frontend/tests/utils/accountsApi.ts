@@ -8,29 +8,44 @@ client.setConfig({
 
 // Accounts only exist because an Administrator created them, so tests create
 // theirs the same way.
-export const createEmployee = async ({
-  email,
-  password,
-  is_active = true,
-}: {
-  email: string
-  password: string
-  is_active?: boolean
-}) => {
+const administratorHeaders = async () => {
   const { data: token } = await LoginService.loginAccessToken({
     body: {
       username: firstAdministrator,
       password: firstAdministratorPassword,
     },
   })
+  return { Authorization: `Bearer ${token.access_token}` }
+}
+
+export const createEmployee = async ({
+  email,
+  password,
+  is_active = true,
+  is_administrator = false,
+}: {
+  email: string
+  password: string
+  is_active?: boolean
+  is_administrator?: boolean
+}) => {
   const response = await EmployeesService.createEmployee({
-    headers: { Authorization: `Bearer ${token.access_token}` },
+    headers: await administratorHeaders(),
     body: {
       email,
       password,
       full_name: "Test Employee",
       is_active,
+      is_administrator,
     },
   })
   return response.data
+}
+
+export const disableEmployee = async (employeeId: string) => {
+  await EmployeesService.updateEmployee({
+    headers: await administratorHeaders(),
+    path: { employee_id: employeeId },
+    body: { is_active: false },
+  })
 }
