@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test"
 import { firstAdministrator, firstAdministratorPassword } from "./config.ts"
-import { createEmployee, disableEmployee } from "./utils/accountsApi"
+import { changeEmployee, createEmployee } from "./utils/accountsApi"
 import {
   logInEmployee,
   openSignedOutPage,
@@ -359,11 +359,55 @@ test.describe("Disabled Employee's session", () => {
       })
       await logInEmployee(page, email, password)
 
-      await disableEmployee(employee.id)
+      await changeEmployee(employee.id, { is_active: false })
       await page.goto(path)
 
       await page.waitForURL("/login")
       await expect(page.getByRole("button", { name: "Log In" })).toBeVisible()
     })
   }
+})
+
+test.describe("Dismissed Administrator", () => {
+  test.use({ storageState: { cookies: [], origins: [] } })
+
+  test("stays signed in and is taken off the Employees page", async ({
+    page,
+  }) => {
+    const email = randomEmail()
+    const password = randomPassword()
+    const administrator = await createEmployee({
+      email,
+      password,
+      is_administrator: true,
+    })
+    const other = randomEmail()
+    await createEmployee({ email: other, password: randomPassword() })
+    await logInEmployee(page, email, password)
+    await page.goto("/employees")
+    await expect(page.getByRole("heading", { name: "Employees" })).toBeVisible()
+
+    await changeEmployee(administrator.id, { is_administrator: false })
+
+    // An action from the page they still have open is refused...
+    await page
+      .getByRole("row")
+      .filter({ hasText: other })
+      .getByRole("button", { name: "Employee actions" })
+      .click()
+    await page.getByRole("menuitem", { name: "Disable Employee" }).click()
+    await expect(
+      page.getByText("The Employee doesn't have enough privileges"),
+    ).toBeVisible()
+
+    // ...and they land on the dashboard, still signed in, without the
+    // Administrator pages
+    await page.waitForURL("/")
+    await expect(page.getByTestId("employee-menu")).toContainText(email)
+    await expect(page.getByRole("link", { name: "Employees" })).toHaveCount(0)
+
+    await page.goto("/employees")
+    await page.waitForURL("/")
+    await expect(page.getByTestId("employee-menu")).toContainText(email)
+  })
 })

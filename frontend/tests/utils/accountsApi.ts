@@ -42,10 +42,13 @@ export const createEmployee = async ({
   return response.data
 }
 
-export const disableEmployee = async (employeeId: string) => {
+export const changeEmployee = async (
+  employeeId: string,
+  change: { is_active?: boolean; is_administrator?: boolean },
+) => {
   await EmployeesService.updateEmployee({
     headers: await administratorHeaders(),
     path: { employee_id: employeeId },
-    body: { is_active: false },
+    body: change,
   })
 }

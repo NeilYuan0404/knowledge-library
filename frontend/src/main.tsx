@@ -1,4 +1,9 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query"
 import { createRouter, RouterProvider } from "@tanstack/react-router"
 import { AxiosError } from "axios"
 import { StrictMode } from "react"
@@ -14,20 +19,29 @@ client.setConfig({
   auth: () => localStorage.getItem("access_token") || "",
 })
 
-// Every API call, including route guards that bypass React Query, returns a
-// disabled Employee (or an otherwise invalid session) to the sign-in page.
+// A 401 means the session is over (signed out, invalid, or the Employee was
+// disabled). Every API call, including route guards that bypass React Query,
+// returns to sign-in; the full page load also drops every cached query.
 client.instance.interceptors.response.use(undefined, (error) => {
-  if (
-    error instanceof AxiosError &&
-    [401, 403].includes(error.response?.status ?? 0)
-  ) {
+  if (error instanceof AxiosError && error.response?.status === 401) {
     localStorage.removeItem("access_token")
     window.location.href = "/login"
   }
   return Promise.reject(error)
 })
 
-const queryClient = new QueryClient()
+// A 403 means the Employee is still signed in but is no longer (or never was)
+// an Administrator: refresh who they are and leave the Administrator pages.
+const handleForbidden = (error: Error) => {
+  if (error instanceof AxiosError && error.response?.status === 403) {
+    queryClient.invalidateQueries({ queryKey: ["currentEmployee"] })
+    router.navigate({ to: "/" })
+  }
+}
+const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: handleForbidden }),
+  mutationCache: new MutationCache({ onError: handleForbidden }),
+})
 
 const router = createRouter({ routeTree })
 declare module "@tanstack/react-router" {

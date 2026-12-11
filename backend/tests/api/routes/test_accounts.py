@@ -14,6 +14,7 @@ from sqlmodel import Session, select
 from app.core.config import settings
 from app.core.db import engine
 from app.models import Employee
+from tests.utils.employee import employee_authentication_headers
 from tests.utils.utils import random_email, random_lower_string
 
 
@@ -247,6 +248,16 @@ def test_disabled_employee_cannot_use_existing_token(
     assert me.json() == {"detail": "Inactive Employee"}
 
 
+def test_session_that_is_not_valid_is_refused_with_401(client: TestClient) -> None:
+    r = client.get(
+        f"{settings.API_V1_STR}/employees/me",
+        headers={"Authorization": "Bearer not-a-valid-token"},
+    )
+
+    assert r.status_code == 401
+    assert r.json() == {"detail": "Could not validate credentials"}
+
+
 def test_disabled_administrator_session_cannot_act_as_administrator(
     client: TestClient, administrator_token_headers: dict[str, str]
 ) -> None:
@@ -330,9 +341,9 @@ def test_employee_cannot_appoint_themself_through_own_profile(
 ) -> None:
     email, password = random_email(), random_lower_string()
     create_employee(client, administrator_token_headers, email, password)
-    headers = {
-        "Authorization": f"Bearer {sign_in(client, email, password).json()['access_token']}"
-    }
+    headers = employee_authentication_headers(
+        client=client, email=email, password=password
+    )
 
     client.patch(
         f"{settings.API_V1_STR}/employees/me",
@@ -361,9 +372,9 @@ def test_employee_who_is_not_an_administrator_cannot_change_accounts(
 ) -> None:
     email, password = random_email(), random_lower_string()
     create_employee(client, administrator_token_headers, email, password)
-    headers = {
-        "Authorization": f"Bearer {sign_in(client, email, password).json()['access_token']}"
-    }
+    headers = employee_authentication_headers(
+        client=client, email=email, password=password
+    )
     # Each change would otherwise succeed: the target starts in the opposite state
     r = client.post(
         f"{settings.API_V1_STR}/employees/",
@@ -401,9 +412,9 @@ def test_appointed_employee_can_act_as_administrator_until_dismissed(
 ) -> None:
     email, password = random_email(), random_lower_string()
     employee_id = create_employee(client, administrator_token_headers, email, password)
-    headers = {
-        "Authorization": f"Bearer {sign_in(client, email, password).json()['access_token']}"
-    }
+    headers = employee_authentication_headers(
+        client=client, email=email, password=password
+    )
     list_employees = f"{settings.API_V1_STR}/employees/"
     assert client.get(list_employees, headers=headers).status_code == 403
 
@@ -467,13 +478,44 @@ def wait_for_a_request_to_block_on_a_row_lock() -> None:
             blocked = observer.execute(
                 text(
                     "SELECT count(*) FROM pg_stat_activity "
-                    "WHERE wait_event_type = 'Lock' AND query LIKE '%FOR UPDATE%'"
+                    "WHERE datname = current_database() "
+                    "AND pid <> pg_backend_pid() "
+                    "AND wait_event_type = 'Lock' AND query LIKE '%FOR UPDATE%'"
                 )
             ).scalar_one()
         if blocked:
             return
         time.sleep(0.05)
     pytest.fail("The request never waited for the locked Administrator row")
+
+
+def patch_while_another_change_is_in_flight(
+    client: TestClient,
+    *,
+    in_flight: tuple[uuid.UUID, str],
+    url: str,
+    headers: dict[str, str],
+    json: dict[str, bool],
+) -> Response:
+    """
+    Send a PATCH while another change, not yet committed, has locked one
+    Employee's row and set one of their flags to False; commit that change
+    once the PATCH is waiting for the lock, and return the PATCH's response.
+    """
+    employee_id, field = in_flight
+    with Session(engine) as holder:
+        employee = holder.exec(
+            select(Employee).where(Employee.id == employee_id).with_for_update()
+        ).one()
+        setattr(employee, field, False)
+        holder.add(employee)
+        holder.flush()
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pending = pool.submit(client.patch, url, headers=headers, json=json)
+            wait_for_a_request_to_block_on_a_row_lock()
+            holder.commit()
+            return pending.result()
 
 
 def leave_only_me_as_active_administrator(
@@ -508,10 +550,9 @@ def test_two_changes_cannot_leave_no_active_administrator(
     The only two active Administrators disabling (or dismissing) each other at
     the same moment must not leave zero active Administrators.
     """
-    superuser_id = leave_only_me_as_active_administrator(
+    administrator_id = leave_only_me_as_active_administrator(
         client, administrator_token_headers
     )
-
     email, password = random_email(), random_lower_string()
     r = client.post(
         f"{settings.API_V1_STR}/employees/",
@@ -520,30 +561,18 @@ def test_two_changes_cannot_leave_no_active_administrator(
     )
     assert r.status_code == 200
     other_id = uuid.UUID(r.json()["id"])
-    other_token = sign_in(client, email, password).json()["access_token"]
-    other_headers = {"Authorization": f"Bearer {other_token}"}
 
-    # Stand in for a change that is still in flight: it has locked the other
-    # Administrator's row and disabled (or dismissed) them, but has not
-    # committed yet.
-    with Session(engine) as holder:
-        other = holder.exec(
-            select(Employee).where(Employee.id == other_id).with_for_update()
-        ).one()
-        setattr(other, field, False)
-        holder.add(other)
-        holder.flush()
-
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            pending = pool.submit(
-                client.patch,
-                f"{settings.API_V1_STR}/employees/{superuser_id}",
-                headers=other_headers,
-                json={field: False},
-            )
-            wait_for_a_request_to_block_on_a_row_lock()
-            holder.commit()
-            response = pending.result()
+    # The other Administrator is being disabled (or dismissed) by the first
+    # while they in turn disable (or dismiss) the first.
+    response = patch_while_another_change_is_in_flight(
+        client,
+        in_flight=(other_id, field),
+        url=f"{settings.API_V1_STR}/employees/{administrator_id}",
+        headers=employee_authentication_headers(
+            client=client, email=email, password=password
+        ),
+        json={field: False},
+    )
 
     assert response.status_code == 400
     assert response.json() == {
@@ -570,9 +599,6 @@ def test_administrator_disabled_meanwhile_cannot_finish_disabling_another(
         json={"email": email, "password": password, "is_administrator": True},
     )
     actor_id = uuid.UUID(r.json()["id"])
-    actor_headers = {
-        "Authorization": f"Bearer {sign_in(client, email, password).json()['access_token']}"
-    }
     r = client.post(
         f"{settings.API_V1_STR}/employees/",
         headers=administrator_token_headers,
@@ -584,26 +610,17 @@ def test_administrator_disabled_meanwhile_cannot_finish_disabling_another(
     )
     target_id = r.json()["id"]
 
-    # Stand in for another Administrator's change, still in flight, that
-    # disables the actor.
-    with Session(engine) as holder:
-        actor = holder.exec(
-            select(Employee).where(Employee.id == actor_id).with_for_update()
-        ).one()
-        actor.is_active = False
-        holder.add(actor)
-        holder.flush()
-
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            pending = pool.submit(
-                client.patch,
-                f"{settings.API_V1_STR}/employees/{target_id}",
-                headers=actor_headers,
-                json={"is_active": False},
-            )
-            wait_for_a_request_to_block_on_a_row_lock()
-            holder.commit()
-            response = pending.result()
+    # Another Administrator is disabling the actor while the actor disables
+    # the target.
+    response = patch_while_another_change_is_in_flight(
+        client,
+        in_flight=(actor_id, "is_active"),
+        url=f"{settings.API_V1_STR}/employees/{target_id}",
+        headers=employee_authentication_headers(
+            client=client, email=email, password=password
+        ),
+        json={"is_active": False},
+    )
 
     assert response.status_code == 403
     target = client.get(

@@ -32,6 +32,8 @@ def _lock_active_administrator_ids(session: Session) -> list[uuid.UUID]:
     Two concurrent changes that each count the other Administrator as still
     active would otherwise both pass the last-Administrator check. The locking
     read makes the second change wait, then re-check against the committed state.
+    Rows are locked in id order, so two changes never lock them in opposite
+    orders and deadlock each other.
     """
     statement = (
         select(Employee.id)
@@ -39,6 +41,7 @@ def _lock_active_administrator_ids(session: Session) -> list[uuid.UUID]:
             col(Employee.is_administrator).is_(True),
             col(Employee.is_active).is_(True),
         )
+        .order_by(col(Employee.id))
         .with_for_update()
     )
     return list(session.exec(statement).all())
