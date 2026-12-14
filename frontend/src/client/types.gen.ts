@@ -220,6 +220,58 @@ export type ValidationError = {
     };
 };
 
+/**
+ * WorkspaceCreate
+ */
+export type WorkspaceCreate = {
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * WorkspacePublic
+ */
+export type WorkspacePublic = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+};
+
+/**
+ * WorkspaceUpdate
+ */
+export type WorkspaceUpdate = {
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * WorkspacesPublic
+ */
+export type WorkspacesPublic = {
+    /**
+     * Data
+     */
+    data: Array<WorkspacePublic>;
+    /**
+     * Count
+     */
+    count: number;
+};
+
 export type loginLoginAccessTokenData = {
     body: Body_login_login_access_token;
     path?: never;
@@ -493,3 +545,293 @@ export type utilsHealthCheckResponses = {
 };
 
 export type utilsHealthCheckResponse = utilsHealthCheckResponses[keyof utilsHealthCheckResponses];
+
+export type workspacesReadWorkspacesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/workspaces/';
+};
+
+export type workspacesReadWorkspacesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type workspacesReadWorkspacesError = workspacesReadWorkspacesErrors[keyof workspacesReadWorkspacesErrors];
+
+export type workspacesReadWorkspacesResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspacesPublic;
+};
+
+export type workspacesReadWorkspacesResponse = workspacesReadWorkspacesResponses[keyof workspacesReadWorkspacesResponses];
+
+export type workspacesCreateWorkspaceData = {
+    body: WorkspaceCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/workspaces/';
+};
+
+export type workspacesCreateWorkspaceErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type workspacesCreateWorkspaceError = workspacesCreateWorkspaceErrors[keyof workspacesCreateWorkspaceErrors];
+
+export type workspacesCreateWorkspaceResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspacePublic;
+};
+
+export type workspacesCreateWorkspaceResponse = workspacesCreateWorkspaceResponses[keyof workspacesCreateWorkspaceResponses];
+
+export type workspacesReadMyWorkspacesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/workspaces/mine';
+};
+
+export type workspacesReadMyWorkspacesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type workspacesReadMyWorkspacesError = workspacesReadMyWorkspacesErrors[keyof workspacesReadMyWorkspacesErrors];
+
+export type workspacesReadMyWorkspacesResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspacesPublic;
+};
+
+export type workspacesReadMyWorkspacesResponse = workspacesReadMyWorkspacesResponses[keyof workspacesReadMyWorkspacesResponses];
+
+export type workspacesDeleteWorkspaceData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace Id
+         */
+        workspace_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspace_id}';
+};
+
+export type workspacesDeleteWorkspaceErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type workspacesDeleteWorkspaceError = workspacesDeleteWorkspaceErrors[keyof workspacesDeleteWorkspaceErrors];
+
+export type workspacesDeleteWorkspaceResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type workspacesDeleteWorkspaceResponse = workspacesDeleteWorkspaceResponses[keyof workspacesDeleteWorkspaceResponses];
+
+export type workspacesReadWorkspaceData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace Id
+         */
+        workspace_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspace_id}';
+};
+
+export type workspacesReadWorkspaceErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type workspacesReadWorkspaceError = workspacesReadWorkspaceErrors[keyof workspacesReadWorkspaceErrors];
+
+export type workspacesReadWorkspaceResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspacePublic;
+};
+
+export type workspacesReadWorkspaceResponse = workspacesReadWorkspaceResponses[keyof workspacesReadWorkspaceResponses];
+
+export type workspacesRenameWorkspaceData = {
+    body: WorkspaceUpdate;
+    path: {
+        /**
+         * Workspace Id
+         */
+        workspace_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspace_id}';
+};
+
+export type workspacesRenameWorkspaceErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type workspacesRenameWorkspaceError = workspacesRenameWorkspaceErrors[keyof workspacesRenameWorkspaceErrors];
+
+export type workspacesRenameWorkspaceResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspacePublic;
+};
+
+export type workspacesRenameWorkspaceResponse = workspacesRenameWorkspaceResponses[keyof workspacesRenameWorkspaceResponses];
+
+export type workspacesReadWorkspaceMembersData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace Id
+         */
+        workspace_id: string;
+    };
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/workspaces/{workspace_id}/members';
+};
+
+export type workspacesReadWorkspaceMembersErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type workspacesReadWorkspaceMembersError = workspacesReadWorkspaceMembersErrors[keyof workspacesReadWorkspaceMembersErrors];
+
+export type workspacesReadWorkspaceMembersResponses = {
+    /**
+     * Successful Response
+     */
+    200: EmployeesPublic;
+};
+
+export type workspacesReadWorkspaceMembersResponse = workspacesReadWorkspaceMembersResponses[keyof workspacesReadWorkspaceMembersResponses];
+
+export type workspacesRemoveWorkspaceMemberData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace Id
+         */
+        workspace_id: string;
+        /**
+         * Employee Id
+         */
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspace_id}/members/{employee_id}';
+};
+
+export type workspacesRemoveWorkspaceMemberErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type workspacesRemoveWorkspaceMemberError = workspacesRemoveWorkspaceMemberErrors[keyof workspacesRemoveWorkspaceMemberErrors];
+
+export type workspacesRemoveWorkspaceMemberResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type workspacesRemoveWorkspaceMemberResponse = workspacesRemoveWorkspaceMemberResponses[keyof workspacesRemoveWorkspaceMemberResponses];
+
+export type workspacesAddWorkspaceMemberData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace Id
+         */
+        workspace_id: string;
+        /**
+         * Employee Id
+         */
+        employee_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspace_id}/members/{employee_id}';
+};
+
+export type workspacesAddWorkspaceMemberErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type workspacesAddWorkspaceMemberError = workspacesAddWorkspaceMemberErrors[keyof workspacesAddWorkspaceMemberErrors];
+
+export type workspacesAddWorkspaceMemberResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type workspacesAddWorkspaceMemberResponse = workspacesAddWorkspaceMemberResponses[keyof workspacesAddWorkspaceMemberResponses];

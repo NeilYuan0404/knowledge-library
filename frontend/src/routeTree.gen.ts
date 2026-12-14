@@ -14,6 +14,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
 import { Route as LayoutEmployeesRouteImport } from './routes/_layout/employees'
 import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
+import { Route as LayoutWorkspacesRouteImport } from './routes/_layout/workspaces'
 
 const LayoutRoute = LayoutRouteImport.update({
   id: '/_layout',
@@ -39,17 +40,24 @@ const LayoutSettingsRoute = LayoutSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutWorkspacesRoute = LayoutWorkspacesRouteImport.update({
+  id: '/workspaces',
+  path: '/workspaces',
+  getParentRoute: () => LayoutRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof LayoutIndexRoute
   '/login': typeof LoginRoute
   '/employees': typeof LayoutEmployeesRoute
   '/settings': typeof LayoutSettingsRoute
+  '/workspaces': typeof LayoutWorkspacesRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/employees': typeof LayoutEmployeesRoute
   '/settings': typeof LayoutSettingsRoute
+  '/workspaces': typeof LayoutWorkspacesRoute
   '/': typeof LayoutIndexRoute
 }
 export interface FileRoutesById {
@@ -58,19 +66,21 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_layout/employees': typeof LayoutEmployeesRoute
   '/_layout/settings': typeof LayoutSettingsRoute
+  '/_layout/workspaces': typeof LayoutWorkspacesRoute
   '/_layout/': typeof LayoutIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/employees' | '/settings'
+  fullPaths: '/' | '/login' | '/employees' | '/settings' | '/workspaces'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/employees' | '/settings' | '/'
+  to: '/login' | '/employees' | '/settings' | '/workspaces' | '/'
   id:
     | '__root__'
     | '/_layout'
     | '/login'
     | '/_layout/employees'
     | '/_layout/settings'
+    | '/_layout/workspaces'
     | '/_layout/'
   fileRoutesById: FileRoutesById
 }
@@ -116,18 +126,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutSettingsRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/workspaces': {
+      id: '/_layout/workspaces'
+      path: '/workspaces'
+      fullPath: '/workspaces'
+      preLoaderRoute: typeof LayoutWorkspacesRouteImport
+      parentRoute: typeof LayoutRoute
+    }
   }
 }
 
 interface LayoutRouteChildren {
   LayoutEmployeesRoute: typeof LayoutEmployeesRoute
   LayoutSettingsRoute: typeof LayoutSettingsRoute
+  LayoutWorkspacesRoute: typeof LayoutWorkspacesRoute
   LayoutIndexRoute: typeof LayoutIndexRoute
 }
 
 const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutEmployeesRoute: LayoutEmployeesRoute,
   LayoutSettingsRoute: LayoutSettingsRoute,
+  LayoutWorkspacesRoute: LayoutWorkspacesRoute,
   LayoutIndexRoute: LayoutIndexRoute,
 }
 
