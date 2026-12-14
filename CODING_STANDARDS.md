@@ -43,26 +43,26 @@ For every backend-touching diff, `/code-review` (Standards axis) and human revie
 
 Full audit procedure and report template: [`docs/production-readiness-audit.md`](docs/production-readiness-audit.md). Load that doc when running a Standards review that includes this section, and report each dimension as `PASS` / `WARN` / `BLOCKER` / `N/A` with `file:line` evidence.
 
-1. **Concurrency & async safety** _(human-check when shared state is mutated)_  
+1. **Concurrency & async safety** _(human-check when shared state is mutated)_
    Shared-state updates (roles, enablement, membership, quotas, last-of-kind invariants) must not be “select → decide in Python → update” without a lock. Use SQLAlchemy pessimistic locking (`.with_for_update()` with deterministic `ORDER BY`), optimistic versioning, or an equivalent. In `async def` paths, do not call blocking sync I/O (`time.sleep`, sync `requests`, sync file/DB drivers).
 
-2. **Database changes & migrations** _(human-check)_  
+2. **Database changes & migrations** _(human-check)_
    New columns must be `nullable=True` or have a DB-level `server_default` for zero-downtime. `op.drop_*`, type-changing `op.alter_column`, and renames are **BLOCKER**s unless split into expand → dual-write → migrate → contract. PostgreSQL indexes on large tables use `postgresql_concurrently=True` inside an autocommit block.
 
-3. **Consistency & idempotency**  
+3. **Consistency & idempotency**
    Write routes and jobs must not leave half-applied state. Do not perform external network I/O inside an open DB transaction. Idempotency for retries uses a UniqueConstraint / `IntegrityError` path or an explicit idempotency key—not “hope the client only sends once.”
 
-4. **External dependencies**  
+4. **External dependencies**
    Every HTTP/LLM/Redis client call sets an explicit timeout. Prefer a lifespan-scoped shared client over `async with httpx.AsyncClient()` per request. Retries use exponential backoff with jitter and only cover idempotent calls / transient failures (`Timeout`, 429/502/503).
 
-5. **Security & authorization** _(human-check)_  
+5. **Security & authorization** _(human-check)_
    Resource-ID path/body params must be scoped in the query (`WHERE` includes the acting Employee / Organization boundary). High-cost endpoints (LLM, mail, file generation) need rate limiting by Employee or IP when introduced.
 
-6. **Boundaries & query performance**  
+6. **Boundaries & query performance**
    List queries are paginated (`.limit` / `.offset` or cursor), with `limit` capped via Query/Pydantic. Avoid N+1 and unscoped `.all()`. External string/list inputs carry `max_length` / max-item bounds.
 
-7. **Feature flags & config**  
+7. **Feature flags & config**
    High-risk new features or new third-party integrations ship behind a settings/env flag so production can disable them without a code rollback.
 
-8. **Observability & log hygiene**  
+8. **Observability & log hygiene**
    Do not swallow exceptions (`except Exception: pass`). Log failures with stack traces (`logger.exception` / `exc_info=True`). Never log secrets, passwords, full Authorization headers, or whole `model_dump()` of credential-bearing models. No `logger.info` inside hot loops.
