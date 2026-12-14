@@ -19,22 +19,28 @@ client.setConfig({
   auth: () => localStorage.getItem("access_token") || "",
 })
 
-const handleApiError = (error: Error) => {
-  if (
-    error instanceof AxiosError &&
-    [401, 403].includes(error.response?.status ?? 0)
-  ) {
+// A 401 means the session is over (signed out, invalid, or the Employee was
+// disabled). Every API call, including route guards that bypass React Query,
+// returns to sign-in; the full page load also drops every cached query.
+client.instance.interceptors.response.use(undefined, (error) => {
+  if (error instanceof AxiosError && error.response?.status === 401) {
     localStorage.removeItem("access_token")
     window.location.href = "/login"
   }
+  return Promise.reject(error)
+})
+
+// A 403 means the Employee is still signed in but is no longer (or never was)
+// an Administrator: refresh who they are and leave the Administrator pages.
+const handleForbidden = (error: Error) => {
+  if (error instanceof AxiosError && error.response?.status === 403) {
+    queryClient.invalidateQueries({ queryKey: ["currentEmployee"] })
+    router.navigate({ to: "/" })
+  }
 }
 const queryClient = new QueryClient({
-  queryCache: new QueryCache({
-    onError: handleApiError,
-  }),
-  mutationCache: new MutationCache({
-    onError: handleApiError,
-  }),
+  queryCache: new QueryCache({ onError: handleForbidden }),
+  mutationCache: new MutationCache({ onError: handleForbidden }),
 })
 
 const router = createRouter({ routeTree })

@@ -30,6 +30,18 @@ export async function logOutEmployee(page: Page) {
   await page.goto("/login")
 }
 
+export async function openPageUntilSignedOut(page: Page, path: string) {
+  // A rejected session answers 401 and replaces the document with the
+  // sign-in page. That aborts the load page.goto is waiting on.
+  await page.goto(path, { waitUntil: "commit" }).catch((error: unknown) => {
+    if (error instanceof Error && error.message.includes("net::ERR_ABORTED")) {
+      return
+    }
+    throw error
+  })
+  await page.waitForURL("/login")
+}
+
 export async function openSignedOutPage(browser: Browser) {
   const context = await browser.newContext({
     storageState: { cookies: [], origins: [] },

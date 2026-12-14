@@ -35,14 +35,21 @@ def get_current_employee(session: SessionDep, token: TokenDep) -> Employee:
         token_data = TokenPayload(**payload)
     except InvalidTokenError, ValidationError:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Could not validate credentials",
         )
+    # Every reason a session is no longer valid is a 401, so the UI returns to
+    # sign-in on 401 alone; 403 only ever means "not an Administrator".
     employee = session.get(Employee, token_data.sub)
     if not employee:
-        raise HTTPException(status_code=404, detail="Employee not found")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate credentials",
+        )
     if not employee.is_active:
-        raise HTTPException(status_code=400, detail="Inactive Employee")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive Employee"
+        )
     return employee
 
 
