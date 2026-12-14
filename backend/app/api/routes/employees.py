@@ -214,18 +214,13 @@ def update_employee(
             )
     if employee_in.is_administrator is False or employee_in.is_active is False:
         active_administrator_ids = _lock_active_administrator_ids(session)
-        if (
-            employee_id in active_administrator_ids
-            and len(active_administrator_ids) <= 1
-        ):
-            raise HTTPException(
-                status_code=400,
-                detail="The last Administrator cannot be dismissed or disabled",
-            )
         # The sender may have been disabled or dismissed by a change that
         # committed while this request waited for the lock. Answer as the
         # next request would: a disabled sender's session is over (401), a
-        # dismissed one is merely no longer an Administrator (403).
+        # dismissed one is merely no longer an Administrator (403). This
+        # comes before the last-Administrator check, so a sender who lost a
+        # mutual race is told they are out rather than told about the
+        # survivor.
         if current_employee.id not in active_administrator_ids:
             session.refresh(current_employee)
             if not current_employee.is_active:
@@ -233,6 +228,14 @@ def update_employee(
             raise HTTPException(
                 status_code=403,
                 detail="The Employee doesn't have enough privileges",
+            )
+        if (
+            employee_id in active_administrator_ids
+            and len(active_administrator_ids) <= 1
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="The last Administrator cannot be dismissed or disabled",
             )
     if employee_in.email:
         _ensure_email_available(

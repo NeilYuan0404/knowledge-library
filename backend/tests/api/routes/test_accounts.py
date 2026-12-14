@@ -558,13 +558,26 @@ def leave_only_me_as_active_administrator(
     return my_id
 
 
-@pytest.mark.parametrize("field", ["is_active", "is_administrator"])
+@pytest.mark.parametrize(
+    ("field", "status_code", "detail"),
+    [
+        ("is_active", 401, "Inactive Employee"),
+        ("is_administrator", 403, "The Employee doesn't have enough privileges"),
+    ],
+    ids=["mutual-disable", "mutual-dismiss"],
+)
 def test_two_changes_cannot_leave_no_active_administrator(
-    client: TestClient, administrator_token_headers: dict[str, str], field: str
+    client: TestClient,
+    administrator_token_headers: dict[str, str],
+    field: str,
+    status_code: int,
+    detail: str,
 ) -> None:
     """
     The only two active Administrators disabling (or dismissing) each other at
-    the same moment must not leave zero active Administrators.
+    the same moment must not leave zero active Administrators. The one whose
+    change lands second is already disabled (or dismissed), so they get the
+    answer their next request would: 401 (session over) or 403.
     """
     administrator_id = leave_only_me_as_active_administrator(
         client, administrator_token_headers
@@ -590,15 +603,19 @@ def test_two_changes_cannot_leave_no_active_administrator(
         json={field: False},
     )
 
-    assert response.status_code == 400
-    assert response.json() == {
-        "detail": "The last Administrator cannot be dismissed or disabled"
-    }
-    me = client.get(
-        f"{settings.API_V1_STR}/employees/me", headers=administrator_token_headers
-    ).json()
-    assert me["is_active"] is True
-    assert me["is_administrator"] is True
+    assert response.status_code == status_code
+    assert response.json() == {"detail": detail}
+    employees = client.get(
+        f"{settings.API_V1_STR}/employees/",
+        headers=administrator_token_headers,
+        params={"limit": 10000},
+    ).json()["data"]
+    active_administrator_ids = [
+        employee["id"]
+        for employee in employees
+        if employee["is_administrator"] and employee["is_active"]
+    ]
+    assert active_administrator_ids == [administrator_id]
 
 
 @pytest.mark.parametrize(
