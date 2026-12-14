@@ -3,6 +3,7 @@ import { firstAdministrator, firstAdministratorPassword } from "./config.ts"
 import { changeEmployee, createEmployee } from "./utils/accountsApi"
 import {
   logInEmployee,
+  openPageUntilSignedOut,
   openSignedOutPage,
   submitLoginForm,
 } from "./utils/employee"
@@ -244,8 +245,10 @@ test.describe("Employees page access control", () => {
 // first, so after a refetch a row can slip off a 10-row first page.
 const openEmployeesShowingFiftyRows = async (page: Page) => {
   await page.goto("/employees")
-  await page.getByRole("combobox").click()
-  await page.getByRole("option", { name: "50" }).click()
+  // The list fits on one page until other workers add Employees, and the
+  // rows-per-page control stays available either way.
+  await page.getByRole("combobox", { name: "Rows per page" }).click()
+  await page.getByRole("option", { name: "50", exact: true }).click()
 }
 
 const openActions = async (page: Page, email: string) => {
@@ -368,9 +371,7 @@ test.describe("Disabled Employee's session", () => {
       await logInEmployee(page, email, password)
 
       await changeEmployee(employee.id, { is_active: false })
-      await page.goto(path)
-
-      await page.waitForURL("/login")
+      await openPageUntilSignedOut(page, path)
       await expect(page.getByRole("button", { name: "Log In" })).toBeVisible()
     })
   }

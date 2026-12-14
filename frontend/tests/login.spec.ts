@@ -1,7 +1,11 @@
 import { expect, type Page, test } from "@playwright/test"
 import { firstAdministrator, firstAdministratorPassword } from "./config.ts"
 import { createEmployee } from "./utils/accountsApi.ts"
-import { logInEmployee, submitLoginForm } from "./utils/employee.ts"
+import {
+  logInEmployee,
+  openPageUntilSignedOut,
+  submitLoginForm,
+} from "./utils/employee.ts"
 import { randomEmail, randomPassword } from "./utils/random.ts"
 
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -157,11 +161,10 @@ test("Logged-out Employee cannot access protected routes", async ({ page }) => {
 })
 
 test("Redirects to /login when token is wrong", async ({ page }) => {
-  await page.goto("/settings")
+  await page.goto("/login")
   await page.evaluate(() => {
     localStorage.setItem("access_token", "invalid_token")
   })
-  await page.goto("/settings")
-  await page.waitForURL("/login")
+  await openPageUntilSignedOut(page, "/settings")
   await expect(page).toHaveURL("/login")
 })
