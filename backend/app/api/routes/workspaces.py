@@ -13,6 +13,7 @@ from app.api.deps import (
     get_current_active_administrator,
 )
 from app.models import (
+    WORKSPACE_NAME_INDEX,
     Employee,
     EmployeePublic,
     EmployeesPublic,
@@ -26,8 +27,6 @@ from app.models import (
 )
 
 router = APIRouter(prefix="/workspaces", tags=["workspaces"])
-
-_NAME_INDEX = "ix_workspace_name_lower"
 
 
 def _get_workspace(session: Session, workspace_id: uuid.UUID) -> Workspace:
@@ -58,7 +57,7 @@ def _save_workspace(session: Session, workspace: Workspace) -> Workspace:
         session.rollback()
         if (
             isinstance(e.orig, UniqueViolation)
-            and e.orig.diag.constraint_name == _NAME_INDEX
+            and e.orig.diag.constraint_name == WORKSPACE_NAME_INDEX
         ):
             raise HTTPException(
                 status_code=409, detail="A Workspace with this name already exists"
@@ -193,11 +192,11 @@ def delete_workspace(session: SessionDep, workspace_id: uuid.UUID) -> Any:
 
 
 @router.get(
-    "/{workspace_id}/members",
+    "/{workspace_id}/employees",
     dependencies=[Depends(get_current_active_administrator)],
     response_model=EmployeesPublic,
 )
-def read_workspace_members(
+def read_workspace_employees(
     session: SessionDep,
     workspace_id: uuid.UUID,
     skip: int = Query(default=0, ge=0),
@@ -226,15 +225,15 @@ def read_workspace_members(
 
 
 @router.put(
-    "/{workspace_id}/members/{employee_id}",
+    "/{workspace_id}/employees/{employee_id}",
     dependencies=[Depends(get_current_active_administrator)],
     response_model=Message,
 )
-def add_workspace_member(
+def add_employee_to_workspace(
     session: SessionDep, workspace_id: uuid.UUID, employee_id: uuid.UUID
 ) -> Any:
     """
-    Add an Employee to a Workspace. Adding a member again changes nothing.
+    Add an Employee to a Workspace. Adding them again changes nothing.
     """
     _get_workspace(session, workspace_id)
     _get_employee(session, employee_id)
@@ -258,15 +257,15 @@ def add_workspace_member(
 
 
 @router.delete(
-    "/{workspace_id}/members/{employee_id}",
+    "/{workspace_id}/employees/{employee_id}",
     dependencies=[Depends(get_current_active_administrator)],
     response_model=Message,
 )
-def remove_workspace_member(
+def remove_employee_from_workspace(
     session: SessionDep, workspace_id: uuid.UUID, employee_id: uuid.UUID
 ) -> Any:
     """
-    Remove an Employee from a Workspace. Removing a non-member changes nothing.
+    Remove an Employee from a Workspace. Removing one not in it changes nothing.
     """
     _get_workspace(session, workspace_id)
     session.exec(

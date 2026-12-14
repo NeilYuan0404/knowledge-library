@@ -729,7 +729,7 @@ export type workspacesRenameWorkspaceResponses = {
 
 export type workspacesRenameWorkspaceResponse = workspacesRenameWorkspaceResponses[keyof workspacesRenameWorkspaceResponses];
 
-export type workspacesReadWorkspaceMembersData = {
+export type workspacesReadWorkspaceEmployeesData = {
     body?: never;
     path: {
         /**
@@ -747,28 +747,28 @@ export type workspacesReadWorkspaceMembersData = {
          */
         limit?: number;
     };
-    url: '/api/v1/workspaces/{workspace_id}/members';
+    url: '/api/v1/workspaces/{workspace_id}/employees';
 };
 
-export type workspacesReadWorkspaceMembersErrors = {
+export type workspacesReadWorkspaceEmployeesErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type workspacesReadWorkspaceMembersError = workspacesReadWorkspaceMembersErrors[keyof workspacesReadWorkspaceMembersErrors];
+export type workspacesReadWorkspaceEmployeesError = workspacesReadWorkspaceEmployeesErrors[keyof workspacesReadWorkspaceEmployeesErrors];
 
-export type workspacesReadWorkspaceMembersResponses = {
+export type workspacesReadWorkspaceEmployeesResponses = {
     /**
      * Successful Response
      */
     200: EmployeesPublic;
 };
 
-export type workspacesReadWorkspaceMembersResponse = workspacesReadWorkspaceMembersResponses[keyof workspacesReadWorkspaceMembersResponses];
+export type workspacesReadWorkspaceEmployeesResponse = workspacesReadWorkspaceEmployeesResponses[keyof workspacesReadWorkspaceEmployeesResponses];
 
-export type workspacesRemoveWorkspaceMemberData = {
+export type workspacesRemoveEmployeeFromWorkspaceData = {
     body?: never;
     path: {
         /**
@@ -781,28 +781,28 @@ export type workspacesRemoveWorkspaceMemberData = {
         employee_id: string;
     };
     query?: never;
-    url: '/api/v1/workspaces/{workspace_id}/members/{employee_id}';
+    url: '/api/v1/workspaces/{workspace_id}/employees/{employee_id}';
 };
 
-export type workspacesRemoveWorkspaceMemberErrors = {
+export type workspacesRemoveEmployeeFromWorkspaceErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type workspacesRemoveWorkspaceMemberError = workspacesRemoveWorkspaceMemberErrors[keyof workspacesRemoveWorkspaceMemberErrors];
+export type workspacesRemoveEmployeeFromWorkspaceError = workspacesRemoveEmployeeFromWorkspaceErrors[keyof workspacesRemoveEmployeeFromWorkspaceErrors];
 
-export type workspacesRemoveWorkspaceMemberResponses = {
+export type workspacesRemoveEmployeeFromWorkspaceResponses = {
     /**
      * Successful Response
      */
     200: Message;
 };
 
-export type workspacesRemoveWorkspaceMemberResponse = workspacesRemoveWorkspaceMemberResponses[keyof workspacesRemoveWorkspaceMemberResponses];
+export type workspacesRemoveEmployeeFromWorkspaceResponse = workspacesRemoveEmployeeFromWorkspaceResponses[keyof workspacesRemoveEmployeeFromWorkspaceResponses];
 
-export type workspacesAddWorkspaceMemberData = {
+export type workspacesAddEmployeeToWorkspaceData = {
     body?: never;
     path: {
         /**
@@ -815,23 +815,23 @@ export type workspacesAddWorkspaceMemberData = {
         employee_id: string;
     };
     query?: never;
-    url: '/api/v1/workspaces/{workspace_id}/members/{employee_id}';
+    url: '/api/v1/workspaces/{workspace_id}/employees/{employee_id}';
 };
 
-export type workspacesAddWorkspaceMemberErrors = {
+export type workspacesAddEmployeeToWorkspaceErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type workspacesAddWorkspaceMemberError = workspacesAddWorkspaceMemberErrors[keyof workspacesAddWorkspaceMemberErrors];
+export type workspacesAddEmployeeToWorkspaceError = workspacesAddEmployeeToWorkspaceErrors[keyof workspacesAddEmployeeToWorkspaceErrors];
 
-export type workspacesAddWorkspaceMemberResponses = {
+export type workspacesAddEmployeeToWorkspaceResponses = {
     /**
      * Successful Response
      */
     200: Message;
 };
 
-export type workspacesAddWorkspaceMemberResponse = workspacesAddWorkspaceMemberResponses[keyof workspacesAddWorkspaceMemberResponses];
+export type workspacesAddEmployeeToWorkspaceResponse = workspacesAddEmployeeToWorkspaceResponses[keyof workspacesAddEmployeeToWorkspaceResponses];

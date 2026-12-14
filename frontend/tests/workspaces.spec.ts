@@ -23,7 +23,7 @@ test("An Administrator creates a Workspace and adds an Employee to it", async ({
 
   const row = page.getByRole("row").filter({ hasText: name })
   await row.getByRole("button", { name: "Workspace actions" }).click()
-  await page.getByRole("menuitem", { name: "Manage members" }).click()
+  await page.getByRole("menuitem", { name: "Manage Employees" }).click()
 
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("combobox", { name: "Employee" }).click()

@@ -23,12 +23,12 @@ import {
 import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
-import WorkspaceMembers from "./WorkspaceMembers"
+import WorkspaceEmployees from "./WorkspaceEmployees"
 import WorkspaceNameDialog, {
   type WorkspaceNameFormData,
 } from "./WorkspaceNameDialog"
 
-type OpenDialog = "rename" | "members" | "delete" | null
+type OpenDialog = "rename" | "employees" | "delete" | null
 
 export const WorkspaceActionsMenu = ({
   workspace,
@@ -81,9 +81,9 @@ export const WorkspaceActionsMenu = ({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => setDialog("members")}>
+          <DropdownMenuItem onSelect={() => setDialog("employees")}>
             <Users />
-            Manage members
+            Manage Employees
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setDialog("rename")}>
             <Pencil />
@@ -110,9 +110,9 @@ export const WorkspaceActionsMenu = ({
         onSubmit={(data) => rename.mutate(data)}
       />
 
-      <WorkspaceMembers
+      <WorkspaceEmployees
         workspace={workspace}
-        open={dialog === "members"}
+        open={dialog === "employees"}
         onOpenChange={onOpenChange}
       />
 

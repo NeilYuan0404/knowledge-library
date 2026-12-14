@@ -94,11 +94,12 @@ class WorkspaceUpdate(WorkspaceBase):
     pass
 
 
+# No two Workspaces share a name, whatever its letter case
+WORKSPACE_NAME_INDEX = "ix_workspace_name_lower"
+
+
 class Workspace(WorkspaceBase, table=True):
-    # No two Workspaces share a name, whatever its letter case
-    __table_args__ = (
-        Index("ix_workspace_name_lower", text("lower(name)"), unique=True),
-    )
+    __table_args__ = (Index(WORKSPACE_NAME_INDEX, text("lower(name)"), unique=True),)
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     created_at: datetime | None = Field(

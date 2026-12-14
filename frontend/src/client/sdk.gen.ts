@@ -2,7 +2,7 @@
 
 import { type Client, type Options as Options2, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { employeesCreateEmployeeData, employeesCreateEmployeeErrors, employeesCreateEmployeeResponses, employeesReadEmployeeByIdData, employeesReadEmployeeByIdErrors, employeesReadEmployeeByIdResponses, employeesReadEmployeeMeData, employeesReadEmployeeMeResponses, employeesReadEmployeesData, employeesReadEmployeesErrors, employeesReadEmployeesResponses, employeesUpdateEmployeeData, employeesUpdateEmployeeErrors, employeesUpdateEmployeeMeData, employeesUpdateEmployeeMeErrors, employeesUpdateEmployeeMeResponses, employeesUpdateEmployeeResponses, employeesUpdatePasswordMeData, employeesUpdatePasswordMeErrors, employeesUpdatePasswordMeResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses, workspacesAddWorkspaceMemberData, workspacesAddWorkspaceMemberErrors, workspacesAddWorkspaceMemberResponses, workspacesCreateWorkspaceData, workspacesCreateWorkspaceErrors, workspacesCreateWorkspaceResponses, workspacesDeleteWorkspaceData, workspacesDeleteWorkspaceErrors, workspacesDeleteWorkspaceResponses, workspacesReadMyWorkspacesData, workspacesReadMyWorkspacesErrors, workspacesReadMyWorkspacesResponses, workspacesReadWorkspaceData, workspacesReadWorkspaceErrors, workspacesReadWorkspaceMembersData, workspacesReadWorkspaceMembersErrors, workspacesReadWorkspaceMembersResponses, workspacesReadWorkspaceResponses, workspacesReadWorkspacesData, workspacesReadWorkspacesErrors, workspacesReadWorkspacesResponses, workspacesRemoveWorkspaceMemberData, workspacesRemoveWorkspaceMemberErrors, workspacesRemoveWorkspaceMemberResponses, workspacesRenameWorkspaceData, workspacesRenameWorkspaceErrors, workspacesRenameWorkspaceResponses } from './types.gen';
+import type { employeesCreateEmployeeData, employeesCreateEmployeeErrors, employeesCreateEmployeeResponses, employeesReadEmployeeByIdData, employeesReadEmployeeByIdErrors, employeesReadEmployeeByIdResponses, employeesReadEmployeeMeData, employeesReadEmployeeMeResponses, employeesReadEmployeesData, employeesReadEmployeesErrors, employeesReadEmployeesResponses, employeesUpdateEmployeeData, employeesUpdateEmployeeErrors, employeesUpdateEmployeeMeData, employeesUpdateEmployeeMeErrors, employeesUpdateEmployeeMeResponses, employeesUpdateEmployeeResponses, employeesUpdatePasswordMeData, employeesUpdatePasswordMeErrors, employeesUpdatePasswordMeResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses, workspacesAddEmployeeToWorkspaceData, workspacesAddEmployeeToWorkspaceErrors, workspacesAddEmployeeToWorkspaceResponses, workspacesCreateWorkspaceData, workspacesCreateWorkspaceErrors, workspacesCreateWorkspaceResponses, workspacesDeleteWorkspaceData, workspacesDeleteWorkspaceErrors, workspacesDeleteWorkspaceResponses, workspacesReadMyWorkspacesData, workspacesReadMyWorkspacesErrors, workspacesReadMyWorkspacesResponses, workspacesReadWorkspaceData, workspacesReadWorkspaceEmployeesData, workspacesReadWorkspaceEmployeesErrors, workspacesReadWorkspaceEmployeesResponses, workspacesReadWorkspaceErrors, workspacesReadWorkspaceResponses, workspacesReadWorkspacesData, workspacesReadWorkspacesErrors, workspacesReadWorkspacesResponses, workspacesRemoveEmployeeFromWorkspaceData, workspacesRemoveEmployeeFromWorkspaceErrors, workspacesRemoveEmployeeFromWorkspaceResponses, workspacesRenameWorkspaceData, workspacesRenameWorkspaceErrors, workspacesRenameWorkspaceResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -289,43 +289,43 @@ export class WorkspacesService {
     }
     
     /**
-     * Read Workspace Members
+     * Read Workspace Employees
      *
      * List the Employees who belong to a Workspace.
      */
-    public static readWorkspaceMembers<ThrowOnError extends boolean = true>(options: Options<workspacesReadWorkspaceMembersData, ThrowOnError>) {
-        return (options.client ?? client).get<workspacesReadWorkspaceMembersResponses, workspacesReadWorkspaceMembersErrors, ThrowOnError>({
+    public static readWorkspaceEmployees<ThrowOnError extends boolean = true>(options: Options<workspacesReadWorkspaceEmployeesData, ThrowOnError>) {
+        return (options.client ?? client).get<workspacesReadWorkspaceEmployeesResponses, workspacesReadWorkspaceEmployeesErrors, ThrowOnError>({
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
-            url: '/api/v1/workspaces/{workspace_id}/members',
+            url: '/api/v1/workspaces/{workspace_id}/employees',
             ...options
         });
     }
     
     /**
-     * Remove Workspace Member
+     * Remove Employee From Workspace
      *
-     * Remove an Employee from a Workspace. Removing a non-member changes nothing.
+     * Remove an Employee from a Workspace. Removing one not in it changes nothing.
      */
-    public static removeWorkspaceMember<ThrowOnError extends boolean = true>(options: Options<workspacesRemoveWorkspaceMemberData, ThrowOnError>) {
-        return (options.client ?? client).delete<workspacesRemoveWorkspaceMemberResponses, workspacesRemoveWorkspaceMemberErrors, ThrowOnError>({
+    public static removeEmployeeFromWorkspace<ThrowOnError extends boolean = true>(options: Options<workspacesRemoveEmployeeFromWorkspaceData, ThrowOnError>) {
+        return (options.client ?? client).delete<workspacesRemoveEmployeeFromWorkspaceResponses, workspacesRemoveEmployeeFromWorkspaceErrors, ThrowOnError>({
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
-            url: '/api/v1/workspaces/{workspace_id}/members/{employee_id}',
+            url: '/api/v1/workspaces/{workspace_id}/employees/{employee_id}',
             ...options
         });
     }
     
     /**
-     * Add Workspace Member
+     * Add Employee To Workspace
      *
-     * Add an Employee to a Workspace. Adding a member again changes nothing.
+     * Add an Employee to a Workspace. Adding them again changes nothing.
      */
-    public static addWorkspaceMember<ThrowOnError extends boolean = true>(options: Options<workspacesAddWorkspaceMemberData, ThrowOnError>) {
-        return (options.client ?? client).put<workspacesAddWorkspaceMemberResponses, workspacesAddWorkspaceMemberErrors, ThrowOnError>({
+    public static addEmployeeToWorkspace<ThrowOnError extends boolean = true>(options: Options<workspacesAddEmployeeToWorkspaceData, ThrowOnError>) {
+        return (options.client ?? client).put<workspacesAddEmployeeToWorkspaceResponses, workspacesAddEmployeeToWorkspaceErrors, ThrowOnError>({
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
-            url: '/api/v1/workspaces/{workspace_id}/members/{employee_id}',
+            url: '/api/v1/workspaces/{workspace_id}/employees/{employee_id}',
             ...options
         });
     }

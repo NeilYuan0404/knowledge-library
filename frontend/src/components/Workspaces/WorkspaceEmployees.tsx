@@ -28,7 +28,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
 
-interface WorkspaceMembersProps {
+interface WorkspaceEmployeesProps {
   workspace: WorkspacePublic
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -39,21 +39,21 @@ const employeeLabel = (employee: EmployeePublic) =>
     ? `${employee.email} (${employee.full_name})`
     : employee.email
 
-const WorkspaceMembers = ({
+const WorkspaceEmployees = ({
   workspace,
   open,
   onOpenChange,
-}: WorkspaceMembersProps) => {
+}: WorkspaceEmployeesProps) => {
   const [selected, setSelected] = useState("")
   const queryClient = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
-  const membersKey = ["workspaces", workspace.id, "members"]
+  const inWorkspaceKey = ["workspaces", workspace.id, "employees"]
 
-  const members = useQuery({
-    queryKey: membersKey,
+  const inWorkspace = useQuery({
+    queryKey: inWorkspaceKey,
     queryFn: async () =>
       (
-        await WorkspacesService.readWorkspaceMembers({
+        await WorkspacesService.readWorkspaceEmployees({
           path: { workspace_id: workspace.id },
           query: { skip: 0, limit: 100 },
         })
@@ -68,16 +68,20 @@ const WorkspaceMembers = ({
     enabled: open,
   })
 
-  const memberIds = new Set(members.data?.data.map((member) => member.id))
+  const inWorkspaceIds = new Set(
+    inWorkspace.data?.data.map((employee) => employee.id),
+  )
   const candidates =
-    employees.data?.data.filter((employee) => !memberIds.has(employee.id)) ?? []
+    employees.data?.data.filter(
+      (employee) => !inWorkspaceIds.has(employee.id),
+    ) ?? []
 
   const onSettled = () =>
-    queryClient.invalidateQueries({ queryKey: membersKey })
+    queryClient.invalidateQueries({ queryKey: inWorkspaceKey })
 
   const add = useMutation({
     mutationFn: (employeeId: string) =>
-      WorkspacesService.addWorkspaceMember({
+      WorkspacesService.addEmployeeToWorkspace({
         path: { workspace_id: workspace.id, employee_id: employeeId },
       }),
     onSuccess: () => {
@@ -90,7 +94,7 @@ const WorkspaceMembers = ({
 
   const remove = useMutation({
     mutationFn: (employeeId: string) =>
-      WorkspacesService.removeWorkspaceMember({
+      WorkspacesService.removeEmployeeFromWorkspace({
         path: { workspace_id: workspace.id, employee_id: employeeId },
       }),
     onSuccess: () => showSuccessToast("Employee removed from the Workspace"),
@@ -102,7 +106,7 @@ const WorkspaceMembers = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Members of {workspace.name}</DialogTitle>
+          <DialogTitle>Employees in {workspace.name}</DialogTitle>
           <DialogDescription>
             Choose which Employees belong to this Workspace.
           </DialogDescription>
@@ -136,25 +140,25 @@ const WorkspaceMembers = ({
           </LoadingButton>
         </div>
 
-        {members.isPending ? (
+        {inWorkspace.isPending ? (
           <div className="flex flex-col gap-2">
             <Skeleton className="h-8 w-full" />
             <Skeleton className="h-8 w-full" />
           </div>
-        ) : members.data?.data.length ? (
+        ) : inWorkspace.data?.data.length ? (
           <ul className="flex flex-col divide-y max-h-80 overflow-y-auto">
-            {members.data.data.map((member) => (
+            {inWorkspace.data.data.map((employee) => (
               <li
-                key={member.id}
+                key={employee.id}
                 className="flex items-center justify-between gap-2 py-2"
               >
-                <span className="truncate">{employeeLabel(member)}</span>
+                <span className="truncate">{employeeLabel(employee)}</span>
                 <Button
                   variant="ghost"
                   size="sm"
-                  aria-label={`Remove ${member.email}`}
+                  aria-label={`Remove ${employee.email}`}
                   disabled={remove.isPending}
-                  onClick={() => remove.mutate(member.id)}
+                  onClick={() => remove.mutate(employee.id)}
                 >
                   <UserMinus />
                   Remove
@@ -172,4 +176,4 @@ const WorkspaceMembers = ({
   )
 }
 
-export default WorkspaceMembers
+export default WorkspaceEmployees

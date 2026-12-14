@@ -104,12 +104,12 @@ def test_renaming_missing_workspace_is_not_found(
     assert r.json()["detail"] == "Workspace not found"
 
 
-def member_ids(
+def employee_ids_in(
     client: TestClient, headers: dict[str, str], workspace_id: str
 ) -> set[str]:
-    r = client.get(f"{WORKSPACES}/{workspace_id}/members", headers=headers)
+    r = client.get(f"{WORKSPACES}/{workspace_id}/employees", headers=headers)
     assert r.status_code == 200
-    return {member["id"] for member in r.json()["data"]}
+    return {employee["id"] for employee in r.json()["data"]}
 
 
 def test_administrator_adds_employee_to_several_workspaces(
@@ -120,37 +120,37 @@ def test_administrator_adds_employee_to_several_workspaces(
     second = create_workspace(client, administrator_token_headers)
     for workspace in (first, second):
         r = client.put(
-            f"{WORKSPACES}/{workspace['id']}/members/{employee.id}",
+            f"{WORKSPACES}/{workspace['id']}/employees/{employee.id}",
             headers=administrator_token_headers,
         )
         assert r.status_code == 200
 
-    assert member_ids(client, administrator_token_headers, first["id"]) == {
+    assert employee_ids_in(client, administrator_token_headers, first["id"]) == {
         str(employee.id)
     }
-    assert member_ids(client, administrator_token_headers, second["id"]) == {
+    assert employee_ids_in(client, administrator_token_headers, second["id"]) == {
         str(employee.id)
     }
 
 
-def test_adding_a_member_twice_keeps_one_membership(
+def test_adding_an_employee_twice_keeps_one_membership(
     client: TestClient, administrator_token_headers: dict[str, str], db: Session
 ) -> None:
     employee = create_random_employee(db)
     workspace = create_workspace(client, administrator_token_headers)
     for _ in range(2):
         r = client.put(
-            f"{WORKSPACES}/{workspace['id']}/members/{employee.id}",
+            f"{WORKSPACES}/{workspace['id']}/employees/{employee.id}",
             headers=administrator_token_headers,
         )
         assert r.status_code == 200
     r = client.get(
-        f"{WORKSPACES}/{workspace['id']}/members", headers=administrator_token_headers
+        f"{WORKSPACES}/{workspace['id']}/employees", headers=administrator_token_headers
     )
     assert r.json()["count"] == 1
 
 
-def test_administrator_removes_member_from_one_workspace_only(
+def test_administrator_removes_employee_from_one_workspace_only(
     client: TestClient, administrator_token_headers: dict[str, str], db: Session
 ) -> None:
     employee = create_random_employee(db)
@@ -158,18 +158,18 @@ def test_administrator_removes_member_from_one_workspace_only(
     second = create_workspace(client, administrator_token_headers)
     for workspace in (first, second):
         client.put(
-            f"{WORKSPACES}/{workspace['id']}/members/{employee.id}",
+            f"{WORKSPACES}/{workspace['id']}/employees/{employee.id}",
             headers=administrator_token_headers,
         )
 
     r = client.delete(
-        f"{WORKSPACES}/{first['id']}/members/{employee.id}",
+        f"{WORKSPACES}/{first['id']}/employees/{employee.id}",
         headers=administrator_token_headers,
     )
     assert r.status_code == 200
 
-    assert member_ids(client, administrator_token_headers, first["id"]) == set()
-    assert member_ids(client, administrator_token_headers, second["id"]) == {
+    assert employee_ids_in(client, administrator_token_headers, first["id"]) == set()
+    assert employee_ids_in(client, administrator_token_headers, second["id"]) == {
         str(employee.id)
     }
 
@@ -179,19 +179,19 @@ def test_adding_missing_employee_is_not_found(
 ) -> None:
     workspace = create_workspace(client, administrator_token_headers)
     r = client.put(
-        f"{WORKSPACES}/{workspace['id']}/members/{uuid.uuid4()}",
+        f"{WORKSPACES}/{workspace['id']}/employees/{uuid.uuid4()}",
         headers=administrator_token_headers,
     )
     assert r.status_code == 404
     assert r.json()["detail"] == "Employee not found"
 
 
-def test_adding_member_to_missing_workspace_is_not_found(
+def test_adding_employee_to_missing_workspace_is_not_found(
     client: TestClient, administrator_token_headers: dict[str, str], db: Session
 ) -> None:
     employee = create_random_employee(db)
     r = client.put(
-        f"{WORKSPACES}/{uuid.uuid4()}/members/{employee.id}",
+        f"{WORKSPACES}/{uuid.uuid4()}/employees/{employee.id}",
         headers=administrator_token_headers,
     )
     assert r.status_code == 404
@@ -216,11 +216,11 @@ def signed_in_employee(
     return r.json()["id"], headers
 
 
-def add_member(
+def add_to_workspace(
     client: TestClient, headers: dict[str, str], workspace_id: str, employee_id: str
 ) -> None:
     r = client.put(
-        f"{WORKSPACES}/{workspace_id}/members/{employee_id}", headers=headers
+        f"{WORKSPACES}/{workspace_id}/employees/{employee_id}", headers=headers
     )
     assert r.status_code == 200
 
@@ -239,9 +239,11 @@ def test_employee_sees_exactly_the_workspaces_they_belong_to(
     employee_id, headers = signed_in_employee(client, administrator_token_headers)
     first = create_workspace(client, administrator_token_headers)
     second = create_workspace(client, administrator_token_headers)
-    create_workspace(client, administrator_token_headers)  # not a member
-    add_member(client, administrator_token_headers, first["id"], employee_id)
-    add_member(client, administrator_token_headers, second["id"], employee_id)
+    create_workspace(
+        client, administrator_token_headers
+    )  # the Employee does not belong to it
+    add_to_workspace(client, administrator_token_headers, first["id"], employee_id)
+    add_to_workspace(client, administrator_token_headers, second["id"], employee_id)
 
     assert my_workspace_ids(client, headers) == {first["id"], second["id"]}
 
@@ -260,7 +262,7 @@ def test_employee_reads_a_workspace_they_belong_to(
 ) -> None:
     employee_id, headers = signed_in_employee(client, administrator_token_headers)
     workspace = create_workspace(client, administrator_token_headers)
-    add_member(client, administrator_token_headers, workspace["id"], employee_id)
+    add_to_workspace(client, administrator_token_headers, workspace["id"], employee_id)
 
     r = client.get(f"{WORKSPACES}/{workspace['id']}", headers=headers)
     assert r.status_code == 200
@@ -285,8 +287,8 @@ def test_administrator_deletes_workspace_and_its_memberships_end(
     employee_id, headers = signed_in_employee(client, administrator_token_headers)
     workspace = create_workspace(client, administrator_token_headers)
     kept = create_workspace(client, administrator_token_headers)
-    add_member(client, administrator_token_headers, workspace["id"], employee_id)
-    add_member(client, administrator_token_headers, kept["id"], employee_id)
+    add_to_workspace(client, administrator_token_headers, workspace["id"], employee_id)
+    add_to_workspace(client, administrator_token_headers, kept["id"], employee_id)
 
     r = client.delete(
         f"{WORKSPACES}/{workspace['id']}", headers=administrator_token_headers
@@ -335,9 +337,9 @@ def test_administrator_lists_every_workspace(
         ("get", "/"),
         ("patch", "/{workspace_id}"),
         ("delete", "/{workspace_id}"),
-        ("get", "/{workspace_id}/members"),
-        ("put", "/{workspace_id}/members/{employee_id}"),
-        ("delete", "/{workspace_id}/members/{employee_id}"),
+        ("get", "/{workspace_id}/employees"),
+        ("put", "/{workspace_id}/employees/{employee_id}"),
+        ("delete", "/{workspace_id}/employees/{employee_id}"),
     ],
 )
 def test_employee_who_is_not_administrator_cannot_manage_workspaces(
@@ -349,7 +351,7 @@ def test_employee_who_is_not_administrator_cannot_manage_workspaces(
     employee_id, headers = signed_in_employee(client, administrator_token_headers)
     workspace = create_workspace(client, administrator_token_headers)
     # Belonging to the Workspace grants no right to manage it
-    add_member(client, administrator_token_headers, workspace["id"], employee_id)
+    add_to_workspace(client, administrator_token_headers, workspace["id"], employee_id)
 
     r = client.request(
         method,
@@ -359,7 +361,7 @@ def test_employee_who_is_not_administrator_cannot_manage_workspaces(
     )
     assert r.status_code == 403
     assert r.json()["detail"] == "The Employee doesn't have enough privileges"
-    assert member_ids(client, administrator_token_headers, workspace["id"]) == {
+    assert employee_ids_in(client, administrator_token_headers, workspace["id"]) == {
         employee_id
     }
     r = client.get(
@@ -380,7 +382,7 @@ def test_memberships_remain_when_employee_is_disabled_and_re_enabled(
     )
     employee_id = r.json()["id"]
     workspace = create_workspace(client, administrator_token_headers)
-    add_member(client, administrator_token_headers, workspace["id"], employee_id)
+    add_to_workspace(client, administrator_token_headers, workspace["id"], employee_id)
 
     for is_active in (False, True):
         r = client.patch(
@@ -389,9 +391,9 @@ def test_memberships_remain_when_employee_is_disabled_and_re_enabled(
             json={"is_active": is_active},
         )
         assert r.status_code == 200
-        assert member_ids(client, administrator_token_headers, workspace["id"]) == {
-            employee_id
-        }
+        assert employee_ids_in(
+            client, administrator_token_headers, workspace["id"]
+        ) == {employee_id}
 
     headers = employee_authentication_headers(
         client=client, email=email, password=password
