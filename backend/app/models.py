@@ -2,8 +2,9 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from pydantic import AfterValidator, EmailStr, validate_email
+from pydantic import AfterValidator, BeforeValidator, EmailStr, validate_email
 from pydantic_core import PydanticCustomError
+from sqlalchemy import DateTime, Index, text
 from sqlmodel import Field, SQLModel
 
 
@@ -71,6 +72,61 @@ class EmployeePublic(EmployeeBase):
 class EmployeesPublic(SQLModel):
     data: list[EmployeePublic]
     count: int
+
+
+def _strip(value: object) -> object:
+    return value.strip() if isinstance(value, str) else value
+
+
+# Surrounding spaces are not part of a Workspace's name, so " Sales" is "Sales"
+WorkspaceName = Annotated[str, BeforeValidator(_strip)]
+
+
+class WorkspaceBase(SQLModel):
+    name: WorkspaceName = Field(min_length=1, max_length=255)
+
+
+class WorkspaceCreate(WorkspaceBase):
+    pass
+
+
+class WorkspaceUpdate(WorkspaceBase):
+    pass
+
+
+# No two Workspaces share a name, whatever its letter case
+WORKSPACE_NAME_INDEX = "ix_workspace_name_lower"
+
+
+class Workspace(WorkspaceBase, table=True):
+    __table_args__ = (Index(WORKSPACE_NAME_INDEX, text("lower(name)"), unique=True),)
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    created_at: datetime | None = Field(
+        default_factory=get_datetime_utc,
+        sa_type=DateTime(timezone=True),
+    )
+
+
+class WorkspacePublic(WorkspaceBase):
+    id: uuid.UUID
+    created_at: datetime | None = None
+
+
+class WorkspacesPublic(SQLModel):
+    data: list[WorkspacePublic]
+    count: int
+
+
+class WorkspaceMembership(SQLModel, table=True):
+    """An Employee belonging to a Workspace; deleting either ends it."""
+
+    workspace_id: uuid.UUID = Field(
+        foreign_key="workspace.id", primary_key=True, ondelete="CASCADE"
+    )
+    employee_id: uuid.UUID = Field(
+        foreign_key="employee.id", primary_key=True, ondelete="CASCADE", index=True
+    )
 
 
 # Generic message
