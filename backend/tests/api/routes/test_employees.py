@@ -7,7 +7,7 @@ from app import crud
 from app.core.config import settings
 from app.core.security import verify_password
 from app.models import Employee, EmployeeCreate
-from tests.utils.employee import create_random_employee
+from tests.utils.employee import add_employee, create_random_employee
 from tests.utils.utils import random_email, random_lower_string
 
 
@@ -61,7 +61,7 @@ def test_get_existing_employee_as_administrator(
     email = random_email()
     password = random_lower_string()
     employee_in = EmployeeCreate(email=email, password=password)
-    employee = crud.create_employee(session=db, employee_create=employee_in)
+    employee = add_employee(db, employee_in)
     employee_id = employee.id
     r = client.get(
         f"{settings.API_V1_STR}/employees/{employee_id}",
@@ -91,7 +91,7 @@ def test_get_existing_employee_current_employee(
     email = random_email()
     password = random_lower_string()
     employee_in = EmployeeCreate(email=email, password=password)
-    employee = crud.create_employee(session=db, employee_create=employee_in)
+    employee = add_employee(db, employee_in)
     employee_id = employee.id
 
     login_data = {
@@ -149,16 +149,15 @@ def test_create_employee_existing_email(
     email = random_email()
     password = random_lower_string()
     employee_in = EmployeeCreate(email=email, password=password)
-    crud.create_employee(session=db, employee_create=employee_in)
+    add_employee(db, employee_in)
     data = {"email": email, "password": password}
     r = client.post(
         f"{settings.API_V1_STR}/employees/",
         headers=administrator_token_headers,
         json=data,
     )
-    created_employee = r.json()
-    assert r.status_code == 400
-    assert "_id" not in created_employee
+    assert r.status_code == 409
+    assert r.json() == {"detail": "Employee with this email already exists"}
 
 
 def test_create_employee_by_non_administrator(
@@ -181,12 +180,12 @@ def test_retrieve_employees(
     email = random_email()
     password = random_lower_string()
     employee_in = EmployeeCreate(email=email, password=password)
-    crud.create_employee(session=db, employee_create=employee_in)
+    add_employee(db, employee_in)
 
     email2 = random_email()
     password2 = random_lower_string()
     employee_in2 = EmployeeCreate(email=email2, password=password2)
-    crud.create_employee(session=db, employee_create=employee_in2)
+    add_employee(db, employee_in2)
 
     r = client.get(
         f"{settings.API_V1_STR}/employees/", headers=administrator_token_headers
@@ -286,7 +285,7 @@ def test_update_employee_me_email_exists(
     email = random_email()
     password = random_lower_string()
     employee_in = EmployeeCreate(email=email, password=password)
-    employee = crud.create_employee(session=db, employee_create=employee_in)
+    employee = add_employee(db, employee_in)
 
     data = {"email": employee.email}
     r = client.patch(
@@ -324,7 +323,7 @@ def test_update_employee(
     email = random_email()
     password = random_lower_string()
     employee_in = EmployeeCreate(email=email, password=password)
-    employee = crud.create_employee(session=db, employee_create=employee_in)
+    employee = add_employee(db, employee_in)
 
     data = {"full_name": "Updated_full_name"}
     r = client.patch(
@@ -365,12 +364,12 @@ def test_update_employee_email_exists(
     email = random_email()
     password = random_lower_string()
     employee_in = EmployeeCreate(email=email, password=password)
-    employee = crud.create_employee(session=db, employee_create=employee_in)
+    employee = add_employee(db, employee_in)
 
     email2 = random_email()
     password2 = random_lower_string()
     employee_in2 = EmployeeCreate(email=email2, password=password2)
-    employee2 = crud.create_employee(session=db, employee_create=employee_in2)
+    employee2 = add_employee(db, employee_in2)
 
     data = {"email": employee2.email}
     r = client.patch(

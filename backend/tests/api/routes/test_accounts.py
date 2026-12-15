@@ -1,21 +1,15 @@
 """Accounts exist only because an Administrator created them."""
 
-import time
 import uuid
-from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
-from sqlalchemy import text
-from sqlmodel import Session, select
 
 from app.core.config import settings
-from app.core.db import engine
 from app.core.security import create_access_token
-from app.models import Employee
 from tests.utils.employee import employee_authentication_headers
 from tests.utils.utils import random_email, random_lower_string
 
@@ -82,7 +76,8 @@ def test_two_employees_cannot_have_emails_differing_only_in_letter_case(
         json={"email": f"{unique}.Alice@Example.COM", "password": password},
     )
 
-    assert r.status_code == 400
+    assert r.status_code == 409
+    assert r.json() == {"detail": "Employee with this email already exists"}
 
 
 def test_changed_email_is_normalized_like_a_new_one(
@@ -484,197 +479,6 @@ def test_re_enabled_administrator_is_otherwise_unchanged(
         headers={"Authorization": f"Bearer {token}"},
     )
     assert r.status_code == 200
-
-
-def wait_for_a_request_to_block_on_a_row_lock() -> None:
-    # A fresh connection each time: within one transaction pg_stat_activity
-    # is a snapshot and would never show the request starting to wait.
-    for _ in range(100):
-        with engine.connect() as observer:
-            blocked = observer.execute(
-                text(
-                    "SELECT count(*) FROM pg_stat_activity "
-                    "WHERE datname = current_database() "
-                    "AND pid <> pg_backend_pid() "
-                    "AND wait_event_type = 'Lock' AND query LIKE '%FOR UPDATE%'"
-                )
-            ).scalar_one()
-        if blocked:
-            return
-        time.sleep(0.05)
-    pytest.fail("The request never waited for the locked Administrator row")
-
-
-def patch_while_another_change_is_in_flight(
-    client: TestClient,
-    *,
-    in_flight: tuple[uuid.UUID, str],
-    url: str,
-    headers: dict[str, str],
-    json: dict[str, bool],
-) -> Response:
-    """
-    Send a PATCH while another change, not yet committed, has locked one
-    Employee's row and set one of their flags to False; commit that change
-    once the PATCH is waiting for the lock, and return the PATCH's response.
-    """
-    employee_id, field = in_flight
-    with Session(engine) as holder:
-        employee = holder.exec(
-            select(Employee).where(Employee.id == employee_id).with_for_update()
-        ).one()
-        setattr(employee, field, False)
-        holder.add(employee)
-        holder.flush()
-
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            pending = pool.submit(client.patch, url, headers=headers, json=json)
-            wait_for_a_request_to_block_on_a_row_lock()
-            holder.commit()
-            return pending.result()
-
-
-def leave_only_me_as_active_administrator(
-    client: TestClient, headers: dict[str, str]
-) -> str:
-    my_id: str = client.get(
-        f"{settings.API_V1_STR}/employees/me", headers=headers
-    ).json()["id"]
-    employees = client.get(
-        f"{settings.API_V1_STR}/employees/", headers=headers, params={"limit": 10000}
-    ).json()["data"]
-    for employee in employees:
-        if (
-            employee["is_administrator"]
-            and employee["is_active"]
-            and employee["id"] != my_id
-        ):
-            r = client.patch(
-                f"{settings.API_V1_STR}/employees/{employee['id']}",
-                headers=headers,
-                json={"is_active": False},
-            )
-            assert r.status_code == 200
-    return my_id
-
-
-@pytest.mark.parametrize(
-    ("field", "status_code", "detail"),
-    [
-        ("is_active", 401, "Inactive Employee"),
-        ("is_administrator", 403, "The Employee doesn't have enough privileges"),
-    ],
-    ids=["mutual-disable", "mutual-dismiss"],
-)
-def test_two_changes_cannot_leave_no_active_administrator(
-    client: TestClient,
-    administrator_token_headers: dict[str, str],
-    field: str,
-    status_code: int,
-    detail: str,
-) -> None:
-    """
-    The only two active Administrators disabling (or dismissing) each other at
-    the same moment must not leave zero active Administrators. The one whose
-    change lands second is already disabled (or dismissed), so they get the
-    answer their next request would: 401 (session over) or 403.
-    """
-    administrator_id = leave_only_me_as_active_administrator(
-        client, administrator_token_headers
-    )
-    email, password = random_email(), random_lower_string()
-    r = client.post(
-        f"{settings.API_V1_STR}/employees/",
-        headers=administrator_token_headers,
-        json={"email": email, "password": password, "is_administrator": True},
-    )
-    assert r.status_code == 200
-    other_id = uuid.UUID(r.json()["id"])
-
-    # The other Administrator is being disabled (or dismissed) by the first
-    # while they in turn disable (or dismiss) the first.
-    response = patch_while_another_change_is_in_flight(
-        client,
-        in_flight=(other_id, field),
-        url=f"{settings.API_V1_STR}/employees/{administrator_id}",
-        headers=employee_authentication_headers(
-            client=client, email=email, password=password
-        ),
-        json={field: False},
-    )
-
-    assert response.status_code == status_code
-    assert response.json() == {"detail": detail}
-    employees = client.get(
-        f"{settings.API_V1_STR}/employees/",
-        headers=administrator_token_headers,
-        params={"limit": 10000},
-    ).json()["data"]
-    active_administrator_ids = [
-        employee["id"]
-        for employee in employees
-        if employee["is_administrator"] and employee["is_active"]
-    ]
-    assert active_administrator_ids == [administrator_id]
-
-
-@pytest.mark.parametrize(
-    ("in_flight_field", "status_code", "detail"),
-    [
-        ("is_active", 401, "Inactive Employee"),
-        ("is_administrator", 403, "The Employee doesn't have enough privileges"),
-    ],
-    ids=["sender-disabled", "sender-dismissed"],
-)
-def test_administrator_changed_meanwhile_cannot_finish_disabling_another(
-    client: TestClient,
-    administrator_token_headers: dict[str, str],
-    in_flight_field: str,
-    status_code: int,
-    detail: str,
-) -> None:
-    """
-    Administrators disabling or dismissing each other in a ring must not get
-    through on the strength of a request that started before its sender was
-    disabled (session over: 401) or dismissed (still signed in: 403).
-    """
-    email, password = random_email(), random_lower_string()
-    r = client.post(
-        f"{settings.API_V1_STR}/employees/",
-        headers=administrator_token_headers,
-        json={"email": email, "password": password, "is_administrator": True},
-    )
-    actor_id = uuid.UUID(r.json()["id"])
-    r = client.post(
-        f"{settings.API_V1_STR}/employees/",
-        headers=administrator_token_headers,
-        json={
-            "email": random_email(),
-            "password": random_lower_string(),
-            "is_administrator": True,
-        },
-    )
-    target_id = r.json()["id"]
-
-    # Another Administrator is disabling (or dismissing) the actor while the
-    # actor disables the target.
-    response = patch_while_another_change_is_in_flight(
-        client,
-        in_flight=(actor_id, in_flight_field),
-        url=f"{settings.API_V1_STR}/employees/{target_id}",
-        headers=employee_authentication_headers(
-            client=client, email=email, password=password
-        ),
-        json={"is_active": False},
-    )
-
-    assert response.status_code == status_code
-    assert response.json() == {"detail": detail}
-    target = client.get(
-        f"{settings.API_V1_STR}/employees/{target_id}",
-        headers=administrator_token_headers,
-    )
-    assert target.json()["is_active"] is True
 
 
 def test_administrator_can_dismiss_or_disable_another_administrator(

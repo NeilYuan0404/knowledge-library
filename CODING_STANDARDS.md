@@ -25,7 +25,7 @@ Review every diff for subtle bugs, security risks, and maintainability issues:
 
 ## 3. Automated Testing
 
-- **Test observable behavior** through the HTTP API and E2E flows rather than internal helpers or ORM implementation details.
+- **Test behavior through the interface of the module that owns it**, not through internal helpers or ORM implementation details. Rules that a domain module owns (such as Employee administration in `backend/app/employees.py`) are tested by calling that module against Postgres; HTTP tests cover how its outcomes map to status codes, and E2E flows cover what the user sees.
 - **Cover negative and boundary cases:** invalid inputs, wrong credentials, unauthorized roles, disabled accounts, and empty states.
 
 ## 4. Interactive Browser Verification & Visual Acceptance

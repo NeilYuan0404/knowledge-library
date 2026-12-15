@@ -1,36 +1,7 @@
-from typing import Any
-
 from sqlmodel import Session, select
 
-from app.core.security import get_password_hash, verify_password
-from app.models import Employee, EmployeeCreate, EmployeeUpdate, normalize_email
-
-
-def create_employee(*, session: Session, employee_create: EmployeeCreate) -> Employee:
-    db_obj = Employee.model_validate(
-        employee_create,
-        update={"hashed_password": get_password_hash(employee_create.password)},
-    )
-    session.add(db_obj)
-    session.commit()
-    session.refresh(db_obj)
-    return db_obj
-
-
-def update_employee(
-    *, session: Session, db_employee: Employee, employee_in: EmployeeUpdate
-) -> Any:
-    employee_data = employee_in.model_dump(exclude_unset=True)
-    extra_data = {}
-    if "password" in employee_data:
-        password = employee_data["password"]
-        hashed_password = get_password_hash(password)
-        extra_data["hashed_password"] = hashed_password
-    db_employee.sqlmodel_update(employee_data, update=extra_data)
-    session.add(db_employee)
-    session.commit()
-    session.refresh(db_employee)
-    return db_employee
+from app.core.security import verify_password
+from app.models import Employee, normalize_email
 
 
 def get_employee_by_email(*, session: Session, email: str) -> Employee | None:
