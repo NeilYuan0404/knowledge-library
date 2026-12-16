@@ -101,9 +101,12 @@ def change_employee(
 
 
 def change_own_details(
-    session: Session, *, employee: Employee, details: EmployeeUpdateMe
+    session: Session, *, employee_id: uuid.UUID, details: EmployeeUpdateMe
 ) -> Employee:
     """Any Employee changes their own name or email."""
+    employee = session.get(Employee, employee_id)
+    if employee is None:
+        raise EmployeeNotFound
     employee.sqlmodel_update(details.model_dump(exclude_unset=True))
     return _commit(session, employee)
 
@@ -114,12 +117,21 @@ def ensure_first_administrator(
     """
     Set up the Organization's first Administrator, unless an Employee with
     this email already exists. Nobody is signed in yet, so nobody is the sender.
+
+    Several processes may start at once and all find nobody; the one that loses
+    the unique index finds the winner's Employee instead of failing.
     """
     existing = crud.get_employee_by_email(session=session, email=email)
     if existing:
         return existing
     employee_in = EmployeeCreate(email=email, password=password, is_administrator=True)
-    return _commit(session, _new_employee(employee_in))
+    try:
+        return _commit(session, _new_employee(employee_in))
+    except EmailTaken:
+        winner = crud.get_employee_by_email(session=session, email=email)
+        if winner is None:
+            raise
+        return winner
 
 
 def _new_employee(employee_in: EmployeeCreate) -> Employee:

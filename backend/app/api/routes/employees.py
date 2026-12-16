@@ -44,11 +44,9 @@ def read_employees(session: SessionDep, skip: int = 0, limit: int = 100) -> Any:
         .offset(skip)
         .limit(limit)
     )
-    employees = session.exec(statement).all()
+    rows = session.exec(statement).all()
 
-    employees_public = [
-        EmployeePublic.model_validate(employee) for employee in employees
-    ]
+    employees_public = [EmployeePublic.model_validate(employee) for employee in rows]
     return EmployeesPublic(data=employees_public, count=count)
 
 
@@ -78,7 +76,7 @@ def update_employee_me(
     Update own Employee.
     """
     return employees.change_own_details(
-        session, employee=current_employee, details=employee_in
+        session, employee_id=current_employee.id, details=employee_in
     )
 
 

@@ -148,7 +148,9 @@ def test_an_email_taken_in_any_letter_case_is_refused(
             change(session, add(session), email=taken)
         else:
             employees.change_own_details(
-                session, employee=add(session), details=EmployeeUpdateMe(email=taken)
+                session,
+                employee_id=add(session).id,
+                details=EmployeeUpdateMe(email=taken),
             )
 
 
@@ -156,10 +158,17 @@ def test_keeping_ones_own_email_is_not_taken(session: Session) -> None:
     employee = add(session)
 
     employee = employees.change_own_details(
-        session, employee=employee, details=EmployeeUpdateMe(email=employee.email)
+        session, employee_id=employee.id, details=EmployeeUpdateMe(email=employee.email)
     )
 
     assert employee.email
+
+
+def test_changing_the_details_of_nobody_is_refused(session: Session) -> None:
+    with pytest.raises(employees.EmployeeNotFound):
+        employees.change_own_details(
+            session, employee_id=uuid.uuid4(), details=EmployeeUpdateMe(full_name="x")
+        )
 
 
 def test_the_first_administrator_is_set_up_once_whatever_the_letter_case(
@@ -176,6 +185,32 @@ def test_the_first_administrator_is_set_up_once_whatever_the_letter_case(
 
     assert first.id == again.id
     assert first.is_administrator is True
+
+
+def test_a_first_administrator_set_up_concurrently_is_returned_not_refused(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    email = random_email()
+    winner = employees.ensure_first_administrator(
+        session, email=email, password=random_lower_string()
+    )
+    real_lookup = employees.crud.get_employee_by_email
+    looks = 0
+
+    def lookup(*, session: Session, email: str) -> Employee | None:
+        nonlocal looks
+        looks += 1
+        if looks == 1:
+            return None  # the loser's first look finds nobody, as in a race
+        return real_lookup(session=session, email=email)
+
+    monkeypatch.setattr(employees.crud, "get_employee_by_email", lookup)
+
+    loser = employees.ensure_first_administrator(
+        session, email=email, password=random_lower_string()
+    )
+
+    assert loser.id == winner.id
 
 
 # Races: one change is in flight, uncommitted, while another is sent.
