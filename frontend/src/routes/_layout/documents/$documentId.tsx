@@ -5,6 +5,7 @@ import { useState } from "react"
 
 import { type DocumentPublic, DocumentsService } from "@/client"
 import { Markdown } from "@/components/Documents/Markdown"
+import { Original } from "@/components/Documents/Original"
 import { isNotFound, useDocument } from "@/components/Documents/useDocument"
 import { Button } from "@/components/ui/button"
 import {
@@ -77,7 +78,11 @@ function DocumentPage() {
             {/* Only its publisher, while they can read it, or an Administrator */}
             {document.can_change && <DocumentActions document={document} />}
           </header>
-          <Markdown>{document.body}</Markdown>
+          {document.original ? (
+            <Original documentId={document.id} original={document.original} />
+          ) : (
+            <Markdown>{document.body ?? ""}</Markdown>
+          )}
         </>
       )}
     </div>
@@ -104,15 +109,18 @@ function DocumentActions({ document }: { document: DocumentPublic }) {
 
   return (
     <div className="flex shrink-0 gap-2">
-      <Button variant="outline" asChild>
-        <Link
-          to="/documents/$documentId/edit"
-          params={{ documentId: document.id }}
-        >
-          <Pencil />
-          Edit
-        </Link>
-      </Button>
+      {/* Only Markdown is edited in place */}
+      {!document.original && (
+        <Button variant="outline" asChild>
+          <Link
+            to="/documents/$documentId/edit"
+            params={{ documentId: document.id }}
+          >
+            <Pencil />
+            Edit
+          </Link>
+        </Button>
+      )}
       <Button variant="outline" onClick={() => setConfirming(true)}>
         <Trash2 />
         Delete

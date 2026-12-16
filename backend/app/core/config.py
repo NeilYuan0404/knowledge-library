@@ -3,6 +3,7 @@ from typing import Literal, Self
 
 from pydantic import (
     EmailStr,
+    Field,
     HttpUrl,
     PostgresDsn,
     computed_field,
@@ -27,6 +28,8 @@ class Settings(BaseSettings):
     FASTAPI_ENV: Literal["development"] | None = None
 
     PROJECT_NAME: str
+    # The largest file an Employee can upload as a Document: 25 MB
+    DOCUMENT_UPLOAD_MAX_BYTES: int = Field(default=25 * 1024 * 1024, gt=0)
     SENTRY_DSN: HttpUrl | None = None
     DATABASE_URL: PostgresDsn
 

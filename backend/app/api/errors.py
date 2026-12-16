@@ -1,13 +1,14 @@
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from app import documents, employees
+from app import documents, employees, upload_formats
 
 # Every way a domain module refuses, as HTTP. A disabled sender gets 401 like
 # any other session that is over, so the UI signs out; 403 only ever means
 # "not an Administrator", and the UI leaves the Administrator pages on it.
 REFUSALS = (employees.EmployeeAdministrationRefused, documents.DocumentRefused)
-_REFUSALS: dict[type[Exception], tuple[int, str]] = {
+# A detail of None means the refusal states its own, as when it names a limit
+_REFUSALS: dict[type[Exception], tuple[int, str | None]] = {
     employees.EmployeeNotFound: (
         404,
         "The Employee with this id does not exist in the system",
@@ -42,10 +43,16 @@ _REFUSALS: dict[type[Exception], tuple[int, str]] = {
         400,
         "Only its publisher or an Administrator can change or delete this Document",
     ),
+    documents.NotMarkdown: (400, "Only a Markdown Document can be edited in place"),
+    documents.UnsupportedFormat: (
+        415,
+        f"Only {upload_formats.supported()} files can be uploaded",
+    ),
+    documents.UploadTooLarge: (413, None),
 }
 
 
 async def refused(_request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, REFUSALS)
     status_code, detail = _REFUSALS[type(exc)]
-    return JSONResponse(status_code=status_code, content={"detail": detail})
+    return JSONResponse(status_code=status_code, content={"detail": detail or str(exc)})

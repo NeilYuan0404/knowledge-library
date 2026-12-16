@@ -5,6 +5,24 @@ export type ClientOptions = {
 };
 
 /**
+ * Body_documents-upload_document
+ */
+export type Body_documents_upload_document = {
+    /**
+     * Workspace Id
+     */
+    workspace_id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
  * Body_login-login_access_token
  */
 export type Body_login_login_access_token = {
@@ -53,6 +71,26 @@ export type DocumentCreate = {
 };
 
 /**
+ * DocumentOriginal
+ *
+ * The uploaded file a Document was published from, without its bytes.
+ */
+export type DocumentOriginal = {
+    /**
+     * Filename
+     */
+    filename: string;
+    /**
+     * Content Type
+     */
+    content_type: string;
+    /**
+     * Size
+     */
+    size: number;
+};
+
+/**
  * DocumentPublic
  */
 export type DocumentPublic = {
@@ -83,7 +121,8 @@ export type DocumentPublic = {
     /**
      * Body
      */
-    body: string;
+    body: string | null;
+    original: DocumentOriginal | null;
     /**
      * Changed By Administrator
      */
@@ -1019,6 +1058,31 @@ export type documentsPublishDocumentResponses = {
 
 export type documentsPublishDocumentResponse = documentsPublishDocumentResponses[keyof documentsPublishDocumentResponses];
 
+export type documentsUploadDocumentData = {
+    body: Body_documents_upload_document;
+    path?: never;
+    query?: never;
+    url: '/api/v1/documents/upload';
+};
+
+export type documentsUploadDocumentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type documentsUploadDocumentError = documentsUploadDocumentErrors[keyof documentsUploadDocumentErrors];
+
+export type documentsUploadDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    200: DocumentPublic;
+};
+
+export type documentsUploadDocumentResponse = documentsUploadDocumentResponses[keyof documentsUploadDocumentResponses];
+
 export type documentsDeleteDocumentData = {
     body?: never;
     path: {
@@ -1108,3 +1172,33 @@ export type documentsChangeDocumentResponses = {
 };
 
 export type documentsChangeDocumentResponse = documentsChangeDocumentResponses[keyof documentsChangeDocumentResponses];
+
+export type documentsOpenOriginalData = {
+    body?: never;
+    path: {
+        /**
+         * Document Id
+         */
+        document_id: string;
+    };
+    query?: never;
+    url: '/api/v1/documents/{document_id}/original';
+};
+
+export type documentsOpenOriginalErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type documentsOpenOriginalError = documentsOpenOriginalErrors[keyof documentsOpenOriginalErrors];
+
+export type documentsOpenOriginalResponses = {
+    /**
+     * The uploaded file, byte for byte
+     */
+    200: Blob | File;
+};
+
+export type documentsOpenOriginalResponse = documentsOpenOriginalResponses[keyof documentsOpenOriginalResponses];

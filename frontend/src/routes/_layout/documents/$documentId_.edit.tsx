@@ -52,8 +52,12 @@ function EditDocumentPage() {
         <p className="py-12 text-center text-muted-foreground">
           Only its publisher or an Administrator can edit this Document.
         </p>
+      ) : document.body === null ? (
+        <p className="py-12 text-center text-muted-foreground">
+          Only a Markdown Document can be edited in place.
+        </p>
       ) : (
-        <EditDocumentForm document={document} />
+        <EditDocumentForm document={document} body={document.body} />
       )}
     </div>
   )
@@ -61,7 +65,13 @@ function EditDocumentPage() {
 
 type FormData = z.infer<typeof documentFieldsSchema>
 
-function EditDocumentForm({ document }: { document: DocumentPublic }) {
+function EditDocumentForm({
+  document,
+  body,
+}: {
+  document: DocumentPublic
+  body: string
+}) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
@@ -71,7 +81,7 @@ function EditDocumentForm({ document }: { document: DocumentPublic }) {
     // Not onBlur: an error appearing as Save is pressed would move the button
     // from under the pointer and lose the click
     mode: "onSubmit",
-    defaultValues: { title: document.title, body: document.body },
+    defaultValues: { title: document.title, body },
   })
 
   const change = useMutation({

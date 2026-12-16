@@ -4,6 +4,7 @@ are covered against `app.documents` in tests/test_documents.py.
 """
 
 import uuid
+from urllib.parse import quote
 
 import pytest
 from fastapi.testclient import TestClient
@@ -17,6 +18,7 @@ from tests.utils.employee import (
     create_random_employee,
     employee_authentication_headers,
 )
+from tests.utils.uploads import DOCX, LEGACY_DOC, PDF
 from tests.utils.utils import (
     get_administrator_token_headers,
     random_email,
@@ -437,3 +439,194 @@ def _id_of(client: TestClient, headers: dict[str, str]) -> str:
         "id"
     ]
     return me
+
+
+def upload(
+    client: TestClient,
+    headers: dict[str, str],
+    workspace_id: str,
+    filename: str = "report.pdf",
+    content: bytes = PDF,
+    title: str = "Quarterly report",
+) -> Response:
+    return client.post(
+        f"{DOCUMENTS}/upload",
+        headers=headers,
+        data={"workspace_id": workspace_id, "title": title},
+        files={"file": (filename, content, "application/octet-stream")},
+    )
+
+
+@pytest.mark.parametrize(
+    ("filename", "content", "content_type"),
+    [
+        ("Q3 報告 (Ada's).pdf", PDF, "application/pdf"),
+        (
+            "Handbook.docx",
+            DOCX,
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ),
+    ],
+)
+def test_employee_uploads_and_a_colleague_opens_the_original(
+    client: TestClient, db: Session, filename: str, content: bytes, content_type: str
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    colleague_id, colleague = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, publisher_id, colleague_id)
+
+    r = upload(
+        client,
+        publisher,
+        workspace_id,
+        filename=filename,
+        content=content,
+        title="  Quarterly report ",
+    )
+    assert r.status_code == 200
+    document = r.json()
+    assert document["title"] == "Quarterly report"
+    assert document["body"] is None
+    assert document["original"] == {
+        "filename": filename,
+        "content_type": content_type,
+        "size": len(content),
+    }
+
+    r = client.get(f"{DOCUMENTS}/", headers=colleague)
+    assert [d["id"] for d in r.json()["data"]] == [document["id"]]
+
+    r = client.get(f"{DOCUMENTS}/{document['id']}/original", headers=colleague)
+    assert r.status_code == 200
+    assert r.content == content
+    assert r.headers["content-type"] == content_type
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["cache-control"] == "private, no-store"
+    disposition = r.headers["content-disposition"]
+    assert disposition.startswith("attachment;")
+    assert f"filename*=UTF-8''{quote(filename)}" in disposition
+
+
+@pytest.mark.parametrize(
+    ("filename", "content"),
+    [("notes.doc", LEGACY_DOC), ("notes.docx", LEGACY_DOC), ("notes.txt", b"hi")],
+)
+def test_uploading_another_format_is_refused_naming_the_supported_ones(
+    client: TestClient, db: Session, filename: str, content: bytes
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, publisher_id)
+
+    r = upload(client, publisher, workspace_id, filename=filename, content=content)
+
+    assert r.status_code == 415
+    assert r.json()["detail"] == "Only PDF and .docx files can be uploaded"
+    assert client.get(f"{DOCUMENTS}/", headers=publisher).json()["count"] == 0
+
+
+def test_uploading_over_the_limit_is_refused_stating_it(
+    client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "DOCUMENT_UPLOAD_MAX_BYTES", 1024 * 1024)
+    publisher_id, publisher = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, publisher_id)
+
+    r = upload(client, publisher, workspace_id, content=PDF + b"\0" * 1024 * 1024)
+
+    assert r.status_code == 413
+    assert r.json()["detail"] == "An upload can be at most 1 MB"
+
+
+def test_uploading_outside_ones_workspaces_is_refused(
+    client: TestClient, db: Session, administrator_token_headers: dict[str, str]
+) -> None:
+    workspace_id = workspace_with(client, str(create_random_employee(db).id))
+    _, outsider = signed_in_employee(client, db)
+
+    for headers in (outsider, administrator_token_headers):
+        r = upload(client, headers, workspace_id)
+        assert r.status_code == 400
+        assert (
+            r.json()["detail"] == "You can publish only into a Workspace you belong to"
+        )
+
+
+@pytest.mark.parametrize(
+    "form",
+    [
+        {"title": "   "},
+        {"title": "x" * 256},
+        {"workspace_id": "not-a-uuid"},
+    ],
+)
+def test_uploading_with_an_invalid_title_or_workspace_is_invalid(
+    client: TestClient, db: Session, form: dict[str, str]
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, publisher_id)
+
+    r = client.post(
+        f"{DOCUMENTS}/upload",
+        headers=publisher,
+        data={"workspace_id": workspace_id, "title": "Report", **form},
+        files={"file": ("report.pdf", PDF, "application/pdf")},
+    )
+
+    assert r.status_code == 422
+    assert client.get(f"{DOCUMENTS}/", headers=publisher).json()["count"] == 0
+
+
+def test_uploading_without_a_file_is_invalid(client: TestClient, db: Session) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, publisher_id)
+
+    r = client.post(
+        f"{DOCUMENTS}/upload",
+        headers=publisher,
+        data={"workspace_id": workspace_id, "title": "Report"},
+    )
+
+    assert r.status_code == 422
+
+
+def test_original_requested_directly_is_hidden_from_those_who_cannot_read_it(
+    client: TestClient, db: Session
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    _, outsider = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, publisher_id)
+    document_id = upload(client, publisher, workspace_id).json()["id"]
+    original = f"{DOCUMENTS}/{document_id}/original"
+
+    r = client.get(original, headers=outsider)
+    assert r.status_code == 404
+    assert r.json()["detail"] == "Document not found"
+    assert client.get(original).status_code == 401
+    r = client.get(f"{DOCUMENTS}/{uuid.uuid4()}/original", headers=publisher)
+    assert r.status_code == 404
+
+
+def test_markdown_document_has_no_original(client: TestClient, db: Session) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    document = publish(client, publisher, workspace_with(client, publisher_id)).json()
+    assert document["original"] is None
+
+    r = client.get(f"{DOCUMENTS}/{document['id']}/original", headers=publisher)
+
+    assert r.status_code == 404
+
+
+def test_editing_an_uploads_markdown_is_refused(
+    client: TestClient, db: Session
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    document_id = upload(
+        client, publisher, workspace_with(client, publisher_id)
+    ).json()["id"]
+
+    r = client.patch(
+        f"{DOCUMENTS}/{document_id}", headers=publisher, json={"body": "# Markdown"}
+    )
+
+    assert r.status_code == 400
+    assert r.json()["detail"] == "Only a Markdown Document can be edited in place"

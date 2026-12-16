@@ -1,14 +1,17 @@
+import re
 import uuid
-from typing import Any
+from typing import Annotated, Any
+from urllib.parse import quote
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Form, Query, Response, UploadFile
 
-from app import documents
+from app import documents, upload_formats
 from app.api.deps import CurrentEmployee, SessionDep
 from app.models import (
     DocumentCreate,
     DocumentPublic,
     DocumentsPublic,
+    DocumentTitle,
     DocumentUpdate,
     Message,
 )
@@ -28,6 +31,29 @@ def publish_document(
     """
     return documents.publish_document(
         session, publisher=current_employee, document_in=document_in
+    )
+
+
+@router.post("/upload", response_model=DocumentPublic)
+def upload_document(
+    *,
+    session: SessionDep,
+    current_employee: CurrentEmployee,
+    workspace_id: Annotated[uuid.UUID, Form()],
+    title: Annotated[DocumentTitle, Form(min_length=1, max_length=255)],
+    file: UploadFile,
+) -> Any:
+    """
+    Publish an uploaded PDF or .docx into a Workspace the current Employee
+    belongs to, under a title of their choosing.
+    """
+    return documents.upload_document(
+        session,
+        publisher=current_employee,
+        workspace_id=workspace_id,
+        title=title,
+        filename=file.filename or "",
+        file=file.file,
     )
 
 
@@ -55,6 +81,44 @@ def read_document(
     """
     return documents.read_document(
         session, reader=current_employee, document_id=document_id
+    )
+
+
+@router.get(
+    "/{document_id}/original",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "The uploaded file, byte for byte",
+            "content": {
+                upload_format.content_type: {
+                    "schema": {"type": "string", "format": "binary"}
+                }
+                for upload_format in upload_formats.FORMATS
+            },
+        }
+    },
+)
+def open_original(
+    session: SessionDep, current_employee: CurrentEmployee, document_id: uuid.UUID
+) -> Response:
+    """
+    Download the file an uploaded Document the current Employee can read was
+    published from, under its original name.
+    """
+    original = documents.open_original(
+        session, reader=current_employee, document_id=document_id
+    )
+    return Response(
+        content=original.content,
+        media_type=original.content_type,
+        headers={
+            "Content-Disposition": _attachment(original.filename),
+            # Served as exactly the type it was recognized as
+            "X-Content-Type-Options": "nosniff",
+            # Who may read it can change, so no copy is kept along the way
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
@@ -90,3 +154,12 @@ def delete_document(
         session, deleter=current_employee, document_id=document_id
     )
     return Message(message="Document deleted successfully")
+
+
+def _attachment(filename: str) -> str:
+    """
+    A download under the file's own name: spelled out in UTF-8 for browsers,
+    with a plain ASCII stand-in for any client that ignores that.
+    """
+    fallback = re.sub(r'[^\x20-\x7e]|["\\]', "_", filename)
+    return f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(filename, safe='')}"
