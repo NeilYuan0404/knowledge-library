@@ -28,6 +28,7 @@ jobs:
       EMAILS_FROM_EMAIL: ${{ vars.EMAILS_FROM_EMAIL }}
       POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
       SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+      DOCUMENT_UPLOAD_MAX_BYTES: ${{ vars.DOCUMENT_UPLOAD_MAX_BYTES }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1

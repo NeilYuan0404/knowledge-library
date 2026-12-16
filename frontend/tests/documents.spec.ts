@@ -266,3 +266,78 @@ test("An Administrator edits another Employee's Document and is named, then dele
   await page.goto(`/documents/${document.id}`)
   await expect(page.getByText("Document not found")).toBeVisible()
 })
+
+// A one-page PDF, ending in a byte that would show any re-encoding
+const PDF = Buffer.concat([
+  Buffer.from(
+    "%PDF-1.4\n1 0 obj <</Type /Catalog /Pages 2 0 R>> endobj\n" +
+      "2 0 obj <</Type /Pages /Kids [3 0 R] /Count 1>> endobj\n" +
+      "3 0 obj <</Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]>> endobj\n" +
+      "trailer <</Root 1 0 R>>\n%%EOF\n",
+  ),
+  Buffer.from([0xff, 0x00]),
+])
+
+test("An Employee uploads a PDF that a colleague in the Workspace opens as it was", async ({
+  browser,
+}) => {
+  const publisher = { email: randomEmail(), password: randomPassword() }
+  const colleague = { email: randomEmail(), password: randomPassword() }
+  const { id: publisherId } = await createEmployee(publisher)
+  const { id: colleagueId } = await createEmployee(colleague)
+  const workspaceName = `Workspace ${randomSuffix()}`
+  await createWorkspace(workspaceName, [publisherId, colleagueId])
+  const title = `Annual report ${randomSuffix()}`
+
+  const page = await openSignedOutPage(browser)
+  await logInEmployee(page, publisher.email, publisher.password)
+  await page.goto("/documents/new")
+  await page.getByRole("tab", { name: "Upload PDF or .docx" }).click()
+  await page.getByRole("combobox", { name: "Workspace" }).click()
+  await page.getByRole("option", { name: workspaceName }).click()
+
+  // A legacy .doc is refused, naming what can be uploaded
+  await page.getByLabel("File").setInputFiles({
+    name: "notes.doc",
+    mimeType: "application/msword",
+    buffer: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]),
+  })
+  await expect(page.getByLabel("Title")).toHaveValue("notes")
+  await page.getByRole("button", { name: "Upload" }).click()
+  await expect(
+    page.getByText("Only PDF and .docx files can be uploaded"),
+  ).toBeVisible()
+
+  await page.getByLabel("File").setInputFiles({
+    name: "Annual report 2026.pdf",
+    mimeType: "application/pdf",
+    buffer: PDF,
+  })
+  await page.getByLabel("Title").fill(title)
+  await page.getByRole("button", { name: "Upload" }).click()
+
+  await expect(page.getByRole("heading", { name: title })).toBeVisible()
+  await expect(page.getByText("Annual report 2026.pdf")).toBeVisible()
+  await expect(page.getByText("Published by Test Employee")).toBeVisible()
+  // Replaced rather than edited, so there is nothing to edit in place
+  await expect(page.getByRole("link", { name: "Edit" })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Delete" })).toBeVisible()
+
+  const colleaguePage = await openSignedOutPage(browser)
+  await logInEmployee(colleaguePage, colleague.email, colleague.password)
+  await colleaguePage
+    .getByRole("link", { name: "Documents", exact: true })
+    .click()
+  const row = colleaguePage.getByRole("row").filter({ hasText: title })
+  await expect(row).toContainText(workspaceName)
+  await row.getByRole("link", { name: title }).click()
+
+  const downloading = colleaguePage.waitForEvent("download")
+  await colleaguePage.getByRole("button", { name: "Download original" }).click()
+  const download = await downloading
+  expect(download.suggestedFilename()).toBe("Annual report 2026.pdf")
+  const stream = await download.createReadStream()
+  const chunks: Buffer[] = []
+  for await (const chunk of stream) chunks.push(chunk as Buffer)
+  expect(Buffer.concat(chunks).equals(PDF)).toBe(true)
+})

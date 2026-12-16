@@ -12,7 +12,14 @@ from pydantic import (
 )
 from pydantic import Field as PydanticField
 from pydantic_core import PydanticCustomError
-from sqlalchemy import DateTime, ForeignKeyConstraint, Index, Text, text
+from sqlalchemy import (
+    DateTime,
+    ForeignKeyConstraint,
+    Index,
+    LargeBinary,
+    Text,
+    text,
+)
 from sqlmodel import Field, SQLModel
 
 
@@ -172,9 +179,9 @@ DOCUMENT_WORKSPACE_FK = "document_workspace_id_fkey"
 
 class Document(SQLModel, table=True):
     """
-    Markdown one Employee published into one Workspace they belonged to. It
-    stays in that Workspace: nothing moves it, and the Workspace cannot be
-    deleted while it is there.
+    Markdown, or an uploaded file, that one Employee published into one
+    Workspace they belonged to. It stays in that Workspace: nothing moves it,
+    and the Workspace cannot be deleted while it is there.
     """
 
     __table_args__ = (
@@ -194,11 +201,30 @@ class Document(SQLModel, table=True):
         default=None, foreign_key="employee.id"
     )
     title: str = Field(max_length=255)
-    body: str = Field(sa_type=Text)
+    # The Markdown; None when the Document is an upload instead
+    body: str | None = Field(default=None, sa_type=Text)
     created_at: datetime | None = Field(
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),
     )
+
+
+class DocumentUpload(SQLModel, table=True):
+    """
+    The file an uploaded Document was published from, kept as it arrived.
+
+    Its bytes live in their own table so that nothing that lists or reads
+    Documents loads them by accident; only opening the original does. Which
+    formats are accepted is up to `app.upload_formats`, not to this table.
+    """
+
+    document_id: uuid.UUID = Field(
+        foreign_key="document.id", primary_key=True, ondelete="CASCADE"
+    )
+    filename: str = Field(max_length=255)
+    content_type: str = Field(max_length=255)
+    size: int
+    content: bytes = Field(sa_type=LargeBinary)
 
 
 class DocumentSummary(SQLModel):
@@ -213,8 +239,20 @@ class DocumentSummary(SQLModel):
     created_at: datetime | None = None
 
 
+class DocumentOriginal(SQLModel):
+    """The uploaded file a Document was published from, without its bytes."""
+
+    filename: str
+    content_type: str
+    # In bytes
+    size: int
+
+
 class DocumentPublic(DocumentSummary):
-    body: str
+    # The Markdown, or None for an upload
+    body: str | None
+    # The uploaded file, or None for Markdown
+    original: DocumentOriginal | None
     # Named like the publisher; None until an Administrator changes the
     # Document of another Employee
     changed_by_administrator: str | None

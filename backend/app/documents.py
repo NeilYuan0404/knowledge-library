@@ -10,11 +10,17 @@ they make to another Employee's Document names them beside the publisher. A
 Document a reader cannot read is reported exactly as one that does not exist.
 Reading is never recorded.
 
+A Document is either Markdown or a file uploaded in one of the formats
+`app.upload_formats` accepts; the rules above are the same for both. An
+upload's bytes are loaded only to open its original, never to list or read it.
+
 Nothing here knows about HTTP; `app.api.errors` maps the refusals.
 """
 
 import uuid
-from typing import Any
+from dataclasses import dataclass
+from pathlib import PurePosixPath
+from typing import Any, BinaryIO
 
 from sqlalchemy import ColumnElement, Select
 from sqlalchemy import select as sa_select
@@ -23,13 +29,17 @@ from sqlalchemy.orm import aliased
 from sqlalchemy.orm.util import AliasedClass
 from sqlmodel import Session, col, func, select
 
+from app import upload_formats
+from app.core.config import settings
 from app.models import (
     Document,
     DocumentCreate,
+    DocumentOriginal,
     DocumentPublic,
     DocumentsPublic,
     DocumentSummary,
     DocumentUpdate,
+    DocumentUpload,
     Employee,
     Workspace,
     WorkspaceMembership,
@@ -59,29 +69,73 @@ class NotPublisher(DocumentRefused):
     """
 
 
+class NotMarkdown(DocumentRefused):
+    """An uploaded Document is replaced, not edited, so it takes no Markdown."""
+
+
+class UnsupportedFormat(DocumentRefused):
+    """The upload is in none of the formats `app.upload_formats` accepts."""
+
+
+class UploadTooLarge(DocumentRefused):
+    """The upload is larger than the configured limit, which it names."""
+
+    def __init__(self, limit: int) -> None:
+        super().__init__(f"An upload can be at most {_describe_size(limit)}")
+
+
+@dataclass(frozen=True)
+class Original:
+    """The file an uploaded Document was published from, as it was uploaded."""
+
+    filename: str
+    content_type: str
+    content: bytes
+
+
 def publish_document(
     session: Session, *, publisher: Employee, document_in: DocumentCreate
 ) -> DocumentPublic:
     """An Employee publishes Markdown into a Workspace; it is readable at once."""
-    # Holding the membership row until the commit makes a removal from the
-    # Workspace wait, so nobody publishes into one they were just removed from.
-    membership = session.exec(
-        select(WorkspaceMembership)
-        .where(
-            col(WorkspaceMembership.workspace_id) == document_in.workspace_id,
-            col(WorkspaceMembership.employee_id) == publisher.id,
-        )
-        .with_for_update(read=True)
-    ).first()
-    if membership is None:
-        session.rollback()
-        raise NotInWorkspace
     document = Document.model_validate(
         document_in, update={"publisher_id": publisher.id}
     )
-    session.add(document)
-    session.commit()
-    return read_document(session, reader=publisher, document_id=document.id)
+    return _publish(session, publisher=publisher, document=document)
+
+
+def upload_document(
+    session: Session,
+    *,
+    publisher: Employee,
+    workspace_id: uuid.UUID,
+    title: str,
+    filename: str,
+    file: BinaryIO,
+) -> DocumentPublic:
+    """
+    An Employee publishes an uploaded file into a Workspace under a title of
+    their choosing; it is readable at once and opens as it was uploaded.
+    """
+    max_bytes = settings.DOCUMENT_UPLOAD_MAX_BYTES
+    # One byte past the limit is enough to know it is too large
+    content = file.read(max_bytes + 1)
+    if len(content) > max_bytes:
+        raise UploadTooLarge(max_bytes)
+    filename = _base_name(filename)
+    upload_format = upload_formats.recognize(filename, content)
+    if upload_format is None:
+        raise UnsupportedFormat
+    document = Document(
+        workspace_id=workspace_id, publisher_id=publisher.id, title=title
+    )
+    upload = DocumentUpload(
+        document_id=document.id,
+        filename=filename,
+        content_type=upload_format.content_type,
+        size=len(content),
+        content=content,
+    )
+    return _publish(session, publisher=publisher, document=document, upload=upload)
 
 
 def change_document(
@@ -98,6 +152,9 @@ def change_document(
     """
     document = _lock_changeable(session, changer=editor, document_id=document_id)
     changes = document_in.model_dump(exclude_none=True)
+    if "body" in changes and document.body is None:
+        session.rollback()
+        raise NotMarkdown
     document.sqlmodel_update(changes)
     # Only a change that changes something names the Administrator
     if changes and editor.id != document.publisher_id:
@@ -152,6 +209,10 @@ def read_document(
             _readable_by(reader)
             .add_columns(
                 col(Document.body),
+                # What the original is, but not its bytes
+                col(DocumentUpload.filename),
+                col(DocumentUpload.content_type),
+                col(DocumentUpload.size),
                 _named(changer).label("changed_by_administrator"),
                 # Whoever can read the Document they published still belongs
                 # to its Workspace, so they may change it
@@ -165,13 +226,81 @@ def read_document(
                 changer,
                 col(changer.id) == col(Document.changed_by_administrator_id),
             )
+            .outerjoin(
+                DocumentUpload,
+                col(DocumentUpload.document_id) == col(Document.id),
+            )
             .where(col(Document.id) == document_id)
         )
         .first()
     )
     if row is None:
         raise DocumentNotFound
-    return DocumentPublic.model_validate(row._mapping)
+    fields = dict(row._mapping)
+    filename = fields.pop("filename")
+    content_type = fields.pop("content_type")
+    size = fields.pop("size")
+    original = (
+        DocumentOriginal(filename=filename, content_type=content_type, size=size)
+        if filename is not None
+        else None
+    )
+    return DocumentPublic.model_validate({**fields, "original": original})
+
+
+def open_original(
+    session: Session, *, reader: Employee, document_id: uuid.UUID
+) -> Original:
+    """The uploaded file of a Document the reader can read, byte for byte."""
+    row = (
+        session.connection()
+        .execute(
+            _readable_by(reader)
+            .with_only_columns(
+                col(DocumentUpload.filename),
+                col(DocumentUpload.content_type),
+                col(DocumentUpload.content),
+            )
+            .join(DocumentUpload, col(DocumentUpload.document_id) == col(Document.id))
+            .where(col(Document.id) == document_id)
+        )
+        .first()
+    )
+    # Markdown has no original to open, so it answers like a missing upload
+    if row is None:
+        raise DocumentNotFound
+    return Original(
+        filename=row.filename, content_type=row.content_type, content=row.content
+    )
+
+
+def _publish(
+    session: Session,
+    *,
+    publisher: Employee,
+    document: Document,
+    upload: DocumentUpload | None = None,
+) -> DocumentPublic:
+    # Holding the membership row until the commit makes a removal from the
+    # Workspace wait, so nobody publishes into one they were just removed from.
+    membership = session.exec(
+        select(WorkspaceMembership)
+        .where(
+            col(WorkspaceMembership.workspace_id) == document.workspace_id,
+            col(WorkspaceMembership.employee_id) == publisher.id,
+        )
+        .with_for_update(read=True)
+    ).first()
+    if membership is None:
+        session.rollback()
+        raise NotInWorkspace
+    session.add(document)
+    if upload is not None:
+        # The Document row must exist before the row that refers to it
+        session.flush()
+        session.add(upload)
+    session.commit()
+    return read_document(session, reader=publisher, document_id=document.id)
 
 
 def _lock_changeable(
@@ -241,3 +370,22 @@ def _readable_by(reader: Employee) -> Select[Any]:
 def _named(employee: type[Employee] | AliasedClass[Employee]) -> ColumnElement[str]:
     """An Employee as a Document names them: by name, or by email if they set none."""
     return func.coalesce(func.nullif(employee.full_name, ""), employee.email)
+
+
+def _base_name(filename: str) -> str:
+    """
+    The file's own name, without any folders a browser sent along, shortened
+    to fit while keeping its extension.
+    """
+    name = PurePosixPath(filename.replace("\\", "/")).name
+    suffix = PurePosixPath(name).suffix
+    if len(name) <= 255:
+        return name
+    return name[: 255 - len(suffix)] + suffix
+
+
+def _describe_size(size: int) -> str:
+    for unit, factor in (("MB", 1024 * 1024), ("KB", 1024)):
+        if size % factor == 0:
+            return f"{size // factor} {unit}"
+    return f"{size} bytes"

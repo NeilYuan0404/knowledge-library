@@ -28,6 +28,8 @@ To enable Sentry, configure `SENTRY_DSN`.
 
 To change how long a session lasts, set `ACCESS_TOKEN_EXPIRE_MINUTES`. The default is 8 days; see [Accounts and Sessions](./backend/README.md#accounts-and-sessions).
 
+To change the largest file an Employee can upload as a Document, set `DOCUMENT_UPLOAD_MAX_BYTES` in bytes. The default is 26214400 (25 MB).
+
 ### Secrets
 
 Add these required values and mark them as secrets:

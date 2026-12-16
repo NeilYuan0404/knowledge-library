@@ -34,6 +34,7 @@ You can also configure these environment variables as needed:
 * `SMTP_USER`: The SMTP server user.
 * `EMAILS_FROM_EMAIL`: The email account used to send emails.
 * `SENTRY_DSN`: The DSN for Sentry.
+* `DOCUMENT_UPLOAD_MAX_BYTES`: The largest file an Employee can upload as a Document, in bytes. The default is 26214400 (25 MB).
 
 ### Secrets
 
@@ -81,6 +82,8 @@ To enable emails, add these optional repository variables:
 * `EMAILS_FROM_EMAIL`
 
 To enable Sentry, add the optional `SENTRY_DSN` repository variable.
+
+To change the upload limit for Documents, add the optional `DOCUMENT_UPLOAD_MAX_BYTES` repository variable.
 
 Add these repository secrets:
 
