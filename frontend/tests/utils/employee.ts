@@ -33,13 +33,15 @@ export async function logOutEmployee(page: Page) {
 export async function openPageUntilSignedOut(page: Page, path: string) {
   // A rejected session answers 401 and replaces the document with the
   // sign-in page. That aborts the load page.goto is waiting on.
+  // waitForURL rejects with net::ERR_ABORTED when it is watching that
+  // aborted load, even if the sign-in page then commits, so poll the URL.
   await page.goto(path, { waitUntil: "commit" }).catch((error: unknown) => {
     if (error instanceof Error && error.message.includes("net::ERR_ABORTED")) {
       return
     }
     throw error
   })
-  await page.waitForURL("/login")
+  await expect(page).toHaveURL("/login", { timeout: 15_000 })
 }
 
 export async function openSignedOutPage(browser: Browser) {
