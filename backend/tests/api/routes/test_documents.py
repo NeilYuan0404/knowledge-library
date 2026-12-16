@@ -330,10 +330,13 @@ def test_publisher_removed_from_the_workspace_regains_their_document_on_rejoinin
         f"{DOCUMENTS}/{document['id']}", headers=publisher, json={"title": "Late"}
     )
     deleted = client.delete(f"{DOCUMENTS}/{document['id']}", headers=publisher)
-    assert changed.status_code == deleted.status_code == 404
+    read = client.get(f"{DOCUMENTS}/{document['id']}", headers=publisher)
+    assert changed.status_code == deleted.status_code == read.status_code == 404
 
     r = client.put(membership, headers=administrator_token_headers)
     assert r.status_code == 200
+    r = client.get(f"{DOCUMENTS}/{document['id']}", headers=publisher)
+    assert (r.status_code, r.json()["title"]) == (200, "Guide")
     r = client.patch(
         f"{DOCUMENTS}/{document['id']}", headers=publisher, json={"title": "Back"}
     )

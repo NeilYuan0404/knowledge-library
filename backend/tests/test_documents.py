@@ -398,3 +398,21 @@ def remove_from(db: Session, workspace: Workspace, employee: Employee) -> None:
         )
     )
     db.commit()
+
+
+def test_administrator_sending_no_change_is_not_named(db: Session) -> None:
+    publisher = create_random_employee(db)
+    workspace = make_workspace(db, publisher)
+    published = documents.publish_document(
+        db, publisher=publisher, document_in=markdown(workspace)
+    )
+
+    unchanged = documents.change_document(
+        db,
+        editor=first_administrator(db),
+        document_id=published.id,
+        document_in=DocumentUpdate(),
+    )
+
+    assert unchanged.changed_by_administrator is None
+    assert (unchanged.title, unchanged.body) == (published.title, published.body)

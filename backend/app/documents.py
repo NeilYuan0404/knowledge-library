@@ -16,10 +16,11 @@ Nothing here knows about HTTP; `app.api.errors` maps the refusals.
 import uuid
 from typing import Any
 
-from sqlalchemy import Select
+from sqlalchemy import ColumnElement, Select
 from sqlalchemy import select as sa_select
 from sqlalchemy import true as sa_true
 from sqlalchemy.orm import aliased
+from sqlalchemy.orm.util import AliasedClass
 from sqlmodel import Session, col, func, select
 
 from app.models import (
@@ -96,8 +97,10 @@ def change_document(
     publisher stays who they were.
     """
     document = _lock_changeable(session, changer=editor, document_id=document_id)
-    document.sqlmodel_update(document_in.model_dump(exclude_none=True))
-    if editor.id != document.publisher_id:
+    changes = document_in.model_dump(exclude_none=True)
+    document.sqlmodel_update(changes)
+    # Only a change that changes something names the Administrator
+    if changes and editor.id != document.publisher_id:
         document.changed_by_administrator_id = editor.id
     session.add(document)
     session.commit()
@@ -235,6 +238,6 @@ def _readable_by(reader: Employee) -> Select[Any]:
     )
 
 
-def _named(employee: Any) -> Any:
+def _named(employee: type[Employee] | AliasedClass[Employee]) -> ColumnElement[str]:
     """An Employee as a Document names them: by name, or by email if they set none."""
     return func.coalesce(func.nullif(employee.full_name, ""), employee.email)
