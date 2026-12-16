@@ -25,7 +25,7 @@ Review every diff for subtle bugs, security risks, and maintainability issues:
 
 ## 3. Automated Testing
 
-- **Test observable behavior** through the HTTP API and E2E flows rather than internal helpers or ORM implementation details.
+- **Test behavior through the interface of the module that owns it**, not through internal helpers or ORM implementation details. Rules that a domain module owns (such as Employee administration in `backend/app/employees.py`) are tested by calling that module against Postgres; HTTP tests cover how its outcomes map to status codes, and E2E flows cover what the user sees.
 - **Cover negative and boundary cases:** invalid inputs, wrong credentials, unauthorized roles, disabled accounts, and empty states.
 
 ## 4. Interactive Browser Verification & Visual Acceptance
@@ -37,32 +37,73 @@ For any change that adds or modifies user-facing features, UI, or authentication
 - **Capture and review screenshots.** Take screenshots of every new or modified feature—covering key states (default/populated view, empty state, form/modal, validation/error feedback, and role-specific views)—and inspect them to verify layout, readability, copy accuracy, and absence of visual regressions.
 - **Include evidence in the review.** Report which flows were exercised interactively, attach or reference the acceptance screenshots, and note any UI or behavioral issues discovered during hands-on testing.
 
-## 5. Production Readiness (backend)
+## 5. Production Readiness (human core review)
 
-For every backend-touching diff, `/code-review` (Standards axis) and human reviewers apply the eight dimensions below. Mark a dimension `[N/A]` when the change does not touch that concern—do not pad. Dimensions that change shared state, migrations, or authorization are **human-check** items: agents must flag them for human confirmation even when they look correct.
+Humans do not line-read template code; they sign off on **load-bearing** diffs only. Agents and `/code-review` (Standards axis) self-scan against the dimensions below, then humans confirm the hits.
 
-Full audit procedure and report template: [`docs/production-readiness-audit.md`](docs/production-readiness-audit.md). Load that doc when running a Standards review that includes this section, and report each dimension as `PASS` / `WARN` / `BLOCKER` / `N/A` with `file:line` evidence.
+**How to use**
 
-1. **Concurrency & async safety** _(human-check when shared state is mutated)_
-   Shared-state updates (roles, enablement, membership, quotas, last-of-kind invariants) must not be “select → decide in Python → update” without a lock. Use SQLAlchemy pessimistic locking (`.with_for_update()` with deterministic `ORDER BY`), optimistic versioning, or an equivalent. In `async def` paths, do not call blocking sync I/O (`time.sleep`, sync `requests`, sync file/DB drivers).
+1. After implementation, self-scan this list. Output only **hit** dimensions: `file:line` + the snippet. Mark untouched dimensions `[N/A]`—do not pad.
+2. Humans review those snippets and decide; ordinary CRUD and styling may be skipped.
+3. **Default human-required:** auth, payments (if present), permission-in-retrieval, corpus/vector changes, migration scripts. Agents must flag these even when they look correct.
 
-2. **Database changes & migrations** _(human-check)_
-   New columns must be `nullable=True` or have a DB-level `server_default` for zero-downtime. `op.drop_*`, type-changing `op.alter_column`, and renames are **BLOCKER**s unless split into expand → dual-write → migrate → contract. PostgreSQL indexes on large tables use `postgresql_concurrently=True` inside an autocommit block.
+Full procedure and report template: [`docs/production-readiness-audit.md`](docs/production-readiness-audit.md). Report each dimension as `PASS` / `WARN` / `BLOCKER` / `N/A` with `file:line` evidence.
+
+### P0 · Backend & data
+
+1. **Concurrency & resource races** _(human-check when shared state is mutated)_
+   Shared-state updates (roles, enablement, membership, quotas, last-of-kind invariants) must not be “select → decide in memory → update” without a lock. Use pessimistic locking (`.with_for_update()` with deterministic `ORDER BY`), optimistic versioning (`WHERE version = …`), or a distributed lock. In `async def` paths, do not call blocking sync I/O (`time.sleep`, sync `requests`, sync file/DB drivers).
+
+2. **Schema & zero-downtime migrations** _(human-check)_
+   New columns must be `nullable=True` or have a DB-level `server_default` (Python defaults alone fail rolling deploys). Never `DROP` / `RENAME` an in-use column in one release—use expand → dual-write → backfill → switch reads → drop old. Large-table Postgres indexes use `postgresql_concurrently=True` in an autocommit block.
 
 3. **Consistency & idempotency**
-   Write routes and jobs must not leave half-applied state. Do not perform external network I/O inside an open DB transaction. Idempotency for retries uses a UniqueConstraint / `IntegrityError` path or an explicit idempotency key—not “hope the client only sends once.”
+   Write routes, webhooks, and queue consumers must not leave half-applied state on retry. Prefer a UniqueConstraint / `IntegrityError` path or an `Idempotency-Key` (DB / Redis). **Do not call external networks inside an open DB transaction** (LLM, SMS, payment, etc.).
 
-4. **External dependencies**
-   Every HTTP/LLM/Redis client call sets an explicit timeout. Prefer a lifespan-scoped shared client over `async with httpx.AsyncClient()` per request. Retries use exponential backoff with jitter and only cover idempotent calls / transient failures (`Timeout`, 429/502/503).
+4. **External dependencies & cascading failure**
+   Every HTTP/LLM/Redis client sets explicit connect/read timeouts (no infinite defaults). Reuse a lifespan-scoped shared client / pool; do not create-and-destroy a client per request. Retries use exponential backoff with jitter and cover only idempotent calls / transient failures (`Timeout`, 429/502/503).
 
-5. **Security & authorization** _(human-check)_
-   Resource-ID path/body params must be scoped in the query (`WHERE` includes the acting Employee / Organization boundary). High-cost endpoints (LLM, mail, file generation) need rate limiting by Employee or IP when introduced.
+5. **Security & authorization boundaries** _(human-check)_
+   Resource IDs in path/body must be scoped in the query (`WHERE` includes the acting Employee / Organization). High-cost endpoints (LLM, export, SMS) need rate limiting by Employee or IP when introduced. JWT: explicit `algorithms`; short-lived access tokens with a clear refresh story; know that signed tokens cannot be revoked unilaterally before expiry without separate storage.
 
-6. **Boundaries & query performance**
-   List queries are paginated (`.limit` / `.offset` or cursor), with `limit` capped via Query/Pydantic. Avoid N+1 and unscoped `.all()`. External string/list inputs carry `max_length` / max-item bounds.
+### P0 · RAG / knowledge library
 
-7. **Feature flags & config**
-   High-risk new features or new third-party integrations ship behind a settings/env flag so production can disable them without a code rollback.
+These are P0 for this product. If the diff does not touch retrieval, prompts, LLM calls, or corpus/vector pipelines, mark them `[N/A]`. When it does, the touched R-dimensions are **human-check**.
 
-8. **Observability & log hygiene**
-   Do not swallow exceptions (`except Exception: pass`). Log failures with stack traces (`logger.exception` / `exc_info=True`). Never log secrets, passwords, full Authorization headers, or whole `model_dump()` of credential-bearing models. No `logger.info` inside hot loops.
+R1. **Permission in retrieval** _(human-check when retrieval is touched)_
+   ACL / tenant filters must be forced in or before the retrieval query—not hoped for after generation. Tests must cover: user A must not retrieve user B’s documents.
+
+R2. **Answer checkability & eval bar**
+   Citations must resolve to a concrete chunk / source location. No-hit behavior is explicit (refuse or generic-only—never pretend grounded). Retrieval-strategy changes need a minimal golden-set regression in CI or they are not mergeable.
+
+R3. **Prompt / tool injection & exfiltration** _(human-check when prompts or tools are touched)_
+   System instructions stay isolated from untrusted user/document content; tool/system roles must not be overridable by that content. Retrieval and context inclusion of high-sensitivity corpora need human confirmation.
+
+R4. **LLM cost, streaming & degradation**
+   Per-request / per-user token or cost caps; streaming must be cancellable; on timeout, degrade to retrieval-only or disable generation. Review together with dimensions 4 and 7 (timeouts, pools, stream cleanup).
+
+R5. **Corpus & vector asset changes** _(human-check)_
+   Document delete/update and vector delete/update are atomic or reconcilable. Changing embedding model or chunking is a vector-side migration: version isolation or a full rebuild plan—no silent mixed-space retrieval.
+
+### P1 · Resilience & operations
+
+6. **Boundaries & large data**
+   List queries paginate with a hard `limit` cap. Kill N+1 (`selectinload` / `joinedload`). External strings/lists carry `max_length` / max-item bounds.
+
+7. **Resource leaks & background work**
+   Uploads, exports, SSE, and `BackgroundTasks` / queue dispatch release handles via `with` / `async with` / `finally`, including error paths. In-memory queues have `maxsize`.
+
+8. **Release control & config drift**
+   High-risk new capabilities (new model, new retrieval, new permission model) ship behind a Feature Flag for instant degrade. `.env` is not committed; production config is reconcilable against code defaults; secret rotation path is clear.
+
+9. **Observability & compliant logs**
+   No swallowed exceptions (`except Exception: pass`); core paths use `logger.exception` (or equivalent) and feed alerts. Never log full bodies, passwords, tokens, keys, or PII. Prefer tracing fields that record which documents/chunks a retrieval hit (for incidents and eval feedback).
+
+### P1 · Frontend baseline (when there is a Web diff)
+
+10. **Frontend three**
+    - **Blank screen:** optional chaining + defaults; top-level `ErrorBoundary`.
+    - **Secrets:** zero secrets / test tokens in frontend code.
+    - **Self-DDoS:** `useEffect` dependencies must not loop-hammer the backend.
+
+    Weight is below P0 and R1–R5 while the main line is backend + RAG.

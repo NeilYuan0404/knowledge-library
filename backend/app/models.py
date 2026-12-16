@@ -24,6 +24,10 @@ def normalize_email(email: str) -> str:
 NormalizedEmail = Annotated[EmailStr, AfterValidator(normalize_email)]
 
 
+# The unique index on Employee.email, which decides whether an email is taken
+EMPLOYEE_EMAIL_INDEX = "ix_employee_email"
+
+
 # Shared properties
 class EmployeeBase(SQLModel):
     email: NormalizedEmail = Field(unique=True, index=True, max_length=255)

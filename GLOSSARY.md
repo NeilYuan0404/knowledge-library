@@ -9,7 +9,7 @@ The one company this library serves. Every **Employee**, **Workspace**, and **Do
 _Avoid_: Tenant, customer, account
 
 **Employee**:
-A person who belongs to the **Organization**, possibly to no **Workspace**. An **Administrator** creates the account, may set the password, and may disable it so the person can no longer sign in. Disabling keeps the person's **Workspace** memberships and **Document**s; an **Administrator** can re-enable the account later.
+A person who belongs to the **Organization**, possibly to no **Workspace**. An **Administrator** adds the **Employee** to the library, may set their password, and may disable them so the person can no longer sign in. Disabling keeps the person's **Workspace** memberships and **Document**s; an **Administrator** can re-enable them later.
 _Avoid_: User, member, staff
 
 **Administrator**:

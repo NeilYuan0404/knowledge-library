@@ -1,8 +1,7 @@
 from sqlmodel import Session, create_engine
 
-from app import crud
+from app import employees
 from app.core.config import settings
-from app.models import EmployeeCreate
 
 engine = create_engine(str(settings.DATABASE_URL), pool_pre_ping=True)
 
@@ -21,13 +20,8 @@ def init_db(session: Session) -> None:
     # This works because the models are already imported and registered from app.models
     # SQLModel.metadata.create_all(engine)
 
-    employee = crud.get_employee_by_email(
-        session=session, email=settings.FIRST_SUPERUSER
+    employees.ensure_first_administrator(
+        session,
+        email=settings.FIRST_SUPERUSER,
+        password=settings.FIRST_SUPERUSER_PASSWORD,
     )
-    if not employee:
-        employee_in = EmployeeCreate(
-            email=settings.FIRST_SUPERUSER,
-            password=settings.FIRST_SUPERUSER_PASSWORD,
-            is_administrator=True,
-        )
-        employee = crud.create_employee(session=session, employee_create=employee_in)
