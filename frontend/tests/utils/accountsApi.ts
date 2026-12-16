@@ -1,4 +1,8 @@
-import { EmployeesService, LoginService } from "../../src/client"
+import {
+  EmployeesService,
+  LoginService,
+  WorkspacesService,
+} from "../../src/client"
 import { client } from "../../src/client/client.gen"
 import { firstAdministrator, firstAdministratorPassword } from "../config.ts"
 
@@ -51,4 +55,21 @@ export const changeEmployee = async (
     path: { employee_id: employeeId },
     body: change,
   })
+}
+
+// Workspaces are an Administrator's to create and fill, so tests do it the
+// same way.
+export const createWorkspace = async (name: string, employeeIds: string[]) => {
+  const headers = await administratorHeaders()
+  const { data: workspace } = await WorkspacesService.createWorkspace({
+    headers,
+    body: { name },
+  })
+  for (const employeeId of employeeIds) {
+    await WorkspacesService.addEmployeeToWorkspace({
+      headers,
+      path: { workspace_id: workspace.id, employee_id: employeeId },
+    })
+  }
+  return workspace
 }

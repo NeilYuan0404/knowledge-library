@@ -4,7 +4,7 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BeforeValidator, EmailStr, validate_email
 from pydantic_core import PydanticCustomError
-from sqlalchemy import DateTime, Index, text
+from sqlalchemy import DateTime, ForeignKeyConstraint, Index, Text, text
 from sqlmodel import Field, SQLModel
 
 
@@ -131,6 +131,68 @@ class WorkspaceMembership(SQLModel, table=True):
     employee_id: uuid.UUID = Field(
         foreign_key="employee.id", primary_key=True, ondelete="CASCADE", index=True
     )
+
+
+# Surrounding spaces are not part of a Document's title either
+DocumentTitle = Annotated[str, BeforeValidator(_strip)]
+
+
+class DocumentCreate(SQLModel):
+    workspace_id: uuid.UUID
+    title: DocumentTitle = Field(min_length=1, max_length=255)
+    body: str = Field(min_length=1, max_length=100_000)
+
+
+# A Workspace that still contains a Document cannot be deleted
+DOCUMENT_WORKSPACE_FK = "document_workspace_id_fkey"
+
+
+class Document(SQLModel, table=True):
+    """
+    Markdown one Employee published into one Workspace they belonged to. It
+    stays in that Workspace: nothing moves it, and the Workspace cannot be
+    deleted while it is there.
+    """
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id"],
+            ["workspace.id"],
+            name=DOCUMENT_WORKSPACE_FK,
+            ondelete="RESTRICT",
+        ),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    workspace_id: uuid.UUID = Field(index=True)
+    publisher_id: uuid.UUID = Field(foreign_key="employee.id", index=True)
+    title: str = Field(max_length=255)
+    body: str = Field(sa_type=Text)
+    created_at: datetime | None = Field(
+        default_factory=get_datetime_utc,
+        sa_type=DateTime(timezone=True),
+    )
+
+
+class DocumentSummary(SQLModel):
+    """A Document as a list shows it, naming its Workspace and publisher."""
+
+    id: uuid.UUID
+    title: str
+    workspace_id: uuid.UUID
+    workspace_name: str
+    # The publisher's name, or their email when they have set no name
+    publisher: str
+    created_at: datetime | None = None
+
+
+class DocumentPublic(DocumentSummary):
+    body: str
+
+
+class DocumentsPublic(SQLModel):
+    data: list[DocumentSummary]
+    count: int
 
 
 # Generic message

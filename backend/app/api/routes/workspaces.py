@@ -2,7 +2,7 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from psycopg.errors import ForeignKeyViolation, UniqueViolation
+from psycopg.errors import ForeignKeyViolation, RestrictViolation, UniqueViolation
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, delete, func, select
@@ -13,6 +13,7 @@ from app.api.deps import (
     get_current_active_administrator,
 )
 from app.models import (
+    DOCUMENT_WORKSPACE_FK,
     WORKSPACE_NAME_INDEX,
     Employee,
     EmployeePublic,
@@ -180,10 +181,27 @@ def rename_workspace(
 )
 def delete_workspace(session: SessionDep, workspace_id: uuid.UUID) -> Any:
     """
-    Delete a Workspace, which ends every membership in it.
+    Delete a Workspace, which ends every membership in it. A Workspace that
+    still contains a Document cannot be deleted.
     """
-    # Memberships go with it through the database's ON DELETE CASCADE.
-    result = session.exec(delete(Workspace).where(col(Workspace.id) == workspace_id))
+    # Memberships go with it through the database's ON DELETE CASCADE, while
+    # its Documents' ON DELETE RESTRICT refuses, even for a Document published
+    # while this runs.
+    try:
+        result = session.exec(
+            delete(Workspace).where(col(Workspace.id) == workspace_id)
+        )
+    except IntegrityError as e:
+        session.rollback()
+        if (
+            isinstance(e.orig, RestrictViolation)
+            and e.orig.diag.constraint_name == DOCUMENT_WORKSPACE_FK
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="This Workspace contains Documents, so it cannot be deleted",
+            )
+        raise
     if result.rowcount == 0:
         session.rollback()
         raise HTTPException(status_code=404, detail="Workspace not found")

@@ -35,6 +35,104 @@ export type Body_login_login_access_token = {
 };
 
 /**
+ * DocumentCreate
+ */
+export type DocumentCreate = {
+    /**
+     * Workspace Id
+     */
+    workspace_id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Body
+     */
+    body: string;
+};
+
+/**
+ * DocumentPublic
+ */
+export type DocumentPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Workspace Id
+     */
+    workspace_id: string;
+    /**
+     * Workspace Name
+     */
+    workspace_name: string;
+    /**
+     * Publisher
+     */
+    publisher: string;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Body
+     */
+    body: string;
+};
+
+/**
+ * DocumentSummary
+ *
+ * A Document as a list shows it, naming its Workspace and publisher.
+ */
+export type DocumentSummary = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Workspace Id
+     */
+    workspace_id: string;
+    /**
+     * Workspace Name
+     */
+    workspace_name: string;
+    /**
+     * Publisher
+     */
+    publisher: string;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+};
+
+/**
+ * DocumentsPublic
+ */
+export type DocumentsPublic = {
+    /**
+     * Data
+     */
+    data: Array<DocumentSummary>;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
  * EmployeeCreate
  */
 export type EmployeeCreate = {
@@ -835,3 +933,92 @@ export type workspacesAddEmployeeToWorkspaceResponses = {
 };
 
 export type workspacesAddEmployeeToWorkspaceResponse = workspacesAddEmployeeToWorkspaceResponses[keyof workspacesAddEmployeeToWorkspaceResponses];
+
+export type documentsReadDocumentsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/documents/';
+};
+
+export type documentsReadDocumentsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type documentsReadDocumentsError = documentsReadDocumentsErrors[keyof documentsReadDocumentsErrors];
+
+export type documentsReadDocumentsResponses = {
+    /**
+     * Successful Response
+     */
+    200: DocumentsPublic;
+};
+
+export type documentsReadDocumentsResponse = documentsReadDocumentsResponses[keyof documentsReadDocumentsResponses];
+
+export type documentsPublishDocumentData = {
+    body: DocumentCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/documents/';
+};
+
+export type documentsPublishDocumentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type documentsPublishDocumentError = documentsPublishDocumentErrors[keyof documentsPublishDocumentErrors];
+
+export type documentsPublishDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    200: DocumentPublic;
+};
+
+export type documentsPublishDocumentResponse = documentsPublishDocumentResponses[keyof documentsPublishDocumentResponses];
+
+export type documentsReadDocumentData = {
+    body?: never;
+    path: {
+        /**
+         * Document Id
+         */
+        document_id: string;
+    };
+    query?: never;
+    url: '/api/v1/documents/{document_id}';
+};
+
+export type documentsReadDocumentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type documentsReadDocumentError = documentsReadDocumentErrors[keyof documentsReadDocumentErrors];
+
+export type documentsReadDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    200: DocumentPublic;
+};
+
+export type documentsReadDocumentResponse = documentsReadDocumentResponses[keyof documentsReadDocumentResponses];

@@ -1,12 +1,13 @@
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from app import employees
+from app import documents, employees
 
-# Every way Employee administration refuses a change, as HTTP. A disabled
-# sender gets 401 like any other session that is over, so the UI signs out;
-# 403 only ever means "not an Administrator".
-_REFUSALS: dict[type[employees.EmployeeAdministrationRefused], tuple[int, str]] = {
+# Every way a domain module refuses, as HTTP. A disabled sender gets 401 like
+# any other session that is over, so the UI signs out; 403 only ever means
+# "not an Administrator", and the UI leaves the Administrator pages on it.
+REFUSALS = (employees.EmployeeAdministrationRefused, documents.DocumentRefused)
+_REFUSALS: dict[type[Exception], tuple[int, str]] = {
     employees.EmployeeNotFound: (
         404,
         "The Employee with this id does not exist in the system",
@@ -29,12 +30,17 @@ _REFUSALS: dict[type[employees.EmployeeAdministrationRefused], tuple[int, str]] 
         "The Employee doesn't have enough privileges",
     ),
     employees.EmailTaken: (409, "Employee with this email already exists"),
+    # 400, not 403, though an Administrator is refused too: see above
+    documents.NotInWorkspace: (
+        400,
+        "You can publish only into a Workspace you belong to",
+    ),
+    # The same answer whether the Document is missing or merely unreadable
+    documents.DocumentNotFound: (404, "Document not found"),
 }
 
 
-async def employee_administration_refused(
-    _request: Request, exc: Exception
-) -> JSONResponse:
-    assert isinstance(exc, employees.EmployeeAdministrationRefused)
+async def refused(_request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, REFUSALS)
     status_code, detail = _REFUSALS[type(exc)]
     return JSONResponse(status_code=status_code, content={"detail": detail})

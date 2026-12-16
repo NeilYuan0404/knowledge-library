@@ -15,6 +15,9 @@ import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
 import { Route as LayoutEmployeesRouteImport } from './routes/_layout/employees'
 import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
 import { Route as LayoutWorkspacesRouteImport } from './routes/_layout/workspaces'
+import { Route as LayoutDocumentsIndexRouteImport } from './routes/_layout/documents/index'
+import { Route as LayoutDocumentsDocumentIdRouteImport } from './routes/_layout/documents/$documentId'
+import { Route as LayoutDocumentsNewRouteImport } from './routes/_layout/documents/new'
 
 const LayoutRoute = LayoutRouteImport.update({
   id: '/_layout',
@@ -45,6 +48,22 @@ const LayoutWorkspacesRoute = LayoutWorkspacesRouteImport.update({
   path: '/workspaces',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutDocumentsIndexRoute = LayoutDocumentsIndexRouteImport.update({
+  id: '/documents/',
+  path: '/documents/',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutDocumentsDocumentIdRoute =
+  LayoutDocumentsDocumentIdRouteImport.update({
+    id: '/documents/$documentId',
+    path: '/documents/$documentId',
+    getParentRoute: () => LayoutRoute,
+  } as any)
+const LayoutDocumentsNewRoute = LayoutDocumentsNewRouteImport.update({
+  id: '/documents/new',
+  path: '/documents/new',
+  getParentRoute: () => LayoutRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof LayoutIndexRoute
@@ -52,6 +71,9 @@ export interface FileRoutesByFullPath {
   '/employees': typeof LayoutEmployeesRoute
   '/settings': typeof LayoutSettingsRoute
   '/workspaces': typeof LayoutWorkspacesRoute
+  '/documents/$documentId': typeof LayoutDocumentsDocumentIdRoute
+  '/documents/new': typeof LayoutDocumentsNewRoute
+  '/documents/': typeof LayoutDocumentsIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -59,6 +81,9 @@ export interface FileRoutesByTo {
   '/settings': typeof LayoutSettingsRoute
   '/workspaces': typeof LayoutWorkspacesRoute
   '/': typeof LayoutIndexRoute
+  '/documents/$documentId': typeof LayoutDocumentsDocumentIdRoute
+  '/documents/new': typeof LayoutDocumentsNewRoute
+  '/documents': typeof LayoutDocumentsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -68,12 +93,31 @@ export interface FileRoutesById {
   '/_layout/settings': typeof LayoutSettingsRoute
   '/_layout/workspaces': typeof LayoutWorkspacesRoute
   '/_layout/': typeof LayoutIndexRoute
+  '/_layout/documents/$documentId': typeof LayoutDocumentsDocumentIdRoute
+  '/_layout/documents/new': typeof LayoutDocumentsNewRoute
+  '/_layout/documents/': typeof LayoutDocumentsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/employees' | '/settings' | '/workspaces'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/employees'
+    | '/settings'
+    | '/workspaces'
+    | '/documents/$documentId'
+    | '/documents/new'
+    | '/documents/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/employees' | '/settings' | '/workspaces' | '/'
+  to:
+    | '/login'
+    | '/employees'
+    | '/settings'
+    | '/workspaces'
+    | '/'
+    | '/documents/$documentId'
+    | '/documents/new'
+    | '/documents'
   id:
     | '__root__'
     | '/_layout'
@@ -82,6 +126,9 @@ export interface FileRouteTypes {
     | '/_layout/settings'
     | '/_layout/workspaces'
     | '/_layout/'
+    | '/_layout/documents/$documentId'
+    | '/_layout/documents/new'
+    | '/_layout/documents/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -133,6 +180,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutWorkspacesRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/documents/': {
+      id: '/_layout/documents/'
+      path: '/documents'
+      fullPath: '/documents/'
+      preLoaderRoute: typeof LayoutDocumentsIndexRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/documents/$documentId': {
+      id: '/_layout/documents/$documentId'
+      path: '/documents/$documentId'
+      fullPath: '/documents/$documentId'
+      preLoaderRoute: typeof LayoutDocumentsDocumentIdRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/documents/new': {
+      id: '/_layout/documents/new'
+      path: '/documents/new'
+      fullPath: '/documents/new'
+      preLoaderRoute: typeof LayoutDocumentsNewRouteImport
+      parentRoute: typeof LayoutRoute
+    }
   }
 }
 
@@ -141,6 +209,9 @@ interface LayoutRouteChildren {
   LayoutSettingsRoute: typeof LayoutSettingsRoute
   LayoutWorkspacesRoute: typeof LayoutWorkspacesRoute
   LayoutIndexRoute: typeof LayoutIndexRoute
+  LayoutDocumentsDocumentIdRoute: typeof LayoutDocumentsDocumentIdRoute
+  LayoutDocumentsNewRoute: typeof LayoutDocumentsNewRoute
+  LayoutDocumentsIndexRoute: typeof LayoutDocumentsIndexRoute
 }
 
 const LayoutRouteChildren: LayoutRouteChildren = {
@@ -148,6 +219,9 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutSettingsRoute: LayoutSettingsRoute,
   LayoutWorkspacesRoute: LayoutWorkspacesRoute,
   LayoutIndexRoute: LayoutIndexRoute,
+  LayoutDocumentsDocumentIdRoute: LayoutDocumentsDocumentIdRoute,
+  LayoutDocumentsNewRoute: LayoutDocumentsNewRoute,
+  LayoutDocumentsIndexRoute: LayoutDocumentsIndexRoute,
 }
 
 const LayoutRouteWithChildren =

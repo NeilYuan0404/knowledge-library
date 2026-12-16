@@ -5,10 +5,9 @@ from fastapi import FastAPI
 from fastapi.routing import APIRoute
 from starlette.middleware.cors import CORSMiddleware
 
-from app.api.errors import employee_administration_refused
+from app.api.errors import REFUSALS, refused
 from app.api.main import api_router
 from app.core.config import settings
-from app.employees import EmployeeAdministrationRefused
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
 
@@ -34,8 +33,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.add_exception_handler(
-    EmployeeAdministrationRefused, employee_administration_refused
-)
+for refusal in REFUSALS:
+    app.add_exception_handler(refusal, refused)
 app.include_router(api_router, prefix=settings.API_V1_STR)
 app.frontend("/", directory=FRONTEND_DIR)

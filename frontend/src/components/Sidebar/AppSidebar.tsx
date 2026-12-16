@@ -1,4 +1,4 @@
-import { FolderKanban, Home, Users } from "lucide-react"
+import { FileText, FolderKanban, Home, Users } from "lucide-react"
 
 import { SidebarAppearance } from "@/components/Common/Appearance"
 import { Logo } from "@/components/Common/Logo"
@@ -12,7 +12,10 @@ import useAuth from "@/hooks/useAuth"
 import { Employee } from "./Employee"
 import { type Item, Main } from "./Main"
 
-const baseItems: Item[] = [{ icon: Home, title: "Dashboard", path: "/" }]
+const baseItems: Item[] = [
+  { icon: Home, title: "Dashboard", path: "/" },
+  { icon: FileText, title: "Documents", path: "/documents" },
+]
 
 export function AppSidebar() {
   const { employee: currentEmployee } = useAuth()
