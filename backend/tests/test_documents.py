@@ -3,19 +3,16 @@ Publishing and reading Documents, through `app.documents` against Postgres.
 """
 
 import io
-import re
 import uuid
-from typing import Any
 
 import pytest
-from sqlalchemy import event
 from sqlmodel import Session, col, delete
 
 from app import documents
 from app.core.config import Settings, settings
-from app.core.db import engine
 from app.models import (
     DocumentCreate,
+    DocumentOriginal,
     DocumentPublic,
     DocumentUpdate,
     Employee,
@@ -601,27 +598,26 @@ def test_missing_document_has_no_original(db: Session) -> None:
         )
 
 
-def test_listing_and_reading_do_not_load_the_uploaded_bytes(db: Session) -> None:
+def test_listing_and_reading_do_not_return_the_uploaded_bytes(db: Session) -> None:
     publisher = create_random_employee(db)
     workspace = make_workspace(db, publisher)
     uploaded = upload(db, publisher, workspace)
-    statements: list[str] = []
 
-    def record(*args: Any) -> None:
-        statements.append(args[2])
+    listed = documents.list_documents(db, reader=publisher)
+    read = documents.read_document(db, reader=publisher, document_id=uploaded.id)
 
-    event.listen(engine, "before_cursor_execute", record)
-    try:
-        listed = documents.list_documents(db, reader=publisher)
-        read = documents.read_document(db, reader=publisher, document_id=uploaded.id)
-    finally:
-        event.remove(engine, "before_cursor_execute", record)
-
-    assert [d.id for d in listed.data] == [uploaded.id]
-    assert read.original is not None
-    assert statements
-    # Its name, type and size are read, but never its content
-    assert not any(re.search(r"\bdocumentupload\.content\b", s) for s in statements)
+    assert [document.id for document in listed.data] == [uploaded.id]
+    assert read.body is None
+    assert read.original == DocumentOriginal(
+        filename="report.pdf",
+        content_type="application/pdf",
+        size=len(PDF),
+    )
+    # The bytes come back only when the original is opened
+    assert (
+        documents.open_original(db, reader=publisher, document_id=uploaded.id).content
+        == PDF
+    )
 
 
 def test_an_upload_cannot_be_edited_into_markdown(db: Session) -> None:

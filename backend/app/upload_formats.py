@@ -42,7 +42,7 @@ def _is_docx(content: bytes) -> bool:
             # Bounded, so a forged entry cannot claim a huge read
             with archive.open("[Content_Types].xml") as content_types:
                 declared = content_types.read(64 * 1024)
-    except zipfile.BadZipFile, KeyError:
+    except (zipfile.BadZipFile, KeyError):
         return False
     return _DOCX_MAIN_PART in declared
 
