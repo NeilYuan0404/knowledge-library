@@ -122,6 +122,28 @@ def open_original(
     )
 
 
+@router.put("/{document_id}/original", response_model=DocumentPublic)
+def replace_original(
+    *,
+    session: SessionDep,
+    current_employee: CurrentEmployee,
+    document_id: uuid.UUID,
+    file: UploadFile,
+) -> Any:
+    """
+    Replace the file of an uploaded Document with another PDF or .docx: its
+    publisher, while they can read it, or any Administrator. The earlier file
+    is not kept.
+    """
+    return documents.replace_original(
+        session,
+        replacer=current_employee,
+        document_id=document_id,
+        filename=file.filename or "",
+        file=file.file,
+    )
+
+
 @router.patch("/{document_id}", response_model=DocumentPublic)
 def change_document(
     *,
@@ -131,8 +153,9 @@ def change_document(
     document_in: DocumentUpdate,
 ) -> Any:
     """
-    Change a Document's title or Markdown: its publisher, while they can read
-    it, or any Administrator. Its Workspace cannot be changed.
+    Change a Document's title, or a Markdown Document's Markdown: its
+    publisher, while they can read it, or any Administrator. Its Workspace
+    cannot be changed.
     """
     return documents.change_document(
         session,

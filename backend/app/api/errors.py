@@ -44,6 +44,7 @@ _REFUSALS: dict[type[Exception], tuple[int, str | None]] = {
         "Only its publisher or an Administrator can change or delete this Document",
     ),
     documents.NotMarkdown: (400, "Only a Markdown Document can be edited in place"),
+    documents.NotUpload: (400, "Only an uploaded Document can be replaced with a file"),
     documents.UnsupportedFormat: (
         415,
         f"Only {upload_formats.supported()} files can be uploaded",

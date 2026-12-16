@@ -649,3 +649,159 @@ def test_deleting_an_upload_deletes_its_original(db: Session) -> None:
         documents.open_original(
             db, reader=first_administrator(db), document_id=uploaded.id
         )
+
+
+def replace(
+    db: Session,
+    replacer: Employee,
+    document_id: uuid.UUID,
+    filename: str = "Handbook.docx",
+    content: bytes = DOCX,
+) -> DocumentPublic:
+    return documents.replace_original(
+        db,
+        replacer=replacer,
+        document_id=document_id,
+        filename=filename,
+        file=io.BytesIO(content),
+    )
+
+
+def test_publisher_replaces_a_pdf_with_a_docx_and_readers_get_only_the_new_one(
+    db: Session,
+) -> None:
+    publisher = create_random_employee(db)
+    colleague = create_random_employee(db)
+    workspace = make_workspace(db, publisher, colleague)
+    uploaded = upload(db, publisher, workspace)
+
+    replaced = replace(db, publisher, uploaded.id)
+
+    assert replaced.id == uploaded.id
+    assert replaced.title == "Quarterly report"
+    assert replaced.workspace_id == workspace.id
+    assert replaced.publisher == uploaded.publisher
+    assert replaced.created_at == uploaded.created_at
+    assert replaced.changed_by_administrator is None
+    assert replaced.original == DocumentOriginal(
+        filename="Handbook.docx",
+        content_type=(
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        ),
+        size=len(DOCX),
+    )
+    original = documents.open_original(db, reader=colleague, document_id=uploaded.id)
+    assert (original.filename, original.content) == ("Handbook.docx", DOCX)
+    assert documents.list_documents(db, reader=colleague).count == 1
+
+
+def test_a_markdown_document_cannot_be_replaced_with_a_file(db: Session) -> None:
+    publisher = create_random_employee(db)
+    workspace = make_workspace(db, publisher)
+    published = documents.publish_document(
+        db, publisher=publisher, document_in=markdown(workspace)
+    )
+
+    with pytest.raises(documents.NotUpload):
+        replace(db, publisher, published.id)
+
+    read = documents.read_document(db, reader=publisher, document_id=published.id)
+    assert (read.body, read.original) == (published.body, None)
+
+
+def test_administrator_replaces_any_upload_and_is_named_beside_the_publisher(
+    db: Session,
+) -> None:
+    publisher = create_random_employee(db)
+    workspace = make_workspace(db, publisher)
+    uploaded = upload(db, publisher, workspace)
+    administrator = first_administrator(db)
+
+    replaced = replace(db, administrator, uploaded.id)
+
+    assert replaced.publisher == uploaded.publisher
+    assert replaced.changed_by_administrator == (
+        administrator.full_name or administrator.email
+    )
+    assert (
+        documents.open_original(db, reader=publisher, document_id=uploaded.id).content
+        == DOCX
+    )
+
+
+@pytest.mark.parametrize(
+    ("filename", "content", "refusal"),
+    [
+        ("notes.doc", LEGACY_DOC, documents.UnsupportedFormat),
+        ("macros.docx", DOCM, documents.UnsupportedFormat),
+        ("report.docx", PDF, documents.UnsupportedFormat),
+        ("big.pdf", PDF + b"\0" * (2 * 1024), documents.UploadTooLarge),
+    ],
+)
+def test_a_refused_replacement_leaves_the_existing_upload_untouched(
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    filename: str,
+    content: bytes,
+    refusal: type[Exception],
+) -> None:
+    monkeypatch.setattr(settings, "DOCUMENT_UPLOAD_MAX_BYTES", 2 * 1024)
+    publisher = create_random_employee(db)
+    workspace = make_workspace(db, publisher)
+    uploaded = upload(db, publisher, workspace)
+
+    with pytest.raises(refusal):
+        replace(db, publisher, uploaded.id, filename=filename, content=content)
+
+    read = documents.read_document(db, reader=publisher, document_id=uploaded.id)
+    assert read.original == uploaded.original
+    original = documents.open_original(db, reader=publisher, document_id=uploaded.id)
+    assert (original.filename, original.content) == ("report.pdf", PDF)
+
+
+def test_only_the_publisher_who_can_read_it_or_an_administrator_replaces_an_upload(
+    db: Session,
+) -> None:
+    publisher = create_random_employee(db)
+    colleague = create_random_employee(db)
+    outsider = create_random_employee(db)
+    workspace = make_workspace(db, publisher, colleague)
+    uploaded = upload(db, publisher, workspace)
+
+    with pytest.raises(documents.NotPublisher):
+        replace(db, colleague, uploaded.id)
+    with pytest.raises(documents.DocumentNotFound):
+        replace(db, outsider, uploaded.id)
+    with pytest.raises(documents.DocumentNotFound):
+        replace(db, first_administrator(db), uuid.uuid4())
+
+    remove_from(db, workspace, publisher)
+    with pytest.raises(documents.DocumentNotFound):
+        replace(db, publisher, uploaded.id)
+    original = documents.open_original(db, reader=colleague, document_id=uploaded.id)
+    assert original.content == PDF
+
+    # Back in the Workspace, it is theirs to replace again
+    db.add(WorkspaceMembership(workspace_id=workspace.id, employee_id=publisher.id))
+    db.commit()
+    replaced = replace(db, publisher, uploaded.id)
+    assert replaced.original is not None
+    assert replaced.original.filename == "Handbook.docx"
+
+
+def test_publisher_retitles_an_upload_without_uploading_again(db: Session) -> None:
+    publisher = create_random_employee(db)
+    workspace = make_workspace(db, publisher)
+    uploaded = upload(db, publisher, workspace)
+
+    retitled = documents.change_document(
+        db,
+        editor=publisher,
+        document_id=uploaded.id,
+        document_in=DocumentUpdate(title="Annual report"),
+    )
+
+    assert retitled.title == "Annual report"
+    assert retitled.original == uploaded.original
+    original = documents.open_original(db, reader=publisher, document_id=uploaded.id)
+    assert original.content == PDF

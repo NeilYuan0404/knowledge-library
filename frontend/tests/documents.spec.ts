@@ -3,6 +3,7 @@ import {
   createEmployee,
   createWorkspace,
   publishDocument,
+  uploadDocument,
 } from "./utils/accountsApi"
 import { logInEmployee, openSignedOutPage } from "./utils/employee"
 import { randomEmail, randomPassword } from "./utils/random"
@@ -319,8 +320,6 @@ test("An Employee uploads a PDF that a colleague in the Workspace opens as it wa
   await expect(page.getByRole("heading", { name: title })).toBeVisible()
   await expect(page.getByText("Annual report 2026.pdf")).toBeVisible()
   await expect(page.getByText("Published by Test Employee")).toBeVisible()
-  // Replaced rather than edited, so there is nothing to edit in place
-  await expect(page.getByRole("link", { name: "Edit" })).toHaveCount(0)
   await expect(page.getByRole("button", { name: "Delete" })).toBeVisible()
 
   const colleaguePage = await openSignedOutPage(browser)
@@ -340,4 +339,82 @@ test("An Employee uploads a PDF that a colleague in the Workspace opens as it wa
   const chunks: Buffer[] = []
   for await (const chunk of stream) chunks.push(chunk as Buffer)
   expect(Buffer.concat(chunks).equals(PDF)).toBe(true)
+})
+
+const readDownload = async (download: import("@playwright/test").Download) => {
+  const chunks: Buffer[] = []
+  for await (const chunk of await download.createReadStream())
+    chunks.push(chunk as Buffer)
+  return Buffer.concat(chunks)
+}
+
+test("The publisher retitles and replaces an upload; a colleague gets only the new file", async ({
+  browser,
+}) => {
+  const publisher = { email: randomEmail(), password: randomPassword() }
+  const colleague = { email: randomEmail(), password: randomPassword() }
+  const { id: publisherId } = await createEmployee(publisher)
+  const { id: colleagueId } = await createEmployee(colleague)
+  const workspace = await createWorkspace(`Workspace ${randomSuffix()}`, [
+    publisherId,
+    colleagueId,
+  ])
+  const document = await uploadDocument(publisher, {
+    workspace_id: workspace.id,
+    title: `Report ${randomSuffix()}`,
+    file: new File([PDF], "Report 2025.pdf", { type: "application/pdf" }),
+  })
+  const replacement = Buffer.concat([PDF, Buffer.from("% 2026\n")])
+  const title = `Report 2026 ${randomSuffix()}`
+
+  const page = await openSignedOutPage(browser)
+  await logInEmployee(page, publisher.email, publisher.password)
+  await page.goto(`/documents/${document.id}`)
+  await page.getByRole("link", { name: "Edit" }).click()
+  // Its content is replaced, never edited here
+  await expect(page.getByLabel("Markdown")).toHaveCount(0)
+  await expect(page.getByText("Currently Report 2025.pdf")).toBeVisible()
+
+  // A refused file changes neither the file nor the title
+  await page.getByLabel("Title").fill(title)
+  await page.getByLabel("Replace the file").setInputFiles({
+    name: "notes.doc",
+    mimeType: "application/msword",
+    buffer: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]),
+  })
+  await page.getByRole("button", { name: "Save" }).click()
+  await expect(
+    page.getByText("Only PDF and .docx files can be uploaded"),
+  ).toBeVisible()
+
+  await page.getByLabel("Replace the file").setInputFiles({
+    name: "Report 2026.pdf",
+    mimeType: "application/pdf",
+    buffer: replacement,
+  })
+  await page.getByRole("button", { name: "Save" }).click()
+  await expect(page.getByRole("heading", { name: title })).toBeVisible()
+  await expect(page.getByText("Report 2026.pdf")).toBeVisible()
+  await expect(page.getByText("Report 2025.pdf")).toHaveCount(0)
+
+  const colleaguePage = await openSignedOutPage(browser)
+  await logInEmployee(colleaguePage, colleague.email, colleague.password)
+  await colleaguePage.goto(`/documents/${document.id}`)
+  await expect(
+    colleaguePage.getByRole("heading", { name: title }),
+  ).toBeVisible()
+  // Only the publisher or an Administrator changes it
+  await expect(colleaguePage.getByRole("link", { name: "Edit" })).toHaveCount(0)
+  const downloading = colleaguePage.waitForEvent("download")
+  await colleaguePage.getByRole("button", { name: "Download original" }).click()
+  const download = await downloading
+  expect(download.suggestedFilename()).toBe("Report 2026.pdf")
+  expect((await readDownload(download)).equals(replacement)).toBe(true)
+
+  // Deleting it deletes the file too
+  await page.getByRole("button", { name: "Delete" }).click()
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click()
+  await expect(page).toHaveURL("/documents")
+  await colleaguePage.reload()
+  await expect(colleaguePage.getByText("Document not found")).toBeVisible()
 })
