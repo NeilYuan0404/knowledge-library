@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { type Download, expect, test } from "@playwright/test"
 import {
   createEmployee,
   createWorkspace,
@@ -279,6 +279,13 @@ const PDF = Buffer.concat([
   Buffer.from([0xff, 0x00]),
 ])
 
+const readDownload = async (download: Download) => {
+  const chunks: Buffer[] = []
+  for await (const chunk of await download.createReadStream())
+    chunks.push(chunk as Buffer)
+  return Buffer.concat(chunks)
+}
+
 test("An Employee uploads a PDF that a colleague in the Workspace opens as it was", async ({
   browser,
 }) => {
@@ -335,18 +342,8 @@ test("An Employee uploads a PDF that a colleague in the Workspace opens as it wa
   await colleaguePage.getByRole("button", { name: "Download original" }).click()
   const download = await downloading
   expect(download.suggestedFilename()).toBe("Annual report 2026.pdf")
-  const stream = await download.createReadStream()
-  const chunks: Buffer[] = []
-  for await (const chunk of stream) chunks.push(chunk as Buffer)
-  expect(Buffer.concat(chunks).equals(PDF)).toBe(true)
+  expect((await readDownload(download)).equals(PDF)).toBe(true)
 })
-
-const readDownload = async (download: import("@playwright/test").Download) => {
-  const chunks: Buffer[] = []
-  for await (const chunk of await download.createReadStream())
-    chunks.push(chunk as Buffer)
-  return Buffer.concat(chunks)
-}
 
 test("The publisher retitles and replaces an upload; a colleague gets only the new file", async ({
   browser,

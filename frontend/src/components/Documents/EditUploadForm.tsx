@@ -4,7 +4,11 @@ import { Link, useNavigate } from "@tanstack/react-router"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
-import { type DocumentPublic, DocumentsService } from "@/client"
+import {
+  type DocumentOriginal,
+  type DocumentPublic,
+  DocumentsService,
+} from "@/client"
 import { documentFieldsSchema } from "@/components/Documents/DocumentFields"
 import { ACCEPTED_FILES } from "@/components/Documents/UploadDocumentForm"
 import { Button } from "@/components/ui/button"
@@ -35,7 +39,13 @@ type FormData = z.output<typeof formSchema>
  * Retitle an uploaded Document, or replace its file with another PDF or
  * .docx. Its content is never edited here.
  */
-export function EditUploadForm({ document }: { document: DocumentPublic }) {
+export function EditUploadForm({
+  document,
+  original,
+}: {
+  document: DocumentPublic
+  original: DocumentOriginal
+}) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
@@ -125,7 +135,7 @@ export function EditUploadForm({ document }: { document: DocumentPublic }) {
                 />
               </FormControl>
               <FormDescription className="break-all">
-                {`Currently ${document.original?.filename}. Choose a PDF or a .docx to replace it; the current file is not kept.`}
+                {`Currently ${original.filename}. Choose a PDF or a .docx to replace it; the current file is not kept.`}
               </FormDescription>
               <FormMessage />
             </FormItem>

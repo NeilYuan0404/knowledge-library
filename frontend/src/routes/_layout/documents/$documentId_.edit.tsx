@@ -53,11 +53,11 @@ function EditDocumentPage() {
         <p className="py-12 text-center text-muted-foreground">
           Only its publisher or an Administrator can edit this Document.
         </p>
-      ) : document.body === null ? (
+      ) : document.original ? (
         // An upload is retitled or replaced, never edited in place
-        <EditUploadForm document={document} />
+        <EditUploadForm document={document} original={document.original} />
       ) : (
-        <EditDocumentForm document={document} body={document.body} />
+        <EditDocumentForm document={document} body={document.body ?? ""} />
       )}
     </div>
   )

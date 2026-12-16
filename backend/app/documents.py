@@ -152,9 +152,8 @@ def replace_original(
         raise NotUpload
     upload.sqlmodel_update(received.model_dump(exclude={"document_id"}))
     session.add(upload)
-    if replacer.id != document.publisher_id:
-        document.changed_by_administrator_id = replacer.id
-        session.add(document)
+    _name_changer(document, replacer)
+    session.add(document)
     session.commit()
     return read_document(session, reader=replacer, document_id=document_id)
 
@@ -167,9 +166,9 @@ def change_document(
     document_in: DocumentUpdate,
 ) -> DocumentPublic:
     """
-    Change a Markdown Document's title or Markdown in place. An Administrator
-    changing another Employee's Document is named as its changer; the
-    publisher stays who they were.
+    Change a Document's title, or a Markdown Document's Markdown, in place.
+    An Administrator changing another Employee's Document is named as its
+    changer; the publisher stays who they were.
     """
     document = _lock_changeable(session, changer=editor, document_id=document_id)
     changes = document_in.model_dump(exclude_none=True)
@@ -178,8 +177,8 @@ def change_document(
         raise NotMarkdown
     document.sqlmodel_update(changes)
     # Only a change that changes something names the Administrator
-    if changes and editor.id != document.publisher_id:
-        document.changed_by_administrator_id = editor.id
+    if changes:
+        _name_changer(document, editor)
     session.add(document)
     session.commit()
     return read_document(session, reader=editor, document_id=document_id)
@@ -357,6 +356,12 @@ def _lock_changeable(
         session.rollback()
         raise NotPublisher
     return document
+
+
+def _name_changer(document: Document, changer: Employee) -> None:
+    """Name an Administrator who changes another Employee's Document."""
+    if changer.id != document.publisher_id:
+        document.changed_by_administrator_id = changer.id
 
 
 def _readable_by(reader: Employee) -> Select[Any]:

@@ -751,3 +751,39 @@ def test_replacing_markdown_with_a_file_or_without_one_is_refused(
     )
     r = client.put(f"{DOCUMENTS}/{upload_id}/original", headers=publisher)
     assert r.status_code == 422
+
+
+def test_upload_permissions_match_those_of_markdown(
+    client: TestClient, db: Session, administrator_token_headers: dict[str, str]
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    colleague_id, colleague = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, publisher_id, colleague_id)
+    document_id = upload(client, publisher, workspace_id).json()["id"]
+    url = f"{DOCUMENTS}/{document_id}"
+
+    # Another Employee in the Workspace neither retitles nor deletes it
+    assert client.patch(url, headers=colleague, json={"title": "X"}).status_code == 400
+    assert client.delete(url, headers=colleague).status_code == 400
+
+    # Removed from the Workspace, the publisher can do nothing with it
+    r = client.delete(
+        f"{WORKSPACES}/{workspace_id}/employees/{publisher_id}",
+        headers=administrator_token_headers,
+    )
+    assert r.status_code == 200
+    assert client.patch(url, headers=publisher, json={"title": "X"}).status_code == 404
+    assert replace(client, publisher, document_id).status_code == 404
+    assert client.delete(url, headers=publisher).status_code == 404
+
+    # An Administrator, outside the Workspace, retitles it, is named, and deletes it
+    r = client.patch(
+        url, headers=administrator_token_headers, json={"title": "Annual report"}
+    )
+    assert r.status_code == 200
+    assert r.json()["changed_by_administrator"] == settings.FIRST_SUPERUSER
+    r = client.get(url, headers=colleague)
+    assert r.json()["title"] == "Annual report"
+    assert r.json()["original"]["filename"] == "report.pdf"
+    assert client.delete(url, headers=administrator_token_headers).status_code == 200
+    assert client.get(f"{url}/original", headers=colleague).status_code == 404
