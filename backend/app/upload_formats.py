@@ -31,15 +31,25 @@ def _is_pdf(content: bytes) -> bool:
 
 def _is_docx(content: bytes) -> bool:
     """
-    A zip holding the parts every Word document has. A legacy .doc is not a
-    zip at all, and another Office file lacks word/document.xml.
+    A zip whose declared main part is a plain Word document. A legacy .doc
+    is not a zip at all; another Office file, a template, or a macro-enabled
+    .docm declares another main part.
     """
     try:
         with zipfile.ZipFile(io.BytesIO(content)) as archive:
-            names = set(archive.namelist())
-    except zipfile.BadZipFile:
+            if "word/document.xml" not in archive.namelist():
+                return False
+            # Bounded, so a forged entry cannot claim a huge read
+            with archive.open("[Content_Types].xml") as content_types:
+                declared = content_types.read(64 * 1024)
+    except zipfile.BadZipFile, KeyError:
         return False
-    return {"[Content_Types].xml", "word/document.xml"} <= names
+    return _DOCX_MAIN_PART in declared
+
+
+_DOCX_MAIN_PART = (
+    b"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+)
 
 
 PDF = UploadFormat(

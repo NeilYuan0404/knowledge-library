@@ -28,7 +28,7 @@ from tests.utils.employee import (
     create_random_employee,
     first_administrator,
 )
-from tests.utils.uploads import DOCX, LEGACY_DOC, PDF, XLSX
+from tests.utils.uploads import DOCM, DOCX, LEGACY_DOC, PDF, XLSX
 from tests.utils.utils import random_email, random_lower_string
 
 
@@ -488,6 +488,7 @@ def test_uploaded_docx_opens_as_a_word_document(db: Session) -> None:
         ("notes.docx", LEGACY_DOC),
         ("notes.pdf", b"Just some text"),
         ("budget.docx", XLSX),
+        ("macros.docx", DOCM),
         # A real file, but its name claims another format
         ("report.docx", PDF),
         ("report", PDF),

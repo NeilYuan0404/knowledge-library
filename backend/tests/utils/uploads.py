@@ -43,6 +43,18 @@ DOCX = _zip(
     }
 )
 
+# A macro-enabled Word document, which carries code a .docx cannot
+DOCM = _zip(
+    {
+        "[Content_Types].xml": _CONTENT_TYPES.replace(
+            "officedocument.wordprocessingml.document.main",
+            "ms-word.document.macroEnabled.main",
+        ),
+        "word/document.xml": "<w:document/>",
+        "word/vbaProject.bin": "macro",
+    }
+)
+
 # A zip, like a .docx, but a spreadsheet
 XLSX = _zip(
     {
