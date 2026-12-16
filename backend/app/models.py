@@ -2,7 +2,15 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from pydantic import AfterValidator, BeforeValidator, EmailStr, validate_email
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    EmailStr,
+    validate_email,
+)
+from pydantic import Field as PydanticField
 from pydantic_core import PydanticCustomError
 from sqlalchemy import DateTime, ForeignKeyConstraint, Index, Text, text
 from sqlmodel import Field, SQLModel
@@ -143,6 +151,21 @@ class DocumentCreate(SQLModel):
     body: str = Field(min_length=1, max_length=100_000)
 
 
+class DocumentUpdate(BaseModel):
+    """
+    A change to a Markdown Document's title or Markdown, or both. Anything
+    else, such as its Workspace, is refused rather than ignored; SQLModel
+    cannot forbid extra fields, so this is a plain Pydantic model.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: DocumentTitle | None = PydanticField(
+        default=None, min_length=1, max_length=255
+    )
+    body: str | None = PydanticField(default=None, min_length=1, max_length=100_000)
+
+
 # A Workspace that still contains a Document cannot be deleted
 DOCUMENT_WORKSPACE_FK = "document_workspace_id_fkey"
 
@@ -166,6 +189,10 @@ class Document(SQLModel, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     workspace_id: uuid.UUID = Field(index=True)
     publisher_id: uuid.UUID = Field(foreign_key="employee.id", index=True)
+    # The last Administrator who changed another Employee's Document
+    changed_by_administrator_id: uuid.UUID | None = Field(
+        default=None, foreign_key="employee.id"
+    )
     title: str = Field(max_length=255)
     body: str = Field(sa_type=Text)
     created_at: datetime | None = Field(
@@ -188,6 +215,11 @@ class DocumentSummary(SQLModel):
 
 class DocumentPublic(DocumentSummary):
     body: str
+    # Named like the publisher; None until an Administrator changes the
+    # Document of another Employee
+    changed_by_administrator: str | None
+    # Whether the reader may change or delete it
+    can_change: bool
 
 
 class DocumentsPublic(SQLModel):

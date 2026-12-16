@@ -18,6 +18,7 @@ import { Route as LayoutWorkspacesRouteImport } from './routes/_layout/workspace
 import { Route as LayoutDocumentsIndexRouteImport } from './routes/_layout/documents/index'
 import { Route as LayoutDocumentsDocumentIdRouteImport } from './routes/_layout/documents/$documentId'
 import { Route as LayoutDocumentsNewRouteImport } from './routes/_layout/documents/new'
+import { Route as LayoutDocumentsDocumentIdEditRouteImport } from './routes/_layout/documents/$documentId_.edit'
 
 const LayoutRoute = LayoutRouteImport.update({
   id: '/_layout',
@@ -64,6 +65,12 @@ const LayoutDocumentsNewRoute = LayoutDocumentsNewRouteImport.update({
   path: '/documents/new',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutDocumentsDocumentIdEditRoute =
+  LayoutDocumentsDocumentIdEditRouteImport.update({
+    id: '/documents/$documentId_/edit',
+    path: '/documents/$documentId/edit',
+    getParentRoute: () => LayoutRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof LayoutIndexRoute
@@ -74,6 +81,7 @@ export interface FileRoutesByFullPath {
   '/documents/$documentId': typeof LayoutDocumentsDocumentIdRoute
   '/documents/new': typeof LayoutDocumentsNewRoute
   '/documents/': typeof LayoutDocumentsIndexRoute
+  '/documents/$documentId/edit': typeof LayoutDocumentsDocumentIdEditRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -84,6 +92,7 @@ export interface FileRoutesByTo {
   '/documents/$documentId': typeof LayoutDocumentsDocumentIdRoute
   '/documents/new': typeof LayoutDocumentsNewRoute
   '/documents': typeof LayoutDocumentsIndexRoute
+  '/documents/$documentId/edit': typeof LayoutDocumentsDocumentIdEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -96,6 +105,7 @@ export interface FileRoutesById {
   '/_layout/documents/$documentId': typeof LayoutDocumentsDocumentIdRoute
   '/_layout/documents/new': typeof LayoutDocumentsNewRoute
   '/_layout/documents/': typeof LayoutDocumentsIndexRoute
+  '/_layout/documents/$documentId_/edit': typeof LayoutDocumentsDocumentIdEditRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -108,6 +118,7 @@ export interface FileRouteTypes {
     | '/documents/$documentId'
     | '/documents/new'
     | '/documents/'
+    | '/documents/$documentId/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -118,6 +129,7 @@ export interface FileRouteTypes {
     | '/documents/$documentId'
     | '/documents/new'
     | '/documents'
+    | '/documents/$documentId/edit'
   id:
     | '__root__'
     | '/_layout'
@@ -129,6 +141,7 @@ export interface FileRouteTypes {
     | '/_layout/documents/$documentId'
     | '/_layout/documents/new'
     | '/_layout/documents/'
+    | '/_layout/documents/$documentId_/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -201,6 +214,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutDocumentsNewRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/documents/$documentId_/edit': {
+      id: '/_layout/documents/$documentId_/edit'
+      path: '/documents/$documentId/edit'
+      fullPath: '/documents/$documentId/edit'
+      preLoaderRoute: typeof LayoutDocumentsDocumentIdEditRouteImport
+      parentRoute: typeof LayoutRoute
+    }
   }
 }
 
@@ -212,6 +232,7 @@ interface LayoutRouteChildren {
   LayoutDocumentsDocumentIdRoute: typeof LayoutDocumentsDocumentIdRoute
   LayoutDocumentsNewRoute: typeof LayoutDocumentsNewRoute
   LayoutDocumentsIndexRoute: typeof LayoutDocumentsIndexRoute
+  LayoutDocumentsDocumentIdEditRoute: typeof LayoutDocumentsDocumentIdEditRoute
 }
 
 const LayoutRouteChildren: LayoutRouteChildren = {
@@ -222,6 +243,7 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutDocumentsDocumentIdRoute: LayoutDocumentsDocumentIdRoute,
   LayoutDocumentsNewRoute: LayoutDocumentsNewRoute,
   LayoutDocumentsIndexRoute: LayoutDocumentsIndexRoute,
+  LayoutDocumentsDocumentIdEditRoute: LayoutDocumentsDocumentIdEditRoute,
 }
 
 const LayoutRouteWithChildren =

@@ -1,4 +1,5 @@
 import {
+  DocumentsService,
   EmployeesService,
   LoginService,
   WorkspacesService,
@@ -72,4 +73,20 @@ export const createWorkspace = async (name: string, employeeIds: string[]) => {
     })
   }
   return workspace
+}
+
+// A Document is published by an Employee who belongs to its Workspace, so
+// tests sign in as that Employee to publish it.
+export const publishDocument = async (
+  { email, password }: { email: string; password: string },
+  document: { workspace_id: string; title: string; body: string },
+) => {
+  const { data: token } = await LoginService.loginAccessToken({
+    body: { username: email, password },
+  })
+  const { data: published } = await DocumentsService.publishDocument({
+    headers: { Authorization: `Bearer ${token.access_token}` },
+    body: document,
+  })
+  return published
 }

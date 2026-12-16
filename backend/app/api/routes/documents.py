@@ -5,9 +5,14 @@ from fastapi import APIRouter, Query
 
 from app import documents
 from app.api.deps import CurrentEmployee, SessionDep
-from app.models import DocumentCreate, DocumentPublic, DocumentsPublic
+from app.models import (
+    DocumentCreate,
+    DocumentPublic,
+    DocumentsPublic,
+    DocumentUpdate,
+    Message,
+)
 
-# There is deliberately no route that changes a Document's Workspace.
 router = APIRouter(prefix="/documents", tags=["documents"])
 
 
@@ -51,3 +56,37 @@ def read_document(
     return documents.read_document(
         session, reader=current_employee, document_id=document_id
     )
+
+
+@router.patch("/{document_id}", response_model=DocumentPublic)
+def change_document(
+    *,
+    session: SessionDep,
+    current_employee: CurrentEmployee,
+    document_id: uuid.UUID,
+    document_in: DocumentUpdate,
+) -> Any:
+    """
+    Change a Document's title or Markdown: its publisher, while they can read
+    it, or any Administrator. Its Workspace cannot be changed.
+    """
+    return documents.change_document(
+        session,
+        editor=current_employee,
+        document_id=document_id,
+        document_in=document_in,
+    )
+
+
+@router.delete("/{document_id}", response_model=Message)
+def delete_document(
+    session: SessionDep, current_employee: CurrentEmployee, document_id: uuid.UUID
+) -> Message:
+    """
+    Delete a Document: its publisher, while they can read it, or any
+    Administrator.
+    """
+    documents.delete_document(
+        session, deleter=current_employee, document_id=document_id
+    )
+    return Message(message="Document deleted successfully")

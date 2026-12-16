@@ -37,6 +37,11 @@ _REFUSALS: dict[type[Exception], tuple[int, str]] = {
     ),
     # The same answer whether the Document is missing or merely unreadable
     documents.DocumentNotFound: (404, "Document not found"),
+    # 400 again, though it is a refusal: 403 is kept for "not an Administrator"
+    documents.NotPublisher: (
+        400,
+        "Only its publisher or an Administrator can change or delete this Document",
+    ),
 }
 
 

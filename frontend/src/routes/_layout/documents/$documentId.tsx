@@ -1,11 +1,25 @@
-import { useQuery } from "@tanstack/react-query"
-import { createFileRoute, Link } from "@tanstack/react-router"
-import { AxiosError } from "axios"
-import { ArrowLeft } from "lucide-react"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
+import { ArrowLeft, Pencil, Trash2 } from "lucide-react"
+import { useState } from "react"
 
-import { DocumentsService } from "@/client"
+import { type DocumentPublic, DocumentsService } from "@/client"
 import { Markdown } from "@/components/Documents/Markdown"
+import { isNotFound, useDocument } from "@/components/Documents/useDocument"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { LoadingButton } from "@/components/ui/loading-button"
 import { Skeleton } from "@/components/ui/skeleton"
+import useCustomToast from "@/hooks/useCustomToast"
+import { handleError } from "@/utils"
 
 export const Route = createFileRoute("/_layout/documents/$documentId")({
   component: DocumentPage,
@@ -14,22 +28,9 @@ export const Route = createFileRoute("/_layout/documents/$documentId")({
   }),
 })
 
-const isNotFound = (error: Error) =>
-  error instanceof AxiosError && error.response?.status === 404
-
 function DocumentPage() {
   const { documentId } = Route.useParams()
-  const { data: document, error } = useQuery({
-    queryKey: ["documents", documentId],
-    queryFn: async () =>
-      (
-        await DocumentsService.readDocument({
-          path: { document_id: documentId },
-        })
-      ).data,
-    // A Document one cannot read answers 404 every time; asking again is pointless
-    retry: (failureCount, error) => !isNotFound(error) && failureCount < 3,
-  })
+  const { data: document, error } = useDocument(documentId)
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
@@ -50,21 +51,99 @@ function DocumentPage() {
         <Skeleton className="h-64 w-full" />
       ) : (
         <>
-          <header className="flex flex-col gap-1 border-b pb-4">
-            <h1 className="text-2xl font-bold tracking-tight">
-              {document.title}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Published by{" "}
-              <span className="text-foreground">{document.publisher}</span> in{" "}
-              <span className="text-foreground">{document.workspace_name}</span>
-              {document.created_at &&
-                ` on ${new Date(document.created_at).toLocaleDateString()}`}
-            </p>
+          <header className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex flex-col gap-1">
+              <h1 className="text-2xl font-bold tracking-tight">
+                {document.title}
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                Published by{" "}
+                <span className="text-foreground">{document.publisher}</span> in{" "}
+                <span className="text-foreground">
+                  {document.workspace_name}
+                </span>
+                {document.created_at &&
+                  ` on ${new Date(document.created_at).toLocaleDateString()}`}
+              </p>
+              {document.changed_by_administrator && (
+                <p className="text-sm text-muted-foreground">
+                  Changed by Administrator{" "}
+                  <span className="text-foreground">
+                    {document.changed_by_administrator}
+                  </span>
+                </p>
+              )}
+            </div>
+            {/* Only its publisher, while they can read it, or an Administrator */}
+            {document.can_change && <DocumentActions document={document} />}
           </header>
           <Markdown>{document.body}</Markdown>
         </>
       )}
+    </div>
+  )
+}
+
+function DocumentActions({ document }: { document: DocumentPublic }) {
+  const [confirming, setConfirming] = useState(false)
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const { showSuccessToast, showErrorToast } = useCustomToast()
+
+  const remove = useMutation({
+    mutationFn: () =>
+      DocumentsService.deleteDocument({ path: { document_id: document.id } }),
+    onSuccess: async () => {
+      showSuccessToast("Document deleted")
+      await navigate({ to: "/documents" })
+      queryClient.removeQueries({ queryKey: ["documents", document.id] })
+      queryClient.invalidateQueries({ queryKey: ["documents"] })
+    },
+    onError: handleError.bind(showErrorToast),
+  })
+
+  return (
+    <div className="flex shrink-0 gap-2">
+      <Button variant="outline" asChild>
+        <Link
+          to="/documents/$documentId/edit"
+          params={{ documentId: document.id }}
+        >
+          <Pencil />
+          Edit
+        </Link>
+      </Button>
+      <Button variant="outline" onClick={() => setConfirming(true)}>
+        <Trash2 />
+        Delete
+      </Button>
+
+      <Dialog open={confirming} onOpenChange={setConfirming}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete Document</DialogTitle>
+            <DialogDescription>
+              Delete <strong>{document.title}</strong> from{" "}
+              {document.workspace_name}? No one will be able to read it again.
+              This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline" disabled={remove.isPending}>
+                Cancel
+              </Button>
+            </DialogClose>
+            <LoadingButton
+              variant="destructive"
+              loading={remove.isPending}
+              onClick={() => remove.mutate()}
+            >
+              Delete
+            </LoadingButton>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

@@ -2,12 +2,15 @@
 Publishing and reading Documents, through `app.documents` against Postgres.
 """
 
+import uuid
+
 import pytest
 from sqlmodel import Session, col, delete
 
 from app import documents
 from app.models import (
     DocumentCreate,
+    DocumentUpdate,
     Employee,
     EmployeeCreate,
     Workspace,
@@ -177,3 +180,221 @@ def first_administrator_in(db: Session, workspace: Workspace) -> Employee:
     db.add(WorkspaceMembership(workspace_id=workspace.id, employee_id=administrator.id))
     db.commit()
     return administrator
+
+
+def test_publisher_changes_the_title_and_markdown_in_place(db: Session) -> None:
+    publisher = create_random_employee(db)
+    colleague = create_random_employee(db)
+    workspace = make_workspace(db, publisher, colleague)
+    published = documents.publish_document(
+        db, publisher=publisher, document_in=markdown(workspace)
+    )
+
+    changed = documents.change_document(
+        db,
+        editor=publisher,
+        document_id=published.id,
+        document_in=DocumentUpdate(title=" Onboarding v2 ", body="# Updated"),
+    )
+
+    assert (changed.title, changed.body) == ("Onboarding v2", "# Updated")
+    read = documents.read_document(db, reader=colleague, document_id=published.id)
+    assert (read.id, read.title, read.body) == (
+        published.id,
+        "Onboarding v2",
+        "# Updated",
+    )
+    assert read.workspace_id == workspace.id
+    assert read.publisher == publisher.email
+    assert read.changed_by_administrator is None
+
+
+def test_publisher_changes_only_what_they_send(db: Session) -> None:
+    publisher = create_random_employee(db)
+    workspace = make_workspace(db, publisher)
+    published = documents.publish_document(
+        db, publisher=publisher, document_in=markdown(workspace)
+    )
+
+    changed = documents.change_document(
+        db,
+        editor=publisher,
+        document_id=published.id,
+        document_in=DocumentUpdate(title="Renamed"),
+    )
+
+    assert (changed.title, changed.body) == ("Renamed", published.body)
+
+
+def test_publisher_deletes_their_document(db: Session) -> None:
+    publisher = create_random_employee(db)
+    colleague = create_random_employee(db)
+    workspace = make_workspace(db, publisher, colleague)
+    published = documents.publish_document(
+        db, publisher=publisher, document_in=markdown(workspace)
+    )
+
+    documents.delete_document(db, deleter=publisher, document_id=published.id)
+
+    with pytest.raises(documents.DocumentNotFound):
+        documents.read_document(db, reader=colleague, document_id=published.id)
+    assert documents.list_documents(db, reader=colleague).count == 0
+
+
+def test_another_employee_in_the_workspace_cannot_change_or_delete_it(
+    db: Session,
+) -> None:
+    publisher = create_random_employee(db)
+    colleague = create_random_employee(db)
+    workspace = make_workspace(db, publisher, colleague)
+    published = documents.publish_document(
+        db, publisher=publisher, document_in=markdown(workspace)
+    )
+
+    with pytest.raises(documents.NotPublisher):
+        documents.change_document(
+            db,
+            editor=colleague,
+            document_id=published.id,
+            document_in=DocumentUpdate(title="Hijacked"),
+        )
+    with pytest.raises(documents.NotPublisher):
+        documents.delete_document(db, deleter=colleague, document_id=published.id)
+
+    read = documents.read_document(db, reader=colleague, document_id=published.id)
+    assert read.title == "Onboarding"
+    assert read.can_change is False
+
+
+def test_publisher_removed_from_the_workspace_cannot_change_or_delete_it_until_they_rejoin(
+    db: Session,
+) -> None:
+    publisher = create_random_employee(db)
+    workspace = make_workspace(db, publisher)
+    published = documents.publish_document(
+        db, publisher=publisher, document_in=markdown(workspace)
+    )
+    remove_from(db, workspace, publisher)
+
+    with pytest.raises(documents.DocumentNotFound):
+        documents.change_document(
+            db,
+            editor=publisher,
+            document_id=published.id,
+            document_in=DocumentUpdate(title="Too late"),
+        )
+    with pytest.raises(documents.DocumentNotFound):
+        documents.delete_document(db, deleter=publisher, document_id=published.id)
+
+    db.add(WorkspaceMembership(workspace_id=workspace.id, employee_id=publisher.id))
+    db.commit()
+    read = documents.read_document(db, reader=publisher, document_id=published.id)
+    assert read.title == "Onboarding"
+    assert read.can_change is True
+    documents.delete_document(db, deleter=publisher, document_id=published.id)
+
+
+def test_administrator_changes_any_document_and_is_named_beside_the_publisher(
+    db: Session,
+) -> None:
+    publisher = create_random_employee(db)
+    colleague = create_random_employee(db)
+    workspace = make_workspace(db, publisher, colleague)
+    published = documents.publish_document(
+        db, publisher=publisher, document_in=markdown(workspace)
+    )
+    administrator = add_employee(
+        db,
+        EmployeeCreate(
+            email=random_email(),
+            password=random_lower_string(),
+            full_name="Grace Hopper",
+            is_administrator=True,
+        ),
+    )
+
+    changed = documents.change_document(
+        db,
+        editor=administrator,
+        document_id=published.id,
+        document_in=DocumentUpdate(body="# Corrected"),
+    )
+    assert changed.can_change is True
+
+    read = documents.read_document(db, reader=colleague, document_id=published.id)
+    assert read.body == "# Corrected"
+    assert read.publisher == publisher.email
+    assert read.changed_by_administrator == "Grace Hopper"
+
+    # A later change by the publisher still shows the Administrator's oversight
+    documents.change_document(
+        db,
+        editor=publisher,
+        document_id=published.id,
+        document_in=DocumentUpdate(title="Onboarding, again"),
+    )
+    read = documents.read_document(db, reader=colleague, document_id=published.id)
+    assert read.changed_by_administrator == "Grace Hopper"
+
+
+def test_administrator_changing_their_own_document_is_only_its_publisher(
+    db: Session,
+) -> None:
+    workspace = make_workspace(db)
+    administrator = first_administrator_in(db, workspace)
+    published = documents.publish_document(
+        db, publisher=administrator, document_in=markdown(workspace)
+    )
+
+    changed = documents.change_document(
+        db,
+        editor=administrator,
+        document_id=published.id,
+        document_in=DocumentUpdate(title="Mine"),
+    )
+
+    assert changed.changed_by_administrator is None
+
+
+def test_administrator_deletes_any_document_without_belonging_to_its_workspace(
+    db: Session,
+) -> None:
+    publisher = create_random_employee(db)
+    workspace = make_workspace(db, publisher)
+    published = documents.publish_document(
+        db, publisher=publisher, document_in=markdown(workspace)
+    )
+    remove_from(db, workspace, publisher)
+
+    documents.delete_document(
+        db, deleter=first_administrator(db), document_id=published.id
+    )
+
+    with pytest.raises(documents.DocumentNotFound):
+        documents.read_document(
+            db, reader=first_administrator(db), document_id=published.id
+        )
+
+
+def test_changing_or_deleting_a_missing_document_is_not_found(db: Session) -> None:
+    administrator = first_administrator(db)
+
+    with pytest.raises(documents.DocumentNotFound):
+        documents.change_document(
+            db,
+            editor=administrator,
+            document_id=uuid.uuid4(),
+            document_in=DocumentUpdate(title="Nothing"),
+        )
+    with pytest.raises(documents.DocumentNotFound):
+        documents.delete_document(db, deleter=administrator, document_id=uuid.uuid4())
+
+
+def remove_from(db: Session, workspace: Workspace, employee: Employee) -> None:
+    db.exec(
+        delete(WorkspaceMembership).where(
+            col(WorkspaceMembership.workspace_id) == workspace.id,
+            col(WorkspaceMembership.employee_id) == employee.id,
+        )
+    )
+    db.commit()
