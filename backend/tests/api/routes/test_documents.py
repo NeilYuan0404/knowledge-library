@@ -1,10 +1,11 @@
 """
-How publishing and reading Documents answer over HTTP. The rules themselves
+How publishing, reading, changing and deleting Documents answer over HTTP. The rules themselves
 are covered against `app.documents` in tests/test_documents.py.
 """
 
 import uuid
 
+import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from sqlmodel import Session
@@ -91,7 +92,8 @@ def test_employee_publishes_and_a_colleague_lists_and_opens_it(
 
     r = client.get(f"{DOCUMENTS}/{document['id']}", headers=colleague)
     assert r.status_code == 200
-    assert r.json() == document
+    # Only the publisher may change it
+    assert r.json() == {**document, "can_change": False}
 
 
 def test_publishing_outside_ones_workspaces_is_refused(
@@ -106,6 +108,44 @@ def test_publishing_outside_ones_workspaces_is_refused(
         assert (
             r.json()["detail"] == "You can publish only into a Workspace you belong to"
         )
+
+
+@pytest.mark.parametrize(
+    ("title", "body"),
+    [("x" * 256, "# Hello"), ("Guide", "x" * 100_001)],
+)
+def test_publishing_an_overlong_title_or_markdown_is_invalid(
+    client: TestClient, db: Session, title: str, body: str
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, publisher_id)
+
+    r = client.post(
+        f"{DOCUMENTS}/",
+        headers=publisher,
+        json={"workspace_id": workspace_id, "title": title, "body": body},
+    )
+    assert r.status_code == 422
+    assert client.get(f"{DOCUMENTS}/", headers=publisher).json()["count"] == 0
+
+
+def test_a_document_at_the_title_and_markdown_limits_is_published(
+    client: TestClient, db: Session
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    title, body = "T" * 255, "m" * 100_000
+
+    r = client.post(
+        f"{DOCUMENTS}/",
+        headers=publisher,
+        json={
+            "workspace_id": workspace_with(client, publisher_id),
+            "title": title,
+            "body": body,
+        },
+    )
+    assert r.status_code == 200
+    assert (r.json()["title"], r.json()["body"]) == (title, body)
 
 
 def test_publishing_without_a_title_is_invalid(client: TestClient, db: Session) -> None:
@@ -144,14 +184,17 @@ def test_a_document_cannot_be_moved_to_another_workspace(
     client: TestClient, db: Session
 ) -> None:
     publisher_id, publisher = signed_in_employee(client, db)
-    document = publish(client, publisher, workspace_with(client, publisher_id)).json()
+    workspace_id = workspace_with(client, publisher_id)
+    document = publish(client, publisher, workspace_id).json()
 
     r = client.patch(
         f"{DOCUMENTS}/{document['id']}",
         headers=publisher,
         json={"workspace_id": workspace_with(client, publisher_id)},
     )
-    assert r.status_code == 405
+    assert r.status_code == 422
+    r = client.get(f"{DOCUMENTS}/{document['id']}", headers=publisher)
+    assert r.json()["workspace_id"] == workspace_id
 
 
 def test_workspace_containing_a_document_cannot_be_deleted(
@@ -228,3 +271,169 @@ def test_publisher_removed_from_the_workspace_can_no_longer_read_it(
         client.get(f"{DOCUMENTS}/{document['id']}", headers=colleague).status_code
         == 200
     )
+
+
+NOT_PUBLISHER = (
+    "Only its publisher or an Administrator can change or delete this Document"
+)
+
+
+def test_publisher_changes_and_deletes_their_document(
+    client: TestClient, db: Session
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    colleague_id, colleague = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, publisher_id, colleague_id)
+    document = publish(client, publisher, workspace_id).json()
+    assert document["can_change"] is True
+    assert document["changed_by_administrator"] is None
+
+    r = client.patch(
+        f"{DOCUMENTS}/{document['id']}",
+        headers=publisher,
+        json={"title": " Guide v2 ", "body": "# Changed"},
+    )
+    assert r.status_code == 200
+    assert (r.json()["title"], r.json()["body"]) == ("Guide v2", "# Changed")
+    r = client.get(f"{DOCUMENTS}/{document['id']}", headers=colleague)
+    assert (r.json()["title"], r.json()["body"]) == ("Guide v2", "# Changed")
+    assert r.json()["can_change"] is False
+
+    r = client.delete(f"{DOCUMENTS}/{document['id']}", headers=publisher)
+    assert r.status_code == 200
+    assert r.json() == {"message": "Document deleted successfully"}
+    r = client.get(f"{DOCUMENTS}/{document['id']}", headers=colleague)
+    assert r.status_code == 404
+
+
+def test_changing_to_an_overlong_title_or_markdown_is_invalid(
+    client: TestClient, db: Session
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    document = publish(client, publisher, workspace_with(client, publisher_id)).json()
+
+    for change in ({"title": "x" * 256}, {"body": "x" * 100_001}):
+        r = client.patch(
+            f"{DOCUMENTS}/{document['id']}", headers=publisher, json=change
+        )
+        assert r.status_code == 422
+    kept = client.get(f"{DOCUMENTS}/{document['id']}", headers=publisher).json()
+    assert (kept["title"], kept["body"]) == ("Guide", "# Hello")
+
+
+def test_changing_to_an_empty_title_or_markdown_is_invalid(
+    client: TestClient, db: Session
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    document = publish(client, publisher, workspace_with(client, publisher_id)).json()
+
+    for change in ({"title": "  "}, {"body": ""}):
+        r = client.patch(
+            f"{DOCUMENTS}/{document['id']}", headers=publisher, json=change
+        )
+        assert r.status_code == 422
+
+
+def test_another_employee_in_the_workspace_cannot_change_or_delete_it(
+    client: TestClient, db: Session
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    colleague_id, colleague = signed_in_employee(client, db)
+    document = publish(
+        client, publisher, workspace_with(client, publisher_id, colleague_id)
+    ).json()
+
+    changed = client.patch(
+        f"{DOCUMENTS}/{document['id']}", headers=colleague, json={"title": "Mine"}
+    )
+    deleted = client.delete(f"{DOCUMENTS}/{document['id']}", headers=colleague)
+    for r in (changed, deleted):
+        assert r.status_code == 400
+        assert r.json()["detail"] == NOT_PUBLISHER
+    r = client.get(f"{DOCUMENTS}/{document['id']}", headers=publisher)
+    assert r.json()["title"] == "Guide"
+
+
+def test_employee_outside_the_workspace_changes_nothing_as_if_it_does_not_exist(
+    client: TestClient, db: Session
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    _, outsider = signed_in_employee(client, db)
+    document = publish(client, publisher, workspace_with(client, publisher_id)).json()
+
+    changed = client.patch(
+        f"{DOCUMENTS}/{document['id']}", headers=outsider, json={"title": "Mine"}
+    )
+    deleted = client.delete(f"{DOCUMENTS}/{document['id']}", headers=outsider)
+    for r in (changed, deleted):
+        assert r.status_code == 404
+        assert r.json() == {"detail": "Document not found"}
+
+
+def test_publisher_removed_from_the_workspace_regains_their_document_on_rejoining(
+    client: TestClient, db: Session, administrator_token_headers: dict[str, str]
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, publisher_id)
+    document = publish(client, publisher, workspace_id).json()
+    membership = f"{WORKSPACES}/{workspace_id}/employees/{publisher_id}"
+
+    r = client.delete(membership, headers=administrator_token_headers)
+    assert r.status_code == 200
+    changed = client.patch(
+        f"{DOCUMENTS}/{document['id']}", headers=publisher, json={"title": "Late"}
+    )
+    deleted = client.delete(f"{DOCUMENTS}/{document['id']}", headers=publisher)
+    read = client.get(f"{DOCUMENTS}/{document['id']}", headers=publisher)
+    assert changed.status_code == deleted.status_code == read.status_code == 404
+
+    r = client.put(membership, headers=administrator_token_headers)
+    assert r.status_code == 200
+    r = client.get(f"{DOCUMENTS}/{document['id']}", headers=publisher)
+    assert (r.status_code, r.json()["title"]) == (200, "Guide")
+    r = client.patch(
+        f"{DOCUMENTS}/{document['id']}", headers=publisher, json={"title": "Back"}
+    )
+    assert r.status_code == 200
+    r = client.delete(f"{DOCUMENTS}/{document['id']}", headers=publisher)
+    assert r.status_code == 200
+
+
+def test_administrator_changes_and_deletes_any_document_and_is_named_by_the_change(
+    client: TestClient, db: Session
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db, full_name="Ada Lovelace")
+    _, administrator = signed_in_employee(client, db, full_name="Grace Hopper")
+    r = client.patch(
+        f"{settings.API_V1_STR}/employees/{_id_of(client, administrator)}",
+        headers=get_administrator_token_headers(client),
+        json={"is_administrator": True},
+    )
+    assert r.status_code == 200
+    document = publish(client, publisher, workspace_with(client, publisher_id)).json()
+
+    r = client.get(f"{DOCUMENTS}/{document['id']}", headers=administrator)
+    assert r.json()["can_change"] is True
+    r = client.patch(
+        f"{DOCUMENTS}/{document['id']}",
+        headers=administrator,
+        json={"body": "# Corrected"},
+    )
+    assert r.status_code == 200
+
+    r = client.get(f"{DOCUMENTS}/{document['id']}", headers=publisher)
+    assert r.json()["body"] == "# Corrected"
+    assert r.json()["publisher"] == "Ada Lovelace"
+    assert r.json()["changed_by_administrator"] == "Grace Hopper"
+
+    r = client.delete(f"{DOCUMENTS}/{document['id']}", headers=administrator)
+    assert r.status_code == 200
+    r = client.get(f"{DOCUMENTS}/{document['id']}", headers=publisher)
+    assert r.status_code == 404
+
+
+def _id_of(client: TestClient, headers: dict[str, str]) -> str:
+    me: str = client.get(f"{settings.API_V1_STR}/employees/me", headers=headers).json()[
+        "id"
+    ]
+    return me

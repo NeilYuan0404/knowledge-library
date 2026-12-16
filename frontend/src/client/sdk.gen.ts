@@ -2,7 +2,7 @@
 
 import { type Client, type Options as Options2, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { documentsPublishDocumentData, documentsPublishDocumentErrors, documentsPublishDocumentResponses, documentsReadDocumentData, documentsReadDocumentErrors, documentsReadDocumentResponses, documentsReadDocumentsData, documentsReadDocumentsErrors, documentsReadDocumentsResponses, employeesCreateEmployeeData, employeesCreateEmployeeErrors, employeesCreateEmployeeResponses, employeesReadEmployeeByIdData, employeesReadEmployeeByIdErrors, employeesReadEmployeeByIdResponses, employeesReadEmployeeMeData, employeesReadEmployeeMeResponses, employeesReadEmployeesData, employeesReadEmployeesErrors, employeesReadEmployeesResponses, employeesUpdateEmployeeData, employeesUpdateEmployeeErrors, employeesUpdateEmployeeMeData, employeesUpdateEmployeeMeErrors, employeesUpdateEmployeeMeResponses, employeesUpdateEmployeeResponses, employeesUpdatePasswordMeData, employeesUpdatePasswordMeErrors, employeesUpdatePasswordMeResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses, workspacesAddEmployeeToWorkspaceData, workspacesAddEmployeeToWorkspaceErrors, workspacesAddEmployeeToWorkspaceResponses, workspacesCreateWorkspaceData, workspacesCreateWorkspaceErrors, workspacesCreateWorkspaceResponses, workspacesDeleteWorkspaceData, workspacesDeleteWorkspaceErrors, workspacesDeleteWorkspaceResponses, workspacesReadMyWorkspacesData, workspacesReadMyWorkspacesErrors, workspacesReadMyWorkspacesResponses, workspacesReadWorkspaceData, workspacesReadWorkspaceEmployeesData, workspacesReadWorkspaceEmployeesErrors, workspacesReadWorkspaceEmployeesResponses, workspacesReadWorkspaceErrors, workspacesReadWorkspaceResponses, workspacesReadWorkspacesData, workspacesReadWorkspacesErrors, workspacesReadWorkspacesResponses, workspacesRemoveEmployeeFromWorkspaceData, workspacesRemoveEmployeeFromWorkspaceErrors, workspacesRemoveEmployeeFromWorkspaceResponses, workspacesRenameWorkspaceData, workspacesRenameWorkspaceErrors, workspacesRenameWorkspaceResponses } from './types.gen';
+import type { documentsChangeDocumentData, documentsChangeDocumentErrors, documentsChangeDocumentResponses, documentsDeleteDocumentData, documentsDeleteDocumentErrors, documentsDeleteDocumentResponses, documentsPublishDocumentData, documentsPublishDocumentErrors, documentsPublishDocumentResponses, documentsReadDocumentData, documentsReadDocumentErrors, documentsReadDocumentResponses, documentsReadDocumentsData, documentsReadDocumentsErrors, documentsReadDocumentsResponses, employeesCreateEmployeeData, employeesCreateEmployeeErrors, employeesCreateEmployeeResponses, employeesReadEmployeeByIdData, employeesReadEmployeeByIdErrors, employeesReadEmployeeByIdResponses, employeesReadEmployeeMeData, employeesReadEmployeeMeResponses, employeesReadEmployeesData, employeesReadEmployeesErrors, employeesReadEmployeesResponses, employeesUpdateEmployeeData, employeesUpdateEmployeeErrors, employeesUpdateEmployeeMeData, employeesUpdateEmployeeMeErrors, employeesUpdateEmployeeMeResponses, employeesUpdateEmployeeResponses, employeesUpdatePasswordMeData, employeesUpdatePasswordMeErrors, employeesUpdatePasswordMeResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses, workspacesAddEmployeeToWorkspaceData, workspacesAddEmployeeToWorkspaceErrors, workspacesAddEmployeeToWorkspaceResponses, workspacesCreateWorkspaceData, workspacesCreateWorkspaceErrors, workspacesCreateWorkspaceResponses, workspacesDeleteWorkspaceData, workspacesDeleteWorkspaceErrors, workspacesDeleteWorkspaceResponses, workspacesReadMyWorkspacesData, workspacesReadMyWorkspacesErrors, workspacesReadMyWorkspacesResponses, workspacesReadWorkspaceData, workspacesReadWorkspaceEmployeesData, workspacesReadWorkspaceEmployeesErrors, workspacesReadWorkspaceEmployeesResponses, workspacesReadWorkspaceErrors, workspacesReadWorkspaceResponses, workspacesReadWorkspacesData, workspacesReadWorkspacesErrors, workspacesReadWorkspacesResponses, workspacesRemoveEmployeeFromWorkspaceData, workspacesRemoveEmployeeFromWorkspaceErrors, workspacesRemoveEmployeeFromWorkspaceResponses, workspacesRenameWorkspaceData, workspacesRenameWorkspaceErrors, workspacesRenameWorkspaceResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -366,6 +366,21 @@ export class DocumentsService {
     }
     
     /**
+     * Delete Document
+     *
+     * Delete a Document: its publisher, while they can read it, or any
+     * Administrator.
+     */
+    public static deleteDocument<ThrowOnError extends boolean = true>(options: Options<documentsDeleteDocumentData, ThrowOnError>) {
+        return (options.client ?? client).delete<documentsDeleteDocumentResponses, documentsDeleteDocumentErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/documents/{document_id}',
+            ...options
+        });
+    }
+    
+    /**
      * Read Document
      *
      * Get a Document the current Employee can read.
@@ -376,6 +391,25 @@ export class DocumentsService {
             security: [{ scheme: 'bearer', type: 'http' }],
             url: '/api/v1/documents/{document_id}',
             ...options
+        });
+    }
+    
+    /**
+     * Change Document
+     *
+     * Change a Document's title or Markdown: its publisher, while they can read
+     * it, or any Administrator. Its Workspace cannot be changed.
+     */
+    public static changeDocument<ThrowOnError extends boolean = true>(options: Options<documentsChangeDocumentData, ThrowOnError>) {
+        return (options.client ?? client).patch<documentsChangeDocumentResponses, documentsChangeDocumentErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/documents/{document_id}',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
         });
     }
 }

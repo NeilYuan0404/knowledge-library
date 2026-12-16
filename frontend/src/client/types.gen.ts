@@ -84,6 +84,14 @@ export type DocumentPublic = {
      * Body
      */
     body: string;
+    /**
+     * Changed By Administrator
+     */
+    changed_by_administrator: string | null;
+    /**
+     * Can Change
+     */
+    can_change: boolean;
 };
 
 /**
@@ -116,6 +124,24 @@ export type DocumentSummary = {
      * Created At
      */
     created_at?: string | null;
+};
+
+/**
+ * DocumentUpdate
+ *
+ * A change to a Markdown Document's title or Markdown, or both. Anything
+ * else, such as its Workspace, is refused rather than ignored; SQLModel
+ * cannot forbid extra fields, so this is a plain Pydantic model.
+ */
+export type DocumentUpdate = {
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Body
+     */
+    body?: string | null;
 };
 
 /**
@@ -993,6 +1019,36 @@ export type documentsPublishDocumentResponses = {
 
 export type documentsPublishDocumentResponse = documentsPublishDocumentResponses[keyof documentsPublishDocumentResponses];
 
+export type documentsDeleteDocumentData = {
+    body?: never;
+    path: {
+        /**
+         * Document Id
+         */
+        document_id: string;
+    };
+    query?: never;
+    url: '/api/v1/documents/{document_id}';
+};
+
+export type documentsDeleteDocumentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type documentsDeleteDocumentError = documentsDeleteDocumentErrors[keyof documentsDeleteDocumentErrors];
+
+export type documentsDeleteDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type documentsDeleteDocumentResponse = documentsDeleteDocumentResponses[keyof documentsDeleteDocumentResponses];
+
 export type documentsReadDocumentData = {
     body?: never;
     path: {
@@ -1022,3 +1078,33 @@ export type documentsReadDocumentResponses = {
 };
 
 export type documentsReadDocumentResponse = documentsReadDocumentResponses[keyof documentsReadDocumentResponses];
+
+export type documentsChangeDocumentData = {
+    body: DocumentUpdate;
+    path: {
+        /**
+         * Document Id
+         */
+        document_id: string;
+    };
+    query?: never;
+    url: '/api/v1/documents/{document_id}';
+};
+
+export type documentsChangeDocumentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type documentsChangeDocumentError = documentsChangeDocumentErrors[keyof documentsChangeDocumentErrors];
+
+export type documentsChangeDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    200: DocumentPublic;
+};
+
+export type documentsChangeDocumentResponse = documentsChangeDocumentResponses[keyof documentsChangeDocumentResponses];

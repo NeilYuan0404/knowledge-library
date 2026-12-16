@@ -47,6 +47,11 @@ from app.api.errors import REFUSALS, refused
             "You can publish only into a Workspace you belong to",
         ),
         (documents.DocumentNotFound, 404, "Document not found"),
+        (
+            documents.NotPublisher,
+            400,
+            "Only its publisher or an Administrator can change or delete this Document",
+        ),
     ],
 )
 def test_each_refusal_has_its_status_and_detail(
