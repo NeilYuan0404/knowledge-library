@@ -26,10 +26,14 @@ DOCUMENTS = f"{settings.API_V1_STR}/documents"
 WORKSPACES = f"{settings.API_V1_STR}/workspaces"
 
 
-def signed_in_employee(client: TestClient, db: Session) -> tuple[str, dict[str, str]]:
+def signed_in_employee(
+    client: TestClient, db: Session, full_name: str | None = None
+) -> tuple[str, dict[str, str]]:
     """Add an Employee and sign them in, returning their id and headers."""
     email, password = random_email(), random_lower_string()
-    employee = add_employee(db, EmployeeCreate(email=email, password=password))
+    employee = add_employee(
+        db, EmployeeCreate(email=email, password=password, full_name=full_name)
+    )
     headers = employee_authentication_headers(
         client=client, email=email, password=password
     )
@@ -166,3 +170,61 @@ def test_workspace_containing_a_document_cannot_be_deleted(
     )
     r = client.get(f"{WORKSPACES}/{workspace_id}", headers=administrator_token_headers)
     assert r.status_code == 200
+
+
+def test_publisher_is_shown_by_name_or_by_email_when_they_have_none(
+    client: TestClient, db: Session
+) -> None:
+    named_id, named = signed_in_employee(client, db, full_name="Grace Hopper")
+    unnamed_id, unnamed = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, named_id, unnamed_id)
+    unnamed_email = client.get(
+        f"{settings.API_V1_STR}/employees/me", headers=unnamed
+    ).json()["email"]
+
+    by_named = publish(client, named, workspace_id).json()
+    by_unnamed = publish(client, unnamed, workspace_id).json()
+
+    listed = client.get(f"{DOCUMENTS}/", headers=named).json()["data"]
+    publishers = {d["id"]: d["publisher"] for d in listed}
+    assert publishers == {
+        by_named["id"]: "Grace Hopper",
+        by_unnamed["id"]: unnamed_email,
+    }
+    assert by_unnamed["publisher"] == unnamed_email
+
+
+def test_administrator_lists_documents_of_workspaces_they_do_not_belong_to(
+    client: TestClient, db: Session, administrator_token_headers: dict[str, str]
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    document = publish(client, publisher, workspace_with(client, publisher_id)).json()
+
+    r = client.get(f"{DOCUMENTS}/", headers=administrator_token_headers)
+    assert r.status_code == 200
+    assert document["id"] in {d["id"] for d in r.json()["data"]}
+
+
+def test_publisher_removed_from_the_workspace_can_no_longer_read_it(
+    client: TestClient, db: Session, administrator_token_headers: dict[str, str]
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    colleague_id, colleague = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, publisher_id, colleague_id)
+    document = publish(client, publisher, workspace_id).json()
+
+    r = client.delete(
+        f"{WORKSPACES}/{workspace_id}/employees/{publisher_id}",
+        headers=administrator_token_headers,
+    )
+    assert r.status_code == 200
+
+    assert (
+        client.get(f"{DOCUMENTS}/{document['id']}", headers=publisher).status_code
+        == 404
+    )
+    assert client.get(f"{DOCUMENTS}/", headers=publisher).json()["count"] == 0
+    assert (
+        client.get(f"{DOCUMENTS}/{document['id']}", headers=colleague).status_code
+        == 200
+    )

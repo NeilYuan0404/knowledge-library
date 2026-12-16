@@ -1,12 +1,12 @@
-"""Every way Employee administration refuses a change, as the UI sees it."""
+"""Every way a domain module refuses, as the UI sees it."""
 
 import asyncio
 import json
 
 import pytest
 
-from app import employees
-from app.api.errors import employee_administration_refused
+from app import documents, employees
+from app.api.errors import REFUSALS, refused
 
 
 @pytest.mark.parametrize(
@@ -40,14 +40,21 @@ from app.api.errors import employee_administration_refused
             "The Employee doesn't have enough privileges",
         ),
         (employees.EmailTaken, 409, "Employee with this email already exists"),
+        # 400 rather than 403, which would send an Administrator off their page
+        (
+            documents.NotInWorkspace,
+            400,
+            "You can publish only into a Workspace you belong to",
+        ),
+        (documents.DocumentNotFound, 404, "Document not found"),
     ],
 )
 def test_each_refusal_has_its_status_and_detail(
-    refusal: type[employees.EmployeeAdministrationRefused],
+    refusal: type[Exception],
     status_code: int,
     detail: str,
 ) -> None:
-    response = asyncio.run(employee_administration_refused(None, refusal()))  # type: ignore[arg-type]
+    response = asyncio.run(refused(None, refusal()))  # type: ignore[arg-type]
 
     assert response.status_code == status_code
     assert json.loads(bytes(response.body)) == {"detail": detail}
@@ -61,5 +68,5 @@ def test_every_refusal_is_mapped() -> None:
             found |= {subclass, *subclasses(subclass)}
         return found
 
-    for refusal in subclasses(employees.EmployeeAdministrationRefused):
-        asyncio.run(employee_administration_refused(None, refusal()))  # type: ignore[arg-type]
+    for refusal in {r for base in REFUSALS for r in subclasses(base)}:
+        asyncio.run(refused(None, refusal()))  # type: ignore[arg-type]

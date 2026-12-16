@@ -122,8 +122,7 @@ export const WorkspaceActionsMenu = ({
             <DialogTitle>Delete Workspace</DialogTitle>
             <DialogDescription>
               Delete <strong>{workspace.name}</strong>? Every Employee in it
-              stops belonging to it. A Workspace that contains Documents cannot
-              be deleted. This cannot be undone.
+              stops belonging to it. This cannot be undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

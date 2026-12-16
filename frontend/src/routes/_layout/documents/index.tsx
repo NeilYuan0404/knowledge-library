@@ -1,4 +1,4 @@
-import { useSuspenseQuery } from "@tanstack/react-query"
+import { useSuspenseInfiniteQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { Plus } from "lucide-react"
 import { Suspense } from "react"
@@ -7,6 +7,7 @@ import { DocumentsService } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
 import { columns } from "@/components/Documents/columns"
 import { Button } from "@/components/ui/button"
+import { LoadingButton } from "@/components/ui/loading-button"
 import { Skeleton } from "@/components/ui/skeleton"
 
 export const Route = createFileRoute("/_layout/documents/")({
@@ -16,14 +17,29 @@ export const Route = createFileRoute("/_layout/documents/")({
   }),
 })
 
+const PAGE_SIZE = 100
+
 function DocumentsTableContent() {
-  const { data: documents } = useSuspenseQuery({
-    queryKey: ["documents"],
-    queryFn: async () =>
-      (await DocumentsService.readDocuments({ query: { skip: 0, limit: 100 } }))
-        .data,
-  })
-  if (documents.data.length === 0) {
+  // The server sends at most a page at a time, so later pages load on demand
+  const { data, hasNextPage, fetchNextPage, isFetchingNextPage } =
+    useSuspenseInfiniteQuery({
+      queryKey: ["documents"],
+      queryFn: async ({ pageParam }) =>
+        (
+          await DocumentsService.readDocuments({
+            query: { skip: pageParam, limit: PAGE_SIZE },
+          })
+        ).data,
+      initialPageParam: 0,
+      getNextPageParam: (lastPage, pages) => {
+        const loaded = pages.reduce((n, page) => n + page.data.length, 0)
+        return loaded < lastPage.count && lastPage.data.length > 0
+          ? loaded
+          : undefined
+      },
+    })
+  const documents = data.pages.flatMap((page) => page.data)
+  if (documents.length === 0) {
     return (
       <p className="text-muted-foreground py-12 text-center">
         There are no Documents to read yet. Documents published in your
@@ -31,7 +47,21 @@ function DocumentsTableContent() {
       </p>
     )
   }
-  return <DataTable columns={columns} data={documents.data} />
+  return (
+    <div className="flex flex-col gap-4">
+      <DataTable columns={columns} data={documents} />
+      {hasNextPage && (
+        <LoadingButton
+          variant="outline"
+          className="self-center"
+          loading={isFetchingNextPage}
+          onClick={() => fetchNextPage()}
+        >
+          Show more Documents
+        </LoadingButton>
+      )}
+    </div>
+  )
 }
 
 function Documents() {
