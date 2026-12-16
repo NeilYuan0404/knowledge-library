@@ -18,7 +18,7 @@ test("An Employee publishes a Document that a colleague in the Workspace opens",
 
   const page = await openSignedOutPage(browser)
   await logInEmployee(page, publisher.email, publisher.password)
-  await page.getByRole("link", { name: "Documents" }).click()
+  await page.getByRole("link", { name: "Documents", exact: true }).click()
   await page.getByRole("link", { name: "Publish Document" }).click()
 
   await page.getByRole("combobox", { name: "Workspace" }).click()
@@ -43,7 +43,9 @@ test("An Employee publishes a Document that a colleague in the Workspace opens",
 
   const colleaguePage = await openSignedOutPage(browser)
   await logInEmployee(colleaguePage, colleague.email, colleague.password)
-  await colleaguePage.getByRole("link", { name: "Documents" }).click()
+  await colleaguePage
+    .getByRole("link", { name: "Documents", exact: true })
+    .click()
   const row = colleaguePage.getByRole("row").filter({ hasText: title })
   await expect(row).toContainText(workspaceName)
   await expect(row).toContainText("Test Employee")
