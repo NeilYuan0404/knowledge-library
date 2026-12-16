@@ -122,3 +122,46 @@
     cursor: pointer;
   }
 }
+
+/* A rendered Document */
+.markdown {
+  @apply flex flex-col gap-4 leading-7;
+}
+.markdown h1 {
+  @apply text-3xl font-bold tracking-tight;
+}
+.markdown h2 {
+  @apply text-2xl font-semibold tracking-tight;
+}
+.markdown h3 {
+  @apply text-xl font-semibold;
+}
+.markdown h4,
+.markdown h5,
+.markdown h6 {
+  @apply font-semibold;
+}
+.markdown a {
+  @apply text-primary underline underline-offset-4;
+}
+.markdown ul {
+  @apply list-disc pl-6;
+}
+.markdown ol {
+  @apply list-decimal pl-6;
+}
+.markdown blockquote {
+  @apply border-l-4 pl-4 text-muted-foreground italic;
+}
+.markdown code {
+  @apply rounded bg-muted px-1 py-0.5 font-mono text-sm;
+}
+.markdown pre {
+  @apply overflow-x-auto rounded-md bg-muted p-4;
+}
+.markdown pre code {
+  @apply bg-transparent p-0;
+}
+.markdown hr {
+  @apply border-border;
+}
