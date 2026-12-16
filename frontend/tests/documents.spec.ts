@@ -145,6 +145,86 @@ test("The publisher edits a Document in place; a colleague may not", async ({
   ).toBeVisible()
 })
 
+test("A failed load is not an empty library", async ({ browser }) => {
+  const employee = { email: randomEmail(), password: randomPassword() }
+  await createEmployee(employee)
+
+  const page = await openSignedOutPage(browser)
+  await page.route(/\/api\/v1\/workspaces\/mine/, (route) => route.abort())
+  await page.route(/\/api\/v1\/documents\/?/, (route) => route.abort())
+  await logInEmployee(page, employee.email, employee.password)
+
+  const workspaces = page
+    .getByRole("alert")
+    .filter({ hasText: "Your Workspaces could not be loaded." })
+  const documents = page
+    .getByRole("alert")
+    .filter({ hasText: "Documents could not be loaded." })
+  await expect(workspaces).toBeVisible()
+  await expect(documents).toBeVisible()
+  await expect(page.getByText("You belong to no Workspace yet.")).toHaveCount(0)
+  await expect(
+    page.getByRole("heading", { name: "There are no Documents to read yet" }),
+  ).toHaveCount(0)
+
+  await page.unroute(/\/api\/v1\/workspaces\/mine/)
+  await page.unroute(/\/api\/v1\/documents\/?/)
+  await workspaces.getByRole("button", { name: "Try again" }).click()
+  await documents.getByRole("button", { name: "Try again" }).click()
+  await expect(page.getByText("You belong to no Workspace yet.")).toBeVisible()
+  await expect(
+    page.getByRole("heading", { name: "There are no Documents to read yet" }),
+  ).toBeVisible()
+
+  // A fresh visit, so a successful empty list is not already cached
+  const publishPage = await openSignedOutPage(browser)
+  await publishPage.route(/\/api\/v1\/workspaces\/mine/, (route) =>
+    route.abort(),
+  )
+  await logInEmployee(publishPage, employee.email, employee.password)
+  await publishPage.goto("/documents/new")
+  const publish = publishPage
+    .getByRole("alert")
+    .filter({ hasText: "Workspaces could not be loaded." })
+  await expect(publish).toBeVisible()
+  await expect(publishPage.getByText("nowhere to publish")).toHaveCount(0)
+  await publishPage.unroute(/\/api\/v1\/workspaces\/mine/)
+  await publish.getByRole("button", { name: "Try again" }).click()
+  await expect(publishPage.getByText("nowhere to publish")).toBeVisible()
+})
+
+test("An Employee can publish into a Workspace past the first hundred they belong to", async ({
+  browser,
+}) => {
+  test.setTimeout(180_000)
+  const employee = { email: randomEmail(), password: randomPassword() }
+  const { id: employeeId } = await createEmployee(employee)
+  const suffix = randomSuffix()
+  const names = Array.from(
+    { length: 101 },
+    (_, index) => `Paged ${suffix} ${String(index).padStart(3, "0")}`,
+  )
+  for (const name of names) {
+    await createWorkspace(name, [employeeId])
+  }
+  const lastName = names[100]
+
+  const page = await openSignedOutPage(browser)
+  await logInEmployee(page, employee.email, employee.password)
+  await expect(page.getByText(lastName)).toBeVisible()
+  await page.goto("/documents/new")
+  await page.getByRole("combobox", { name: "Workspace" }).click()
+  const option = page.getByRole("option", { name: lastName })
+  await option.scrollIntoViewIfNeeded()
+  await option.click()
+  const title = `Past the page ${suffix}`
+  await page.getByLabel("Title").fill(title)
+  await page.getByLabel("Markdown").fill("Chosen from the second page")
+  await page.getByRole("button", { name: "Publish" }).click()
+  await expect(page.getByRole("heading", { name: title })).toBeVisible()
+  await expect(page.getByText(lastName)).toBeVisible()
+})
+
 test("An Administrator edits another Employee's Document and is named, then deletes it after confirming", async ({
   page,
 }) => {

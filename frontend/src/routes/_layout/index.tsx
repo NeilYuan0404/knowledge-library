@@ -2,9 +2,11 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { FileText, FolderKanban } from "lucide-react"
 
-import { DocumentsService, WorkspacesService } from "@/client"
+import { DocumentsService } from "@/client"
+import { LoadFailed } from "@/components/Common/LoadFailed"
 import { Skeleton } from "@/components/ui/skeleton"
 import useAuth from "@/hooks/useAuth"
+import { useMyWorkspaces } from "@/hooks/useMyWorkspaces"
 
 export const Route = createFileRoute("/_layout/")({
   component: Dashboard,
@@ -18,21 +20,18 @@ export const Route = createFileRoute("/_layout/")({
 })
 
 function MyWorkspaces() {
-  const { data, isPending } = useQuery({
-    queryKey: ["workspaces", "mine"],
-    queryFn: async () =>
-      (
-        await WorkspacesService.readMyWorkspaces({
-          query: { skip: 0, limit: 100 },
-        })
-      ).data,
-  })
+  const { data, isPending, isError, refetch } = useMyWorkspaces()
 
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">Your Workspaces</h2>
       {isPending ? (
         <Skeleton className="h-10 w-64" />
+      ) : isError && !data ? (
+        <LoadFailed
+          message="Your Workspaces could not be loaded."
+          onRetry={() => refetch()}
+        />
       ) : data?.data.length ? (
         <ul className="flex flex-wrap gap-2">
           {data.data.map((workspace) => (
@@ -55,14 +54,23 @@ function MyWorkspaces() {
 }
 
 function RecentDocuments() {
-  const { data, isPending } = useQuery({
+  const { data, isPending, isError, refetch } = useQuery({
     queryKey: ["documents", "recent"],
     queryFn: async () =>
       (await DocumentsService.readDocuments({ query: { skip: 0, limit: 5 } }))
         .data,
+    retry: 1,
   })
 
   if (isPending) return <Skeleton className="h-24 w-full" />
+  if (isError && !data) {
+    return (
+      <LoadFailed
+        message="Documents could not be loaded."
+        onRetry={() => refetch()}
+      />
+    )
+  }
   if (!data?.data.length) {
     return (
       <div className="flex flex-col items-center justify-center text-center py-12">

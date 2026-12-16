@@ -1,10 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
-import { DocumentsService, WorkspacesService } from "@/client"
+import { DocumentsService } from "@/client"
+import { LoadFailed } from "@/components/Common/LoadFailed"
 import {
   DocumentFields,
   documentFieldsSchema,
@@ -28,6 +29,7 @@ import {
 } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import useCustomToast from "@/hooks/useCustomToast"
+import { useMyWorkspaces } from "@/hooks/useMyWorkspaces"
 import { handleError } from "@/utils"
 
 export const Route = createFileRoute("/_layout/documents/new")({
@@ -49,15 +51,7 @@ function PublishDocument() {
   const { showSuccessToast, showErrorToast } = useCustomToast()
 
   // Anyone, an Administrator too, publishes only where they belong
-  const workspaces = useQuery({
-    queryKey: ["workspaces", "mine"],
-    queryFn: async () =>
-      (
-        await WorkspacesService.readMyWorkspaces({
-          query: { skip: 0, limit: 100 },
-        })
-      ).data,
-  })
+  const workspaces = useMyWorkspaces()
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -91,6 +85,11 @@ function PublishDocument() {
       </div>
       {workspaces.isPending ? (
         <Skeleton className="h-64 w-full" />
+      ) : workspaces.isError && !workspaces.data ? (
+        <LoadFailed
+          message="Workspaces could not be loaded."
+          onRetry={() => workspaces.refetch()}
+        />
       ) : !workspaces.data?.data.length ? (
         <p className="py-12 text-center text-muted-foreground">
           You belong to no Workspace yet, so there is nowhere to publish. An

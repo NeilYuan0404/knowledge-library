@@ -5,6 +5,7 @@ are covered against `app.documents` in tests/test_documents.py.
 
 import uuid
 
+import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from sqlmodel import Session
@@ -107,6 +108,44 @@ def test_publishing_outside_ones_workspaces_is_refused(
         assert (
             r.json()["detail"] == "You can publish only into a Workspace you belong to"
         )
+
+
+@pytest.mark.parametrize(
+    ("title", "body"),
+    [("x" * 256, "# Hello"), ("Guide", "x" * 100_001)],
+)
+def test_publishing_an_overlong_title_or_markdown_is_invalid(
+    client: TestClient, db: Session, title: str, body: str
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, publisher_id)
+
+    r = client.post(
+        f"{DOCUMENTS}/",
+        headers=publisher,
+        json={"workspace_id": workspace_id, "title": title, "body": body},
+    )
+    assert r.status_code == 422
+    assert client.get(f"{DOCUMENTS}/", headers=publisher).json()["count"] == 0
+
+
+def test_a_document_at_the_title_and_markdown_limits_is_published(
+    client: TestClient, db: Session
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    title, body = "T" * 255, "m" * 100_000
+
+    r = client.post(
+        f"{DOCUMENTS}/",
+        headers=publisher,
+        json={
+            "workspace_id": workspace_with(client, publisher_id),
+            "title": title,
+            "body": body,
+        },
+    )
+    assert r.status_code == 200
+    assert (r.json()["title"], r.json()["body"]) == (title, body)
 
 
 def test_publishing_without_a_title_is_invalid(client: TestClient, db: Session) -> None:
@@ -265,6 +304,21 @@ def test_publisher_changes_and_deletes_their_document(
     assert r.json() == {"message": "Document deleted successfully"}
     r = client.get(f"{DOCUMENTS}/{document['id']}", headers=colleague)
     assert r.status_code == 404
+
+
+def test_changing_to_an_overlong_title_or_markdown_is_invalid(
+    client: TestClient, db: Session
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    document = publish(client, publisher, workspace_with(client, publisher_id)).json()
+
+    for change in ({"title": "x" * 256}, {"body": "x" * 100_001}):
+        r = client.patch(
+            f"{DOCUMENTS}/{document['id']}", headers=publisher, json=change
+        )
+        assert r.status_code == 422
+    kept = client.get(f"{DOCUMENTS}/{document['id']}", headers=publisher).json()
+    assert (kept["title"], kept["body"]) == ("Guide", "# Hello")
 
 
 def test_changing_to_an_empty_title_or_markdown_is_invalid(
