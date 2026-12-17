@@ -46,8 +46,9 @@ class Settings(BaseSettings):
     # The most tokens one answer may take, reasoning included, which bounds
     # what it costs
     OPENAI_ANSWER_MAX_TOKENS: int = Field(default=4000, gt=0)
-    # How long a call to OpenAI may take before it is given up on
-    OPENAI_TIMEOUT_SECONDS: float = Field(default=60, gt=0)
+    # How long a call to OpenAI may take before it is given up on; it is
+    # tried twice at most, while an Employee waits
+    OPENAI_TIMEOUT_SECONDS: float = Field(default=30, gt=0)
     # The size of the vectors Document chunks are embedded as, at most 1536
     # for OpenAI's text-embedding-3-small; changing the size, or the model,
     # means running `python -m app.index_documents` to embed them again.
