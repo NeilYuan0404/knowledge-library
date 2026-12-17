@@ -66,7 +66,7 @@ To test the backend from the `backend` directory, run:
 $ uv run bash scripts/test.sh
 ```
 
-The tests run with Pytest. Modify existing tests or add new ones in `./backend/tests/`.
+The tests run with Pytest. Modify existing tests or add new ones in `./backend/tests/`. They always embed and answer with the offline fakes, whatever `MODEL_PROVIDER` says in `.env`, so they never call OpenAI or need its key.
 
 If you use GitHub Actions, the tests will run automatically.
 
@@ -104,7 +104,12 @@ The session is a signed token kept in the browser's local storage, so it survive
 
 Every Markdown Document is split into chunks, and each chunk is embedded as a vector and stored in the `documentchunk` table, for Conversations to retrieve from. PostgreSQL therefore needs the [pgvector](https://github.com/pgvector/pgvector) extension; the `pgvector/pgvector` image in Docker Compose has it. Publishing or editing Markdown replaces its chunks in the same change, and deleting a Document deletes them. If the embedding provider fails, the publish or edit is refused with `503` and nothing changes. Uploaded Documents are not indexed yet.
 
-All embeddings go through `app/embeddings.py`. No vendor has been chosen, so the only provider is a deterministic fake that works offline and needs no API key; `EMBEDDING_DIMENSIONS` sets the size of its vectors (the default is `256`).
+All embeddings go through `app/embeddings.py`, and all answers through `app/llm.py`. `MODEL_PROVIDER` chooses who makes them, and has no default, so the backend refuses to start until it is set:
+
+* `openai`: OpenAI's API, with the key in `OPENAI_API_KEY`, which is a secret and stays out of Git. The models are `OPENAI_EMBEDDING_MODEL` (the default is `text-embedding-3-small`) and `OPENAI_ANSWER_MODEL` (the default is `gpt-5.4-mini`); `OPENAI_ANSWER_MAX_TOKENS` bounds one answer (the default is `4000`), `OPENAI_TIMEOUT_SECONDS` one call (the default is `60`), and `OPENAI_BASE_URL` can point at another OpenAI endpoint, such as its EU one. Why OpenAI: [ADR 0003](../docs/adr/0003-openai-for-embeddings-and-answers.md).
+* `fake`: deterministic stand-ins that work offline and need no key, for development and tests only. They understand nothing: the fake answer quotes the passages it is given.
+
+`EMBEDDING_DIMENSIONS` sets the size of the vectors (the default is `1536`, the most `text-embedding-3-small` makes).
 
 Each Document records how its chunks were made: the chunking (`CHUNKING` in `app/indexing.py`, to change with the chunker) and the embedding model. To index the Documents that need it (those never indexed, and all of them after the chunking, the model or its size changes), run:
 
@@ -118,9 +123,15 @@ $ uv run python -m app.index_documents
 
 An Employee asks a question in a Conversation, and the answer is drawn only from the Documents they can read at that moment; an Administrator's from every Document. The question is embedded like the chunks (see [Document Indexing](#document-indexing)), and the chunks most alike it are retrieved from the Documents the asker can read: who can read what is part of the retrieval query, so nothing else is ever loaded or sent to the model. Only chunks of Documents indexed with the current chunking and embedding model are compared with the question, since the others may be vectors of another size.
 
-All answers go through `app/llm.py`. No vendor has been chosen, so the only provider is a deterministic fake that quotes the passages it is given and needs no API key. A real provider must set explicit timeouts, keep its instructions apart from the question and the Documents' text, and cite the sources it used by their index; an answer can cite only Documents that were retrieved for it. Each citation keeps the Document's id and its title at the time, so earlier answers stay as they were after a Document is retitled, deleted, or can no longer be read.
+All answers go through `app/llm.py` (see [Document Indexing](#document-indexing) for choosing the provider). A provider sets explicit timeouts, keeps its instructions apart from the question and the Documents' text, and cites the sources it used by their index; an answer can cite only Documents that were retrieved for it. OpenAI is asked for JSON of a fixed form and not to store the request; a call that times out or meets a rate limit or a server error is tried twice more after a pause. Each citation keeps the Document's id and its title at the time, so earlier answers stay as they were after a Document is retitled, deleted, or can no longer be read.
 
-A chunk is used only if the cosine similarity of its embedding and the question's is at least `ANSWER_MIN_SIMILARITY` (from -1 to 1; the default is `0.3`), and an answer draws on at most `ANSWER_MAX_CHUNKS` chunks (the default is `8`). When no chunk is alike enough, or the model cites none of them, the answer says that none of the readable Documents answer the question and cites nothing; the model is not asked at all when nothing was retrieved. What is alike enough depends on the embedding model, so choose the threshold again whenever the model changes. With Docker Compose, the variables are already passed to the `backend` service in `compose.yml`.
+A chunk is used only if the cosine similarity of its embedding and the question's is at least `ANSWER_MIN_SIMILARITY` (from -1 to 1; the default is `0.3`), and an answer draws on at most `ANSWER_MAX_CHUNKS` chunks (the default is `8`). When no chunk is alike enough, or the model cites none of them, the answer says that none of the readable Documents answer the question and cites nothing; the model is not asked at all when nothing was retrieved. What is alike enough depends on the embedding model, so choose the threshold again whenever the model changes: run
+
+```console
+$ uv run python -m app.similarity_report "How many days of holiday do I get?" "What is the capital of France?"
+```
+
+with questions the Documents answer and questions they do not. It prints, for each question, the similarity of the five chunks most alike it, and their Documents' titles, whoever can read them, never their text. Choose a threshold below the best match of every answered question and above the best match of every one to refuse. With Docker Compose, the variables are already passed to the `backend` service in `compose.yml`.
 
 An Employee can come back to any of their Conversations and ask a follow-up (`POST /conversations/{id}/questions`). It is retrieved for together with the earlier questions, and the model is sent the earlier questions and answers too, so a question such as "and for part-timers?" finds what it refers to. Only the latest `ANSWER_MAX_TURNS` turns are used (the default is `6`), and never a turn whose answer was given from a Document the Employee cannot read right now, a deleted one included: that answer may quote the Document. That covers every Document retrieved for the answer, kept with it, and not only those it cites, since the model may restate one it left uncited. Nor is any turn after it, which was answered with it and may restate it. Such turns still show, with its citations, when the Conversation is opened.
 

@@ -6,6 +6,7 @@ from pydantic import (
     Field,
     HttpUrl,
     PostgresDsn,
+    SecretStr,
     computed_field,
     field_validator,
     model_validator,
@@ -19,6 +20,8 @@ class Settings(BaseSettings):
         env_file="../.env",
         env_ignore_empty=True,
         extra="ignore",
+        # A settings error must not print the settings, secrets among them
+        hide_input_in_errors=True,
     )
     API_V1_STR: str = "/api/v1"
     SECRET_KEY: str
@@ -30,10 +33,25 @@ class Settings(BaseSettings):
     PROJECT_NAME: str
     # The largest file an Employee can upload as a Document: 25 MB
     DOCUMENT_UPLOAD_MAX_BYTES: int = Field(default=25 * 1024 * 1024, gt=0)
-    # The size of the vectors Document chunks are embedded as. No vendor is
-    # chosen yet, so the deterministic fake makes them; changing the size
+    # Which models embed Documents and answer questions: OpenAI's, or the
+    # offline fakes that development and tests use, which understand nothing.
+    # It has no default, so a deployment never answers with the fakes by
+    # mistake (see docs/adr/0003-openai-for-embeddings-and-answers.md).
+    MODEL_PROVIDER: Literal["openai", "fake"] | None = None
+    # Needed for MODEL_PROVIDER=openai, and secret
+    OPENAI_API_KEY: SecretStr | None = None
+    OPENAI_BASE_URL: str = "https://api.openai.com/v1"
+    OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"
+    OPENAI_ANSWER_MODEL: str = "gpt-5.4-mini"
+    # The most tokens one answer may take, reasoning included, which bounds
+    # what it costs
+    OPENAI_ANSWER_MAX_TOKENS: int = Field(default=4000, gt=0)
+    # How long a call to OpenAI may take before it is given up on
+    OPENAI_TIMEOUT_SECONDS: float = Field(default=60, gt=0)
+    # The size of the vectors Document chunks are embedded as, at most 1536
+    # for OpenAI's text-embedding-3-small; changing the size, or the model,
     # means running `python -m app.index_documents` to embed them again.
-    EMBEDDING_DIMENSIONS: int = Field(default=256, gt=0)
+    EMBEDDING_DIMENSIONS: int = Field(default=1536, gt=0)
     # How alike a chunk must be to a question, as the cosine similarity of
     # their embeddings, for an answer to use it; when none is, the answer is a
     # refusal. What is alike enough depends on the embedding model, so choose
@@ -90,6 +108,18 @@ class Settings(BaseSettings):
                 warnings.warn(message, stacklevel=1)
             else:
                 raise ValueError(message)
+
+    @model_validator(mode="after")
+    def _require_a_model_provider(self) -> Self:
+        if self.MODEL_PROVIDER is None:
+            raise ValueError(
+                "MODEL_PROVIDER is not set: set it to openai, with OPENAI_API_KEY, "
+                "to answer with OpenAI, or to fake to answer with the offline "
+                "fakes, for development and tests only"
+            )
+        if self.MODEL_PROVIDER == "openai" and not self.OPENAI_API_KEY:
+            raise ValueError("MODEL_PROVIDER is openai, but OPENAI_API_KEY is not set")
+        return self
 
     @model_validator(mode="after")
     def _enforce_non_default_secrets(self) -> Self:
