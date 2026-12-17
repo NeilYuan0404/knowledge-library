@@ -3,6 +3,7 @@ import {
   createEmployee,
   createWorkspace,
   publishDocument,
+  removeFromWorkspace,
 } from "./utils/accountsApi"
 import { logInEmployee, openSignedOutPage } from "./utils/employee"
 import { randomEmail, randomPassword } from "./utils/random"
@@ -45,7 +46,7 @@ test("An Employee asks a question and follows the citation to its Document", asy
 
   const page = await openSignedOutPage(browser)
   await logInEmployee(page, employee.email, employee.password)
-  await page.getByRole("link", { name: "Ask a question" }).click()
+  await page.getByRole("link", { name: "Conversations" }).click()
   await page.getByLabel("Question").fill(`How many ${word} days off?`)
   await page.getByRole("button", { name: "Ask" }).click()
 
@@ -90,4 +91,54 @@ test("Someone else's Conversation is not found", async ({ browser, page }) => {
   await otherPage.goto(conversationUrl)
 
   await expect(otherPage.getByText("Conversation not found")).toBeVisible()
+})
+
+test("An Employee reopens a Conversation, asks a follow-up, and finds a lost Document unavailable", async ({
+  browser,
+}) => {
+  const employee = { email: randomEmail(), password: randomPassword() }
+  const { id: employeeId } = await createEmployee(employee)
+  const workspace = await createWorkspace(`Workspace ${uniqueWord()}`, [
+    employeeId,
+  ])
+  const word = uniqueWord()
+  await publishDocument(employee, {
+    workspace_id: workspace.id,
+    title: "Holidays",
+    body: `Everyone gets ${word} days off.`,
+  })
+
+  const page = await openSignedOutPage(browser)
+  await logInEmployee(page, employee.email, employee.password)
+  await page.getByRole("link", { name: "Conversations" }).click()
+  await page.getByLabel("Question").fill(`How many ${word} days off?`)
+  await page.getByRole("button", { name: "Ask" }).click()
+  await expect(page.getByRole("region", { name: "Answer" })).toBeVisible()
+
+  // Away and back, through the list of the Employee's own Conversations
+  await page.getByRole("link", { name: "Documents" }).click()
+  await page.getByRole("link", { name: "Conversations" }).click()
+  await page.getByRole("link", { name: `How many ${word} days off?` }).click()
+  const answers = page.getByRole("region", { name: "Answer" })
+  await expect(answers).toHaveCount(1)
+  await expect(answers).toContainText(`Everyone gets ${word} days off.`)
+
+  // Means nothing on its own: only the earlier question names the subject
+  await page.getByLabel("Follow-up question").fill("And part-timers?")
+  await page.getByRole("button", { name: "Ask" }).click()
+  await expect(answers).toHaveCount(2)
+  await expect(page.getByText("And part-timers?")).toBeVisible()
+  await expect(answers.nth(1)).toContainText(`Everyone gets ${word} days off.`)
+  await expect(page.getByLabel("Follow-up question")).toHaveValue("")
+
+  // Once the Document cannot be read, the answers and cited title stay
+  await removeFromWorkspace(workspace.id, employeeId)
+  await page.reload()
+  await expect(answers).toHaveCount(2)
+  await expect(answers.first()).toContainText(`Everyone gets ${word} days off.`)
+  await answers.first().getByRole("link", { name: "Holidays" }).click()
+  await expect(page.getByText("Document not found")).toBeVisible()
+  await expect(
+    page.getByText("It may have been deleted, or you can no longer read it."),
+  ).toBeVisible()
 })

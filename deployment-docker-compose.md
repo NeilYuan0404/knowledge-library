@@ -38,6 +38,7 @@ You can also configure these environment variables as needed:
 * `EMBEDDING_DIMENSIONS`: The size of the vectors Documents are embedded as. The default is 256; see [Document Indexing](./backend/README.md#document-indexing).
 * `ANSWER_MIN_SIMILARITY`: How alike a Document chunk must be to a question for an answer to use it. The default is 0.3; see [Conversations](./backend/README.md#conversations).
 * `ANSWER_MAX_CHUNKS`: The most Document chunks one answer draws on. The default is 8.
+* `ANSWER_MAX_TURNS`: The most earlier turns of a Conversation a follow-up is retrieved for and asked with. The default is 6.
 
 ### Secrets
 
@@ -88,7 +89,7 @@ To enable Sentry, add the optional `SENTRY_DSN` repository variable.
 
 To change the upload limit for Documents, add the optional `DOCUMENT_UPLOAD_MAX_BYTES` repository variable.
 
-To tune indexing and answers, add the optional `EMBEDDING_DIMENSIONS`, `ANSWER_MIN_SIMILARITY` and `ANSWER_MAX_CHUNKS` repository variables.
+To tune indexing and answers, add the optional `EMBEDDING_DIMENSIONS`, `ANSWER_MIN_SIMILARITY`, `ANSWER_MAX_CHUNKS` and `ANSWER_MAX_TURNS` repository variables.
 
 Add these repository secrets:
 

@@ -11,7 +11,7 @@ from sqlmodel import Session
 
 from app.api.deps import get_llm_provider
 from app.core.config import settings
-from app.llm import Answer, LLMFailed, Source
+from app.llm import Answer, LLMFailed, Source, Turn
 from app.main import app
 from tests.api.routes.test_documents import (
     DOCUMENTS,
@@ -113,7 +113,9 @@ def test_asking_needs_a_session(client: TestClient) -> None:
 
 
 class FailingLLM:
-    def answer(self, question: str, sources: Sequence[Source]) -> Answer:
+    def answer(
+        self, question: str, sources: Sequence[Source], history: Sequence[Turn]
+    ) -> Answer:
         raise LLMFailed("The provider is down")
 
 
@@ -147,3 +149,106 @@ def test_a_provider_failure_is_a_clear_error_and_keeps_nothing(
     )
     r = client.get(f"{CONVERSATIONS}/", headers=employee)
     assert r.json()["count"] == 0
+
+
+def test_an_employee_asks_a_follow_up_in_their_conversation(
+    client: TestClient, db: Session
+) -> None:
+    employee_id, employee = signed_in_employee(client, db)
+    word = random_lower_string()
+    r = client.post(
+        f"{DOCUMENTS}/",
+        headers=employee,
+        json={
+            "workspace_id": workspace_with(client, employee_id),
+            "title": "Holidays",
+            "body": f"Everyone gets {word} days off.",
+        },
+    )
+    document_id = r.json()["id"]
+    r = client.post(
+        f"{CONVERSATIONS}/",
+        headers=employee,
+        json={"question": f"How many {word} days off?"},
+    )
+    conversation = r.json()
+
+    r = client.post(
+        f"{CONVERSATIONS}/{conversation['id']}/questions",
+        headers=employee,
+        json={"question": " And part-timers? "},
+    )
+
+    assert r.status_code == 200
+    followed = r.json()
+    assert followed["messages"][:2] == conversation["messages"]
+    question, answer = followed["messages"][2:]
+    assert (question["role"], question["content"]) == ("question", "And part-timers?")
+    assert answer["citations"] == [{"document_id": document_id, "title": "Holidays"}]
+    r = client.get(f"{CONVERSATIONS}/{conversation['id']}", headers=employee)
+    assert r.json() == followed
+
+
+def test_nobody_else_can_ask_in_a_conversation(
+    client: TestClient, db: Session, administrator_token_headers: dict[str, str]
+) -> None:
+    _, owner = signed_in_employee(client, db)
+    _, other = signed_in_employee(client, db)
+    r = client.post(f"{CONVERSATIONS}/", headers=owner, json={"question": "Mine?"})
+    conversation_id = r.json()["id"]
+
+    for headers in (other, administrator_token_headers):
+        r = client.post(
+            f"{CONVERSATIONS}/{conversation_id}/questions",
+            headers=headers,
+            json={"question": "May I?"},
+        )
+        assert (r.status_code, r.json()) == (404, {"detail": "Conversation not found"})
+
+
+@pytest.mark.parametrize("question", ["   ", "x" * 4001])
+def test_an_empty_or_overlong_follow_up_is_invalid(
+    client: TestClient, db: Session, question: str
+) -> None:
+    _, employee = signed_in_employee(client, db)
+    r = client.post(f"{CONVERSATIONS}/", headers=employee, json={"question": "Hi?"})
+
+    r = client.post(
+        f"{CONVERSATIONS}/{r.json()['id']}/questions",
+        headers=employee,
+        json={"question": question},
+    )
+
+    assert r.status_code == 422
+
+
+def test_a_follow_up_a_provider_fails_to_answer_is_a_clear_error(
+    client: TestClient, db: Session
+) -> None:
+    employee_id, employee = signed_in_employee(client, db)
+    word = random_lower_string()
+    client.post(
+        f"{DOCUMENTS}/",
+        headers=employee,
+        json={
+            "workspace_id": workspace_with(client, employee_id),
+            "title": "Some",
+            "body": f"{word} here.",
+        },
+    )
+    r = client.post(f"{CONVERSATIONS}/", headers=employee, json={"question": "Hi?"})
+    conversation = r.json()
+
+    app.dependency_overrides[get_llm_provider] = FailingLLM
+    try:
+        r = client.post(
+            f"{CONVERSATIONS}/{conversation['id']}/questions",
+            headers=employee,
+            json={"question": f"{word}?"},
+        )
+    finally:
+        app.dependency_overrides.pop(get_llm_provider)
+
+    assert r.status_code == 503
+    r = client.get(f"{CONVERSATIONS}/{conversation['id']}", headers=employee)
+    assert r.json() == conversation

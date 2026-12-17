@@ -45,7 +45,8 @@ function DocumentPage() {
       {error ? (
         <p className="py-12 text-center text-muted-foreground">
           {isNotFound(error)
-            ? "Document not found"
+            ? // The same whether it never existed, was deleted, or is unreadable
+              "Document not found. It may have been deleted, or you can no longer read it."
             : "The Document could not be loaded."}
         </p>
       ) : !document ? (

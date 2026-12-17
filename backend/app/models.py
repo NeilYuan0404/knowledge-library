@@ -304,6 +304,12 @@ class ConversationCreate(SQLModel):
     question: Question = Field(min_length=1, max_length=4000)
 
 
+class FollowUpCreate(SQLModel):
+    """Another question in a Conversation, answered in the light of the earlier."""
+
+    question: Question = Field(min_length=1, max_length=4000)
+
+
 # How long a Conversation's title, its first question shortened, can be
 CONVERSATION_TITLE_LENGTH = 255
 

@@ -1,6 +1,8 @@
 """
 Conversations: an Employee asks a question and is answered from the Documents
-they can read at that moment, each Document used cited by its title.
+they can read at that moment, each Document used cited by its title. They can
+come back to a Conversation and ask a follow-up, answered in the light of the
+earlier turns.
 
 A Conversation is its owner's alone: nobody else, an Administrator included,
 can list or open it, and one they cannot open is reported exactly as one
@@ -13,6 +15,12 @@ anything reaches the model. When no chunk is alike the question enough
 is `REFUSAL` with no citations, and nothing from outside the Documents is
 added. An answer cites only Documents that were retrieved for it.
 
+A follow-up is retrieved for, and asked with, the latest earlier turns
+(`ANSWER_MAX_TURNS`), except any turn whose answer cites a Document its owner
+cannot read right now, deleted ones included: that answer quotes the
+Document, so sending it again would leak it. Such a turn still shows when the
+Conversation is opened, citations and all, since its owner has seen it.
+
 Both providers are network calls, so they are called with no transaction
 open, and the Conversation is stored only once there is an answer: when a
 provider fails, nothing is stored.
@@ -22,15 +30,16 @@ Nothing here knows about HTTP; `app.api.errors` maps the refusals.
 
 import logging
 import uuid
+from collections.abc import Sequence
 
 from sqlalchemy import select as sa_select
 from sqlmodel import Session, col, func, select
 
-from app import retrieval
+from app import documents, retrieval
 from app.core.config import settings
 from app.embeddings import EmbeddingFailed, EmbeddingProvider
 from app.embeddings import configured_provider as configured_embedder
-from app.llm import LLMFailed, LLMProvider, Source
+from app.llm import LLMFailed, LLMProvider, Source, Turn
 from app.llm import configured_provider as configured_llm
 from app.models import (
     CONVERSATION_TITLE_LENGTH,
@@ -41,6 +50,7 @@ from app.models import (
     ConversationPublic,
     ConversationsPublic,
     ConversationSummary,
+    Document,
     Employee,
 )
 
@@ -80,47 +90,65 @@ def start_conversation(
     An Employee starts a Conversation with a question, and it is stored with
     its answer. If a provider fails, nothing is stored.
     """
-    embedder = embedder or configured_embedder()
-    # No transaction is left open while a provider is called
-    session.rollback()
-    try:
-        question_embedding = retrieval.embed_question(question, embedder=embedder)
-    except EmbeddingFailed:
-        logger.exception("Could not embed a question")
-        raise AnsweringFailed
-    retrieved = retrieval.retrieve(
+    content, citations = _ask(
         session,
-        reader=employee,
-        question_embedding=question_embedding,
-        embedder=embedder,
-        min_similarity=settings.ANSWER_MIN_SIMILARITY,
-        max_chunks=settings.ANSWER_MAX_CHUNKS,
+        asker=employee,
+        question=question,
+        history=[],
+        embedder=embedder or configured_embedder(),
+        llm=llm or configured_llm(),
     )
-    session.rollback()
-    content, citations = _answer(question, retrieved, llm or configured_llm())
-
     conversation = Conversation(employee_id=employee.id, title=_title(question))
     session.add(conversation)
     session.flush()
-    session.add_all(
-        [
-            ConversationMessage(
-                conversation_id=conversation.id,
-                position=0,
-                role="question",
-                content=question,
-            ),
-            ConversationMessage(
-                conversation_id=conversation.id,
-                position=1,
-                role="answer",
-                content=content,
-                citations=[citation.model_dump(mode="json") for citation in citations],
-            ),
-        ]
-    )
+    _store_turn(session, conversation, 0, question, content, citations)
     session.commit()
     return read_conversation(session, owner=employee, conversation_id=conversation.id)
+
+
+def ask_follow_up(
+    session: Session,
+    *,
+    owner: Employee,
+    conversation_id: uuid.UUID,
+    question: str,
+    embedder: EmbeddingProvider | None = None,
+    llm: LLMProvider | None = None,
+) -> ConversationPublic:
+    """
+    The owner asks another question in one of their Conversations, answered
+    in the light of its earlier turns, and it is stored after them with its
+    answer. If a provider fails, nothing is stored.
+    """
+    _owned(session, owner=owner, conversation_id=conversation_id)
+    history = _history(session, reader=owner, conversation_id=conversation_id)
+    content, citations = _ask(
+        session,
+        asker=owner,
+        question=question,
+        history=history,
+        embedder=embedder or configured_embedder(),
+        llm=llm or configured_llm(),
+    )
+    # Locked, so two follow-ups at once each get a position of their own
+    conversation = _owned(
+        session, owner=owner, conversation_id=conversation_id, for_update=True
+    )
+    last = session.exec(
+        select(func.max(ConversationMessage.position)).where(
+            col(ConversationMessage.conversation_id) == conversation.id
+        )
+    ).one()
+    _store_turn(
+        session,
+        conversation,
+        0 if last is None else last + 1,
+        question,
+        content,
+        citations,
+    )
+    session.commit()
+    return read_conversation(session, owner=owner, conversation_id=conversation.id)
 
 
 def list_conversations(
@@ -156,19 +184,8 @@ def read_conversation(
     session: Session, *, owner: Employee, conversation_id: uuid.UUID
 ) -> ConversationPublic:
     """One of the owner's Conversations, every question and answer in order."""
-    conversation = session.exec(
-        select(Conversation).where(
-            col(Conversation.id) == conversation_id,
-            col(Conversation.employee_id) == owner.id,
-        )
-    ).first()
-    if conversation is None:
-        raise ConversationNotFound
-    messages = session.exec(
-        select(ConversationMessage)
-        .where(col(ConversationMessage.conversation_id) == conversation.id)
-        .order_by(col(ConversationMessage.position))
-    ).all()
+    conversation = _owned(session, owner=owner, conversation_id=conversation_id)
+    messages = _messages(session, conversation.id)
     return ConversationPublic(
         id=conversation.id,
         title=conversation.title,
@@ -180,8 +197,141 @@ def read_conversation(
     )
 
 
+def _owned(
+    session: Session,
+    *,
+    owner: Employee,
+    conversation_id: uuid.UUID,
+    for_update: bool = False,
+) -> Conversation:
+    """The owner's Conversation of this id, or `ConversationNotFound`."""
+    query = select(Conversation).where(
+        col(Conversation.id) == conversation_id,
+        col(Conversation.employee_id) == owner.id,
+    )
+    if for_update:
+        query = query.with_for_update()
+    conversation = session.exec(query).first()
+    if conversation is None:
+        raise ConversationNotFound
+    return conversation
+
+
+def _messages(
+    session: Session, conversation_id: uuid.UUID
+) -> Sequence[ConversationMessage]:
+    return session.exec(
+        select(ConversationMessage)
+        .where(col(ConversationMessage.conversation_id) == conversation_id)
+        .order_by(col(ConversationMessage.position))
+    ).all()
+
+
+def _history(
+    session: Session, *, reader: Employee, conversation_id: uuid.UUID
+) -> list[Turn]:
+    """
+    The latest earlier turns a follow-up may be asked with, oldest first:
+    none whose answer cites a Document the reader cannot read right now.
+    """
+    messages = _messages(session, conversation_id)
+    # A question is always stored right before its answer
+    turns = list(zip(messages[::2], messages[1::2], strict=True))
+    cited = {
+        uuid.UUID(citation["document_id"])
+        for _, answer in turns
+        for citation in answer.citations
+    }
+    readable = (
+        set(
+            session.exec(
+                select(Document.id).where(
+                    col(Document.id).in_(cited), documents.readable_by(reader)
+                )
+            ).all()
+        )
+        if cited
+        else set()
+    )
+    usable = [
+        Turn(question=question.content, answer=answer.content)
+        for question, answer in turns
+        if all(
+            uuid.UUID(citation["document_id"]) in readable
+            for citation in answer.citations
+        )
+    ]
+    if settings.ANSWER_MAX_TURNS == 0:
+        return []
+    return usable[-settings.ANSWER_MAX_TURNS :]
+
+
+def _ask(
+    session: Session,
+    *,
+    asker: Employee,
+    question: str,
+    history: list[Turn],
+    embedder: EmbeddingProvider,
+    llm: LLMProvider,
+) -> tuple[str, list[CitationPublic]]:
+    """
+    The answer to a question and the Documents it cites, retrieved for the
+    question together with the earlier questions of the history, so that a
+    follow-up such as "and for part-timers?" finds what it refers to.
+    """
+    # No transaction is left open while a provider is called
+    session.rollback()
+    retrieved_for = "\n".join([*(turn.question for turn in history), question])
+    try:
+        question_embedding = retrieval.embed_question(retrieved_for, embedder=embedder)
+    except EmbeddingFailed:
+        logger.exception("Could not embed a question")
+        raise AnsweringFailed
+    retrieved = retrieval.retrieve(
+        session,
+        reader=asker,
+        question_embedding=question_embedding,
+        embedder=embedder,
+        min_similarity=settings.ANSWER_MIN_SIMILARITY,
+        max_chunks=settings.ANSWER_MAX_CHUNKS,
+    )
+    session.rollback()
+    return _answer(question, retrieved, history, llm)
+
+
+def _store_turn(
+    session: Session,
+    conversation: Conversation,
+    position: int,
+    question: str,
+    content: str,
+    citations: list[CitationPublic],
+) -> None:
+    session.add_all(
+        [
+            ConversationMessage(
+                conversation_id=conversation.id,
+                position=position,
+                role="question",
+                content=question,
+            ),
+            ConversationMessage(
+                conversation_id=conversation.id,
+                position=position + 1,
+                role="answer",
+                content=content,
+                citations=[citation.model_dump(mode="json") for citation in citations],
+            ),
+        ]
+    )
+
+
 def _answer(
-    question: str, retrieved: list[retrieval.RetrievedDocument], llm: LLMProvider
+    question: str,
+    retrieved: list[retrieval.RetrievedDocument],
+    history: list[Turn],
+    llm: LLMProvider,
 ) -> tuple[str, list[CitationPublic]]:
     """
     The answer and the Documents it cites, or the refusal when nothing was
@@ -194,7 +344,7 @@ def _answer(
         Source(title=found.title, passages=found.passages) for found in retrieved
     ]
     try:
-        answer = llm.answer(question, sources)
+        answer = llm.answer(question, sources, history)
     except LLMFailed:
         logger.exception("Could not answer a question")
         raise AnsweringFailed

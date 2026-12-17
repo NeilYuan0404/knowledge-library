@@ -10,7 +10,12 @@ from app.api.deps import (
     LLMProviderDep,
     SessionDep,
 )
-from app.models import ConversationCreate, ConversationPublic, ConversationsPublic
+from app.models import (
+    ConversationCreate,
+    ConversationPublic,
+    ConversationsPublic,
+    FollowUpCreate,
+)
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
 
@@ -64,4 +69,30 @@ def read_conversation(
     """
     return conversations.read_conversation(
         session, owner=current_employee, conversation_id=conversation_id
+    )
+
+
+@router.post("/{conversation_id}/questions", response_model=ConversationPublic)
+def ask_follow_up(
+    *,
+    session: SessionDep,
+    current_employee: CurrentEmployee,
+    embedder: EmbeddingProviderDep,
+    llm: LLMProviderDep,
+    conversation_id: uuid.UUID,
+    follow_up_in: FollowUpCreate,
+) -> Any:
+    """
+    Ask another question in one of the current Employee's own Conversations,
+    answered in the light of its earlier turns, except those citing a
+    Document they can no longer read. Anyone else's is not found. If the
+    answer cannot be made, nothing is kept.
+    """
+    return conversations.ask_follow_up(
+        session,
+        owner=current_employee,
+        conversation_id=conversation_id,
+        question=follow_up_in.question,
+        embedder=embedder,
+        llm=llm,
     )

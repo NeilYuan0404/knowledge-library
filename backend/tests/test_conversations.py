@@ -17,7 +17,7 @@ from sqlmodel import Session, col, delete, func, select
 from app import conversations, documents, indexing
 from app.core.config import settings
 from app.embeddings import EmbeddingFailed, FakeEmbeddingProvider
-from app.llm import Answer, FakeLLMProvider, LLMFailed, LLMProvider, Source
+from app.llm import Answer, FakeLLMProvider, LLMFailed, LLMProvider, Source, Turn
 from app.models import (
     CitationPublic,
     Conversation,
@@ -63,9 +63,11 @@ class RecordingLLM(FakeLLMProvider):
     def __init__(self) -> None:
         self.sources: list[Source] = []
 
-    def answer(self, question: str, sources: Sequence[Source]) -> Answer:
+    def answer(
+        self, question: str, sources: Sequence[Source], history: Sequence[Turn]
+    ) -> Answer:
         self.sources.extend(sources)
-        return super().answer(question, sources)
+        return super().answer(question, sources, history)
 
     def sent(self) -> str:
         return " ".join(" ".join(source.passages) for source in self.sources)
@@ -252,7 +254,9 @@ class CitingLLM(FakeLLMProvider):
     def __init__(self, cited: list[int]) -> None:
         self.cited = cited
 
-    def answer(self, question: str, sources: Sequence[Source]) -> Answer:
+    def answer(
+        self, question: str, sources: Sequence[Source], history: Sequence[Turn]
+    ) -> Answer:
         return Answer(text="An answer.", cited=self.cited)
 
 
@@ -297,7 +301,9 @@ def test_nobody_else_can_list_or_open_a_conversation(db: Session) -> None:
 
 
 class FailingLLM(FakeLLMProvider):
-    def answer(self, question: str, sources: Sequence[Source]) -> Answer:
+    def answer(
+        self, question: str, sources: Sequence[Source], history: Sequence[Turn]
+    ) -> Answer:
         raise LLMFailed("The provider is down")
 
 
@@ -375,3 +381,188 @@ def test_documents_indexed_by_another_model_are_left_out_without_error(
     assert current.id not in [
         citation.document_id for citation in answer_of(conversation)[1]
     ]
+
+
+class HistoryLLM(FakeLLMProvider):
+    """The fake, keeping the earlier turns it was sent with each question."""
+
+    def __init__(self) -> None:
+        self.histories: list[list[Turn]] = []
+
+    def answer(
+        self, question: str, sources: Sequence[Source], history: Sequence[Turn]
+    ) -> Answer:
+        self.histories.append(list(history))
+        return super().answer(question, sources, history)
+
+
+def follow_up(
+    db: Session,
+    employee: Employee,
+    conversation: ConversationPublic,
+    question: str,
+    llm: LLMProvider | None = None,
+) -> ConversationPublic:
+    return conversations.ask_follow_up(
+        db,
+        owner=employee,
+        conversation_id=conversation.id,
+        question=question,
+        embedder=EMBEDDER,
+        llm=llm or FakeLLMProvider(),
+    )
+
+
+def test_a_follow_up_is_answered_in_the_light_of_earlier_turns(db: Session) -> None:
+    employee = create_random_employee(db)
+    word = random_lower_string()
+    document = publish(
+        db, employee, title="Holidays", body=f"Everyone gets {word} days off."
+    )
+    conversation = ask(db, employee, f"How many {word} days off?")
+    first_answer = conversation.messages[1].content
+    llm = HistoryLLM()
+
+    # Means nothing on its own: only the earlier question names the subject
+    followed = follow_up(db, employee, conversation, "And part-timers?", llm)
+
+    assert [(m.role, m.content) for m in followed.messages[:3]] == [
+        ("question", f"How many {word} days off?"),
+        ("answer", first_answer),
+        ("question", "And part-timers?"),
+    ]
+    assert answer_of(followed)[1] == [
+        CitationPublic(document_id=document.id, title="Holidays")
+    ]
+    assert llm.histories == [
+        [Turn(question=f"How many {word} days off?", answer=first_answer)]
+    ]
+    reopened = conversations.read_conversation(
+        db, owner=employee, conversation_id=conversation.id
+    )
+    assert reopened == followed
+    assert [
+        s.id for s in conversations.list_conversations(db, owner=employee).data
+    ] == [conversation.id]
+
+
+def test_a_turn_citing_a_document_no_longer_readable_stays_but_never_reaches_the_model(
+    db: Session,
+) -> None:
+    employee = create_random_employee(db)
+    secret, kept = random_lower_string(), random_lower_string()
+    sealed = make_workspace(db, employee)
+    kept_document = publish(db, employee, title="Kept", body=f"The {kept} rule.")
+    publish(db, employee, title="Sealed", body=f"The {secret} code.", workspace=sealed)
+    conversation = ask(db, employee, f"What is the {kept} rule?")
+    conversation = follow_up(db, employee, conversation, f"And the {secret} code?")
+    shown = conversation.messages
+    assert "Sealed" in [citation.title for citation in shown[3].citations]
+
+    db.exec(
+        delete(WorkspaceMembership).where(
+            col(WorkspaceMembership.workspace_id) == sealed.id
+        )
+    )
+    db.commit()
+    llm = HistoryLLM()
+    recording = RecordingLLM()
+
+    followed = follow_up(db, employee, conversation, f"Tell me the {secret}.", llm)
+    follow_up(db, employee, conversation, "Say that again?", recording)
+
+    # Still shown to its owner, citations and all
+    assert followed.messages[:4] == shown
+    # Only the turn citing what is still readable is sent, and retrieved for
+    assert llm.histories == [
+        [Turn(question=f"What is the {kept} rule?", answer=shown[1].content)]
+    ]
+    assert answer_of(followed)[1] == [
+        CitationPublic(document_id=kept_document.id, title="Kept")
+    ]
+    assert secret not in recording.sent()
+    assert kept in recording.sent()
+
+
+def test_a_turn_citing_a_deleted_document_stays_but_never_reaches_the_model(
+    db: Session,
+) -> None:
+    employee = create_random_employee(db)
+    word, other = random_lower_string(), random_lower_string()
+    document = publish(db, employee, title="Gone", body=f"The {word} plan.")
+    remaining = publish(db, employee, title="Remaining", body=f"{other} only.")
+    conversation = ask(db, employee, f"What is the {word} plan?")
+    documents.delete_document(db, deleter=employee, document_id=document.id)
+    llm = HistoryLLM()
+
+    followed = follow_up(db, employee, conversation, f"{other} only?", llm)
+
+    assert followed.messages[:2] == conversation.messages
+    assert answer_of(conversation)[1] == [
+        CitationPublic(document_id=document.id, title="Gone")
+    ]
+    assert llm.histories == [[]]
+    assert answer_of(followed)[1] == [
+        CitationPublic(document_id=remaining.id, title="Remaining")
+    ]
+
+
+def test_a_follow_up_is_asked_with_only_the_latest_turns(
+    db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    employee = create_random_employee(db)
+    conversation = ask(db, employee, "First?")
+    conversation = follow_up(db, employee, conversation, "Second?")
+    conversation = follow_up(db, employee, conversation, "Third?")
+    word = random_lower_string()
+    publish(db, employee, title="Some", body=f"{word} here.")
+    monkeypatch.setattr(settings, "ANSWER_MAX_TURNS", 2)
+    llm = HistoryLLM()
+
+    follow_up(db, employee, conversation, f"{word}?", llm)
+
+    assert [[turn.question for turn in history] for history in llm.histories] == [
+        ["Second?", "Third?"]
+    ]
+
+
+def test_nobody_else_can_ask_in_a_conversation(db: Session) -> None:
+    owner = create_random_employee(db)
+    conversation = ask(db, owner, "Whose is it?")
+
+    for other in (create_random_employee(db), make_administrator(db)):
+        with pytest.raises(conversations.ConversationNotFound):
+            follow_up(db, other, conversation, "May I?")
+
+    assert (
+        conversations.read_conversation(
+            db, owner=owner, conversation_id=conversation.id
+        )
+        == conversation
+    )
+
+
+def test_a_follow_up_a_provider_fails_to_answer_stores_nothing(db: Session) -> None:
+    employee = create_random_employee(db)
+    word = random_lower_string()
+    publish(db, employee, title="Some", body=f"{word} here.")
+    conversation = ask(db, employee, f"{word}?")
+
+    with pytest.raises(conversations.AnsweringFailed):
+        follow_up(db, employee, conversation, f"{word} again?", FailingLLM())
+    with pytest.raises(conversations.AnsweringFailed):
+        conversations.ask_follow_up(
+            db,
+            owner=employee,
+            conversation_id=conversation.id,
+            question="Anything?",
+            embedder=FailingEmbedder(),
+            llm=FakeLLMProvider(),
+        )
+
+    assert (
+        conversations.read_conversation(
+            db, owner=employee, conversation_id=conversation.id
+        )
+        == conversation
+    )

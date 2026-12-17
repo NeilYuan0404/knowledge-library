@@ -1,11 +1,17 @@
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { AxiosError } from "axios"
 import { FileText, MessageSquarePlus } from "lucide-react"
 
 import { type ConversationMessagePublic, ConversationsService } from "@/client"
+import {
+  type QuestionData,
+  QuestionForm,
+} from "@/components/Conversations/QuestionForm"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import useCustomToast from "@/hooks/useCustomToast"
+import { handleError } from "@/utils"
 
 export const Route = createFileRoute("/_layout/conversations/$conversationId")({
   component: ConversationPage,
@@ -19,6 +25,8 @@ const isNotFound = (error: Error) =>
 
 function ConversationPage() {
   const { conversationId } = Route.useParams()
+  const queryClient = useQueryClient()
+  const { showErrorToast } = useCustomToast()
   const { data: conversation, error } = useQuery({
     queryKey: ["conversations", conversationId],
     queryFn: async () =>
@@ -29,6 +37,17 @@ function ConversationPage() {
       ).data,
     // Someone else's Conversation answers 404 every time
     retry: (failureCount, error) => !isNotFound(error) && failureCount < 3,
+  })
+  const followUp = useMutation({
+    mutationFn: (data: QuestionData) =>
+      ConversationsService.askFollowUp({
+        path: { conversation_id: conversationId },
+        body: data,
+      }),
+    onSuccess: ({ data: followed }) => {
+      queryClient.setQueryData(["conversations", conversationId], followed)
+    },
+    onError: handleError.bind(showErrorToast),
   })
 
   return (
@@ -50,13 +69,24 @@ function ConversationPage() {
       ) : !conversation ? (
         <Skeleton className="h-64 w-full" />
       ) : (
-        <ol className="flex flex-col gap-6">
-          {conversation.messages.map((message, index) => (
-            <li key={index}>
-              <Message message={message} />
-            </li>
-          ))}
-        </ol>
+        <>
+          <ol className="flex flex-col gap-6">
+            {conversation.messages.map((message, index) => (
+              <li key={index}>
+                <Message message={message} />
+              </li>
+            ))}
+          </ol>
+          <div className="border-t pt-6">
+            <QuestionForm
+              label="Follow-up question"
+              placeholder="Ask something more about this"
+              rows={2}
+              pending={followUp.isPending}
+              onAsk={followUp.mutateAsync}
+            />
+          </div>
+        </>
       )}
     </div>
   )
@@ -81,7 +111,8 @@ function Message({ message }: { message: ConversationMessagePublic }) {
           <ul className="flex flex-col gap-1">
             {message.citations.map((citation) => (
               <li key={citation.document_id}>
-                {/* By id, so it opens this very Document whatever its title */}
+                {/* By id, so it opens this very Document whatever its title;
+                    one since deleted or unreadable opens as unavailable */}
                 <Link
                   to="/documents/$documentId"
                   params={{ documentId: citation.document_id }}
