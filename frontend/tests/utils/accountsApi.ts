@@ -90,3 +90,17 @@ export const publishDocument = async (
   })
   return published
 }
+
+export const uploadDocument = async (
+  { email, password }: { email: string; password: string },
+  document: { workspace_id: string; title: string; file: File },
+) => {
+  const { data: token } = await LoginService.loginAccessToken({
+    body: { username: email, password },
+  })
+  const { data: uploaded } = await DocumentsService.uploadDocument({
+    headers: { Authorization: `Bearer ${token.access_token}` },
+    body: document,
+  })
+  return uploaded
+}

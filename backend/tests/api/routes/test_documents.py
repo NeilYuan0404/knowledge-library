@@ -630,3 +630,200 @@ def test_editing_an_uploads_markdown_is_refused(
 
     assert r.status_code == 400
     assert r.json()["detail"] == "Only a Markdown Document can be edited in place"
+
+
+def replace(
+    client: TestClient,
+    headers: dict[str, str],
+    document_id: str,
+    filename: str = "Handbook.docx",
+    content: bytes = DOCX,
+    title: str | None = None,
+) -> Response:
+    return client.put(
+        f"{DOCUMENTS}/{document_id}/original",
+        headers=headers,
+        data={"title": title} if title is not None else None,
+        files={"file": (filename, content, "application/octet-stream")},
+    )
+
+
+def test_publisher_retitles_replaces_and_deletes_their_upload(
+    client: TestClient, db: Session
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    colleague_id, colleague = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, publisher_id, colleague_id)
+    document = upload(client, publisher, workspace_id).json()
+    url = f"{DOCUMENTS}/{document['id']}"
+
+    r = client.patch(url, headers=publisher, json={"title": "Annual report"})
+    assert r.status_code == 200
+    assert r.json()["title"] == "Annual report"
+    assert r.json()["original"] == document["original"]
+
+    r = replace(client, publisher, document["id"])
+    assert r.status_code == 200
+    replaced = r.json()
+    assert (replaced["id"], replaced["title"]) == (document["id"], "Annual report")
+    assert replaced["original"] == {
+        "filename": "Handbook.docx",
+        "content_type": (
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        ),
+        "size": len(DOCX),
+    }
+    r = client.get(f"{url}/original", headers=colleague)
+    assert r.content == DOCX
+    assert "filename*=UTF-8''Handbook.docx" in r.headers["content-disposition"]
+
+    r = client.delete(url, headers=publisher)
+    assert r.status_code == 200
+    assert client.get(f"{url}/original", headers=colleague).status_code == 404
+
+
+def test_replacing_and_retitling_an_upload_is_one_change(
+    client: TestClient, db: Session
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    document = upload(client, publisher, workspace_with(client, publisher_id)).json()
+
+    r = replace(client, publisher, document["id"], title="Annual report")
+
+    assert r.status_code == 200
+    assert r.json()["title"] == "Annual report"
+    assert r.json()["original"]["filename"] == "Handbook.docx"
+    r = client.get(f"{DOCUMENTS}/{document['id']}/original", headers=publisher)
+    assert r.content == DOCX
+
+
+def test_a_refused_replacement_does_not_retitle_the_upload(
+    client: TestClient, db: Session
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    document = upload(client, publisher, workspace_with(client, publisher_id)).json()
+
+    r = replace(
+        client, publisher, document["id"], "notes.doc", LEGACY_DOC, "Annual report"
+    )
+    assert r.status_code == 415
+
+    # A blank title is refused before the file is stored, so neither changes
+    r = replace(client, publisher, document["id"], title="   ")
+    assert r.status_code == 422
+
+    r = client.get(f"{DOCUMENTS}/{document['id']}", headers=publisher)
+    assert r.status_code == 200
+    assert r.json()["title"] == document["title"]
+    assert r.json()["original"] == document["original"]
+    r = client.get(f"{DOCUMENTS}/{document['id']}/original", headers=publisher)
+    assert r.content == PDF
+
+
+def test_administrator_replaces_any_upload_and_is_named_by_the_change(
+    client: TestClient, db: Session, administrator_token_headers: dict[str, str]
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    document = upload(client, publisher, workspace_with(client, publisher_id)).json()
+
+    r = replace(client, administrator_token_headers, document["id"])
+
+    assert r.status_code == 200
+    assert r.json()["changed_by_administrator"] == settings.FIRST_SUPERUSER
+    r = client.get(f"{DOCUMENTS}/{document['id']}/original", headers=publisher)
+    assert r.content == DOCX
+
+
+def test_replacing_with_another_format_or_too_large_a_file_is_refused_and_keeps_the_upload(
+    client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "DOCUMENT_UPLOAD_MAX_BYTES", 1024 * 1024)
+    publisher_id, publisher = signed_in_employee(client, db)
+    document_id = upload(
+        client, publisher, workspace_with(client, publisher_id)
+    ).json()["id"]
+
+    r = replace(client, publisher, document_id, "notes.doc", LEGACY_DOC)
+    assert r.status_code == 415
+    assert r.json()["detail"] == "Only PDF and .docx files can be uploaded"
+    r = replace(client, publisher, document_id, "big.pdf", PDF + b"\0" * 1024 * 1024)
+    assert r.status_code == 413
+    assert r.json()["detail"] == "An upload can be at most 1 MB"
+
+    r = client.get(f"{DOCUMENTS}/{document_id}/original", headers=publisher)
+    assert r.content == PDF
+
+
+def test_only_its_publisher_or_an_administrator_replaces_an_upload(
+    client: TestClient, db: Session
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    colleague_id, colleague = signed_in_employee(client, db)
+    _, outsider = signed_in_employee(client, db)
+    document_id = upload(
+        client, publisher, workspace_with(client, publisher_id, colleague_id)
+    ).json()["id"]
+
+    r = replace(client, colleague, document_id)
+    assert r.status_code == 400
+    assert r.json()["detail"] == (
+        "Only its publisher or an Administrator can change or delete this Document"
+    )
+    r = replace(client, outsider, document_id)
+    assert r.status_code == 404
+    assert r.json()["detail"] == "Document not found"
+    assert replace(client, publisher, str(uuid.uuid4())).status_code == 404
+    assert client.put(f"{DOCUMENTS}/{document_id}/original").status_code == 401
+
+
+def test_replacing_markdown_with_a_file_or_without_one_is_refused(
+    client: TestClient, db: Session
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, publisher_id)
+    markdown_id = publish(client, publisher, workspace_id).json()["id"]
+    upload_id = upload(client, publisher, workspace_id).json()["id"]
+
+    r = replace(client, publisher, markdown_id)
+    assert r.status_code == 400
+    assert r.json()["detail"] == (
+        "Only an uploaded Document can be replaced with a file"
+    )
+    r = client.put(f"{DOCUMENTS}/{upload_id}/original", headers=publisher)
+    assert r.status_code == 422
+
+
+def test_upload_permissions_match_those_of_markdown(
+    client: TestClient, db: Session, administrator_token_headers: dict[str, str]
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    colleague_id, colleague = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, publisher_id, colleague_id)
+    document_id = upload(client, publisher, workspace_id).json()["id"]
+    url = f"{DOCUMENTS}/{document_id}"
+
+    # Another Employee in the Workspace neither retitles nor deletes it
+    assert client.patch(url, headers=colleague, json={"title": "X"}).status_code == 400
+    assert client.delete(url, headers=colleague).status_code == 400
+
+    # Removed from the Workspace, the publisher can do nothing with it
+    r = client.delete(
+        f"{WORKSPACES}/{workspace_id}/employees/{publisher_id}",
+        headers=administrator_token_headers,
+    )
+    assert r.status_code == 200
+    assert client.patch(url, headers=publisher, json={"title": "X"}).status_code == 404
+    assert replace(client, publisher, document_id).status_code == 404
+    assert client.delete(url, headers=publisher).status_code == 404
+
+    # An Administrator, outside the Workspace, retitles it, is named, and deletes it
+    r = client.patch(
+        url, headers=administrator_token_headers, json={"title": "Annual report"}
+    )
+    assert r.status_code == 200
+    assert r.json()["changed_by_administrator"] == settings.FIRST_SUPERUSER
+    r = client.get(url, headers=colleague)
+    assert r.json()["title"] == "Annual report"
+    assert r.json()["original"]["filename"] == "report.pdf"
+    assert client.delete(url, headers=administrator_token_headers).status_code == 200
+    assert client.get(f"{url}/original", headers=colleague).status_code == 404

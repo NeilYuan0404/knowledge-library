@@ -10,6 +10,7 @@ import {
   DocumentFields,
   documentFieldsSchema,
 } from "@/components/Documents/DocumentFields"
+import { EditUploadForm } from "@/components/Documents/EditUploadForm"
 import { isNotFound, useDocument } from "@/components/Documents/useDocument"
 import { Button } from "@/components/ui/button"
 import { Form } from "@/components/ui/form"
@@ -52,12 +53,11 @@ function EditDocumentPage() {
         <p className="py-12 text-center text-muted-foreground">
           Only its publisher or an Administrator can edit this Document.
         </p>
-      ) : document.body === null ? (
-        <p className="py-12 text-center text-muted-foreground">
-          Only a Markdown Document can be edited in place.
-        </p>
+      ) : document.original ? (
+        // An upload is retitled or replaced, never edited in place
+        <EditUploadForm document={document} original={document.original} />
       ) : (
-        <EditDocumentForm document={document} body={document.body} />
+        <EditDocumentForm document={document} body={document.body ?? ""} />
       )}
     </div>
   )

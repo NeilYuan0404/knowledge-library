@@ -122,6 +122,31 @@ def open_original(
     )
 
 
+@router.put("/{document_id}/original", response_model=DocumentPublic)
+def replace_original(
+    *,
+    session: SessionDep,
+    current_employee: CurrentEmployee,
+    document_id: uuid.UUID,
+    file: UploadFile,
+    title: Annotated[DocumentTitle | None, Form(min_length=1, max_length=255)] = None,
+) -> Any:
+    """
+    Replace the file of an uploaded Document with another PDF or .docx, and
+    its title when one is given, in the same change: its publisher, while they
+    can read it, or any Administrator. A refused file leaves the title as it
+    was. The earlier file is not kept.
+    """
+    return documents.replace_original(
+        session,
+        replacer=current_employee,
+        document_id=document_id,
+        filename=file.filename or "",
+        file=file.file,
+        title=title,
+    )
+
+
 @router.patch("/{document_id}", response_model=DocumentPublic)
 def change_document(
     *,
@@ -131,8 +156,9 @@ def change_document(
     document_in: DocumentUpdate,
 ) -> Any:
     """
-    Change a Document's title or Markdown: its publisher, while they can read
-    it, or any Administrator. Its Workspace cannot be changed.
+    Change a Document's title, or a Markdown Document's Markdown: its
+    publisher, while they can read it, or any Administrator. Its Workspace
+    cannot be changed.
     """
     return documents.change_document(
         session,

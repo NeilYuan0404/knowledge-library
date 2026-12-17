@@ -5,6 +5,20 @@ export type ClientOptions = {
 };
 
 /**
+ * Body_documents-replace_original
+ */
+export type Body_documents_replace_original = {
+    /**
+     * File
+     */
+    file: Blob | File;
+    /**
+     * Title
+     */
+    title?: string | null;
+};
+
+/**
  * Body_documents-upload_document
  */
 export type Body_documents_upload_document = {
@@ -1202,3 +1216,33 @@ export type documentsOpenOriginalResponses = {
 };
 
 export type documentsOpenOriginalResponse = documentsOpenOriginalResponses[keyof documentsOpenOriginalResponses];
+
+export type documentsReplaceOriginalData = {
+    body: Body_documents_replace_original;
+    path: {
+        /**
+         * Document Id
+         */
+        document_id: string;
+    };
+    query?: never;
+    url: '/api/v1/documents/{document_id}/original';
+};
+
+export type documentsReplaceOriginalErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type documentsReplaceOriginalError = documentsReplaceOriginalErrors[keyof documentsReplaceOriginalErrors];
+
+export type documentsReplaceOriginalResponses = {
+    /**
+     * Successful Response
+     */
+    200: DocumentPublic;
+};
+
+export type documentsReplaceOriginalResponse = documentsReplaceOriginalResponses[keyof documentsReplaceOriginalResponses];

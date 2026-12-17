@@ -11,8 +11,12 @@ Document a reader cannot read is reported exactly as one that does not exist.
 Reading is never recorded.
 
 A Document is either Markdown or a file uploaded in one of the formats
-`app.upload_formats` accepts; the rules above are the same for both. An
-upload's bytes are loaded only to open its original, never to list or read it.
+`app.upload_formats` accepts; the rules above are the same for both. Markdown
+is edited in place; an upload is replaced by another file, in any accepted
+format, and the earlier file is not kept. A replacement may also change the
+title, and the two are one change: a refused file leaves the title as it was.
+An upload's bytes are loaded only to open its original, never to list or read
+it.
 
 Nothing here knows about HTTP; `app.api.errors` maps the refusals.
 """
@@ -73,6 +77,10 @@ class NotMarkdown(DocumentRefused):
     """An uploaded Document is replaced, not edited, so it takes no Markdown."""
 
 
+class NotUpload(DocumentRefused):
+    """A Markdown Document is edited in place, so it takes no file to replace."""
+
+
 class UnsupportedFormat(DocumentRefused):
     """The upload is in none of the formats `app.upload_formats` accepts."""
 
@@ -116,26 +124,44 @@ def upload_document(
     An Employee publishes an uploaded file into a Workspace under a title of
     their choosing; it is readable at once and opens as it was uploaded.
     """
-    max_bytes = settings.DOCUMENT_UPLOAD_MAX_BYTES
-    # One byte past the limit is enough to know it is too large
-    content = file.read(max_bytes + 1)
-    if len(content) > max_bytes:
-        raise UploadTooLarge(max_bytes)
-    filename = _base_name(filename)
-    upload_format = upload_formats.recognize(filename, content)
-    if upload_format is None:
-        raise UnsupportedFormat
     document = Document(
         workspace_id=workspace_id, publisher_id=publisher.id, title=title
     )
-    upload = DocumentUpload(
-        document_id=document.id,
-        filename=filename,
-        content_type=upload_format.content_type,
-        size=len(content),
-        content=content,
-    )
+    upload = _receive(document.id, filename=filename, file=file)
     return _publish(session, publisher=publisher, document=document, upload=upload)
+
+
+def replace_original(
+    session: Session,
+    *,
+    replacer: Employee,
+    document_id: uuid.UUID,
+    filename: str,
+    file: BinaryIO,
+    title: str | None = None,
+) -> DocumentPublic:
+    """
+    Replace an uploaded Document's file with another, in any accepted format,
+    and its title when one is given. Both are committed together, so a refused
+    file leaves the title as it was. The Document keeps its identity, publisher
+    and Workspace; the earlier file is not kept. An Administrator replacing
+    another Employee's file is named as its changer.
+    """
+    # Received before anything is locked, and refused before anything changes
+    received = _receive(document_id, filename=filename, file=file)
+    document = _lock_changeable(session, changer=replacer, document_id=document_id)
+    upload = session.get(DocumentUpload, document_id)
+    if upload is None:
+        session.rollback()
+        raise NotUpload
+    upload.sqlmodel_update(received.model_dump(exclude={"document_id"}))
+    session.add(upload)
+    if title is not None:
+        document.title = title
+    _name_changer(document, replacer)
+    session.add(document)
+    session.commit()
+    return read_document(session, reader=replacer, document_id=document_id)
 
 
 def change_document(
@@ -146,9 +172,9 @@ def change_document(
     document_in: DocumentUpdate,
 ) -> DocumentPublic:
     """
-    Change a Markdown Document's title or Markdown in place. An Administrator
-    changing another Employee's Document is named as its changer; the
-    publisher stays who they were.
+    Change a Document's title, or a Markdown Document's Markdown, in place.
+    An Administrator changing another Employee's Document is named as its
+    changer; the publisher stays who they were.
     """
     document = _lock_changeable(session, changer=editor, document_id=document_id)
     changes = document_in.model_dump(exclude_none=True)
@@ -157,8 +183,8 @@ def change_document(
         raise NotMarkdown
     document.sqlmodel_update(changes)
     # Only a change that changes something names the Administrator
-    if changes and editor.id != document.publisher_id:
-        document.changed_by_administrator_id = editor.id
+    if changes:
+        _name_changer(document, editor)
     session.add(document)
     session.commit()
     return read_document(session, reader=editor, document_id=document_id)
@@ -338,6 +364,12 @@ def _lock_changeable(
     return document
 
 
+def _name_changer(document: Document, changer: Employee) -> None:
+    """Name an Administrator who changes another Employee's Document."""
+    if changer.id != document.publisher_id:
+        document.changed_by_administrator_id = changer.id
+
+
 def _readable_by(reader: Employee) -> Select[Any]:
     """
     Select a summary of each Document the reader can read, naming its
@@ -370,6 +402,28 @@ def _readable_by(reader: Employee) -> Select[Any]:
 def _named(employee: type[Employee] | AliasedClass[Employee]) -> ColumnElement[str]:
     """An Employee as a Document names them: by name, or by email if they set none."""
     return func.coalesce(func.nullif(employee.full_name, ""), employee.email)
+
+
+def _receive(
+    document_id: uuid.UUID, *, filename: str, file: BinaryIO
+) -> DocumentUpload:
+    """The upload of a Document, if it is in an accepted format and size."""
+    max_bytes = settings.DOCUMENT_UPLOAD_MAX_BYTES
+    # One byte past the limit is enough to know it is too large
+    content = file.read(max_bytes + 1)
+    if len(content) > max_bytes:
+        raise UploadTooLarge(max_bytes)
+    filename = _base_name(filename)
+    upload_format = upload_formats.recognize(filename, content)
+    if upload_format is None:
+        raise UnsupportedFormat
+    return DocumentUpload(
+        document_id=document_id,
+        filename=filename,
+        content_type=upload_format.content_type,
+        size=len(content),
+        content=content,
+    )
 
 
 def _base_name(filename: str) -> str:

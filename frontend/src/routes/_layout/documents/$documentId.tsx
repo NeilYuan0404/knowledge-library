@@ -109,18 +109,16 @@ function DocumentActions({ document }: { document: DocumentPublic }) {
 
   return (
     <div className="flex shrink-0 gap-2">
-      {/* Only Markdown is edited in place */}
-      {!document.original && (
-        <Button variant="outline" asChild>
-          <Link
-            to="/documents/$documentId/edit"
-            params={{ documentId: document.id }}
-          >
-            <Pencil />
-            Edit
-          </Link>
-        </Button>
-      )}
+      {/* Markdown is edited in place; an upload is retitled or replaced */}
+      <Button variant="outline" asChild>
+        <Link
+          to="/documents/$documentId/edit"
+          params={{ documentId: document.id }}
+        >
+          <Pencil />
+          Edit
+        </Link>
+      </Button>
       <Button variant="outline" onClick={() => setConfirming(true)}>
         <Trash2 />
         Delete

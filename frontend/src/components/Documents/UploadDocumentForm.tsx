@@ -30,6 +30,10 @@ const formSchema = z.object({
   file: z.instanceof(File, { message: "Choose a PDF or .docx file" }),
 })
 
+// What the file picker offers; the server still decides by content
+export const ACCEPTED_FILES =
+  ".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
 type FormInput = z.input<typeof formSchema>
 type FormData = z.output<typeof formSchema>
 
@@ -81,7 +85,7 @@ export function UploadDocumentForm({
               <FormControl>
                 <Input
                   type="file"
-                  accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  accept={ACCEPTED_FILES}
                   {...field}
                   onChange={(event) => {
                     const file = event.target.files?.[0]
