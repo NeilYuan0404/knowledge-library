@@ -1,56 +1,45 @@
-import { zodResolver } from "@hookform/resolvers/zod"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useForm } from "react-hook-form"
-import { z } from "zod"
+import {
+  useMutation,
+  useQueryClient,
+  useSuspenseInfiniteQuery,
+} from "@tanstack/react-query"
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
+import { MessagesSquare } from "lucide-react"
+import { Suspense } from "react"
 
 import { ConversationsService } from "@/client"
 import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form"
+  type QuestionData,
+  QuestionForm,
+} from "@/components/Conversations/QuestionForm"
 import { LoadingButton } from "@/components/ui/loading-button"
-import { Textarea } from "@/components/ui/textarea"
+import { Skeleton } from "@/components/ui/skeleton"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
 
 export const Route = createFileRoute("/_layout/conversations/")({
-  component: AskQuestion,
+  component: Conversations,
   head: () => ({
-    meta: [{ title: "Ask a question - Knowledge Library" }],
+    meta: [{ title: "Conversations - Knowledge Library" }],
   }),
 })
 
-const formSchema = z.object({
-  question: z
-    .string()
-    .trim()
-    .min(1, { message: "Ask a question" })
-    .max(4000, { message: "A question can be at most 4000 characters" }),
-})
+const PAGE_SIZE = 100
 
-type FormData = z.infer<typeof formSchema>
-
-function AskQuestion() {
+function Conversations() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { showErrorToast } = useCustomToast()
 
-  const form = useForm<FormData>({
-    resolver: zodResolver(formSchema),
-    mode: "onSubmit",
-    defaultValues: { question: "" },
-  })
-
   const ask = useMutation({
-    mutationFn: (data: FormData) =>
+    mutationFn: (data: QuestionData) =>
       ConversationsService.startConversation({ body: data }),
     onSuccess: ({ data: conversation }) => {
       queryClient.setQueryData(["conversations", conversation.id], conversation)
+      queryClient.invalidateQueries({
+        queryKey: ["conversations"],
+        exact: true,
+      })
       navigate({
         to: "/conversations/$conversationId",
         params: { conversationId: conversation.id },
@@ -60,44 +49,98 @@ function AskQuestion() {
   })
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Ask a question</h1>
-        <p className="text-muted-foreground">
-          Answered only from the Documents you can read, each one it uses cited.
-          Only you can see this Conversation.
-        </p>
+    <div className="mx-auto flex max-w-3xl flex-col gap-8">
+      <div className="flex flex-col gap-6">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Ask a question</h1>
+          <p className="text-muted-foreground">
+            Answered only from the Documents you can read, each one it uses
+            cited. Only you can see this Conversation.
+          </p>
+        </div>
+        <QuestionForm
+          label="Question"
+          placeholder="How many days off do I get?"
+          rows={4}
+          pending={ask.isPending}
+          onAsk={ask.mutateAsync}
+        />
       </div>
-      <Form {...form}>
-        <form
-          onSubmit={form.handleSubmit((data) => ask.mutate(data))}
-          className="flex flex-col gap-4"
+      <section
+        aria-labelledby="your-conversations"
+        className="flex flex-col gap-3"
+      >
+        <h2 id="your-conversations" className="text-lg font-semibold">
+          Your Conversations
+        </h2>
+        <Suspense fallback={<Skeleton className="h-40 w-full" />}>
+          <ConversationList />
+        </Suspense>
+      </section>
+    </div>
+  )
+}
+
+function ConversationList() {
+  // The server sends at most a page at a time, so later pages load on demand
+  const { data, hasNextPage, fetchNextPage, isFetchingNextPage } =
+    useSuspenseInfiniteQuery({
+      queryKey: ["conversations"],
+      queryFn: async ({ pageParam }) =>
+        (
+          await ConversationsService.readConversations({
+            query: { skip: pageParam, limit: PAGE_SIZE },
+          })
+        ).data,
+      initialPageParam: 0,
+      getNextPageParam: (lastPage, pages) => {
+        const loaded = pages.reduce((n, page) => n + page.data.length, 0)
+        return loaded < lastPage.count && lastPage.data.length > 0
+          ? loaded
+          : undefined
+      },
+    })
+  const conversations = data.pages.flatMap((page) => page.data)
+  if (conversations.length === 0) {
+    return (
+      <p className="text-muted-foreground py-6 text-center">
+        You have not asked anything yet. Your Conversations will appear here.
+      </p>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <ul className="flex flex-col divide-y rounded-md border">
+        {conversations.map((conversation) => (
+          <li key={conversation.id}>
+            <Link
+              to="/conversations/$conversationId"
+              params={{ conversationId: conversation.id }}
+              className="flex items-center gap-3 px-4 py-3 hover:bg-muted"
+            >
+              <MessagesSquare className="size-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate">
+                {conversation.title}
+              </span>
+              {conversation.created_at && (
+                <span className="shrink-0 text-sm text-muted-foreground">
+                  {new Date(conversation.created_at).toLocaleDateString()}
+                </span>
+              )}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {hasNextPage && (
+        <LoadingButton
+          variant="outline"
+          className="self-center"
+          loading={isFetchingNextPage}
+          onClick={() => fetchNextPage()}
         >
-          <FormField
-            control={form.control}
-            name="question"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Question</FormLabel>
-                <FormControl>
-                  <Textarea
-                    rows={4}
-                    placeholder="How many days off do I get?"
-                    disabled={ask.isPending}
-                    {...field}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <div className="flex justify-end">
-            <LoadingButton type="submit" loading={ask.isPending}>
-              Ask
-            </LoadingButton>
-          </div>
-        </form>
-      </Form>
+          Show more Conversations
+        </LoadingButton>
+      )}
     </div>
   )
 }

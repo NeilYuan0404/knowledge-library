@@ -68,6 +68,7 @@ services:
       EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-}
       ANSWER_MIN_SIMILARITY: ${ANSWER_MIN_SIMILARITY:-}
       ANSWER_MAX_CHUNKS: ${ANSWER_MAX_CHUNKS:-}
+      ANSWER_MAX_TURNS: ${ANSWER_MAX_TURNS:-}
 
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/utils/health-check/"]

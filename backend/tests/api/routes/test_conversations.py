@@ -4,6 +4,7 @@ How Conversations answer over HTTP. The rules themselves are covered against
 """
 
 from collections.abc import Sequence
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,14 +12,15 @@ from sqlmodel import Session
 
 from app.api.deps import get_llm_provider
 from app.core.config import settings
-from app.llm import Answer, LLMFailed, Source
+from app.llm import Answer, LLMFailed, Source, Turn
 from app.main import app
 from tests.api.routes.test_documents import (
     DOCUMENTS,
+    WORKSPACES,
     signed_in_employee,
     workspace_with,
 )
-from tests.utils.utils import random_lower_string
+from tests.utils.utils import get_administrator_token_headers, random_lower_string
 
 pytestmark = pytest.mark.usefixtures("no_other_documents")
 
@@ -113,7 +115,9 @@ def test_asking_needs_a_session(client: TestClient) -> None:
 
 
 class FailingLLM:
-    def answer(self, question: str, sources: Sequence[Source]) -> Answer:
+    def answer(
+        self, question: str, sources: Sequence[Source], history: Sequence[Turn]
+    ) -> Answer:
         raise LLMFailed("The provider is down")
 
 
@@ -147,3 +151,230 @@ def test_a_provider_failure_is_a_clear_error_and_keeps_nothing(
     )
     r = client.get(f"{CONVERSATIONS}/", headers=employee)
     assert r.json()["count"] == 0
+
+
+def test_an_employee_asks_a_follow_up_in_their_conversation(
+    client: TestClient, db: Session
+) -> None:
+    employee_id, employee = signed_in_employee(client, db)
+    word = random_lower_string()
+    r = client.post(
+        f"{DOCUMENTS}/",
+        headers=employee,
+        json={
+            "workspace_id": workspace_with(client, employee_id),
+            "title": "Holidays",
+            "body": f"Everyone gets {word} days off.",
+        },
+    )
+    document_id = r.json()["id"]
+    r = client.post(
+        f"{CONVERSATIONS}/",
+        headers=employee,
+        json={"question": f"How many {word} days off?"},
+    )
+    conversation = r.json()
+
+    r = client.post(
+        f"{CONVERSATIONS}/{conversation['id']}/questions",
+        headers=employee,
+        json={"question": " And part-timers? "},
+    )
+
+    assert r.status_code == 200
+    followed = r.json()
+    assert followed["messages"][:2] == conversation["messages"]
+    question, answer = followed["messages"][2:]
+    assert (question["role"], question["content"]) == ("question", "And part-timers?")
+    assert answer["citations"] == [{"document_id": document_id, "title": "Holidays"}]
+    r = client.get(f"{CONVERSATIONS}/{conversation['id']}", headers=employee)
+    assert r.json() == followed
+
+
+def test_nobody_else_can_ask_in_a_conversation(
+    client: TestClient, db: Session, administrator_token_headers: dict[str, str]
+) -> None:
+    _, owner = signed_in_employee(client, db)
+    _, other = signed_in_employee(client, db)
+    r = client.post(f"{CONVERSATIONS}/", headers=owner, json={"question": "Mine?"})
+    conversation_id = r.json()["id"]
+
+    for headers in (other, administrator_token_headers):
+        r = client.post(
+            f"{CONVERSATIONS}/{conversation_id}/questions",
+            headers=headers,
+            json={"question": "May I?"},
+        )
+        assert (r.status_code, r.json()) == (404, {"detail": "Conversation not found"})
+
+
+@pytest.mark.parametrize("question", ["   ", "x" * 4001])
+def test_an_empty_or_overlong_follow_up_is_invalid(
+    client: TestClient, db: Session, question: str
+) -> None:
+    _, employee = signed_in_employee(client, db)
+    r = client.post(f"{CONVERSATIONS}/", headers=employee, json={"question": "Hi?"})
+
+    r = client.post(
+        f"{CONVERSATIONS}/{r.json()['id']}/questions",
+        headers=employee,
+        json={"question": question},
+    )
+
+    assert r.status_code == 422
+
+
+def test_a_follow_up_a_provider_fails_to_answer_is_a_clear_error(
+    client: TestClient, db: Session
+) -> None:
+    employee_id, employee = signed_in_employee(client, db)
+    word = random_lower_string()
+    client.post(
+        f"{DOCUMENTS}/",
+        headers=employee,
+        json={
+            "workspace_id": workspace_with(client, employee_id),
+            "title": "Some",
+            "body": f"{word} here.",
+        },
+    )
+    r = client.post(f"{CONVERSATIONS}/", headers=employee, json={"question": "Hi?"})
+    conversation = r.json()
+
+    app.dependency_overrides[get_llm_provider] = FailingLLM
+    try:
+        r = client.post(
+            f"{CONVERSATIONS}/{conversation['id']}/questions",
+            headers=employee,
+            json={"question": f"{word}?"},
+        )
+    finally:
+        app.dependency_overrides.pop(get_llm_provider)
+
+    assert r.status_code == 503
+    r = client.get(f"{CONVERSATIONS}/{conversation['id']}", headers=employee)
+    assert r.json() == conversation
+
+
+def test_answers_citing_a_lost_or_deleted_document_stay_and_its_citation_is_not_found(
+    client: TestClient, db: Session
+) -> None:
+    employee_id, employee = signed_in_employee(client, db)
+    lost_word, deleted_word = random_lower_string(), random_lower_string()
+    lost_workspace = workspace_with(client, employee_id)
+    cited: dict[str, str] = {}
+    for title, word, workspace_id in (
+        ("Lost", lost_word, lost_workspace),
+        ("Deleted", deleted_word, workspace_with(client, employee_id)),
+    ):
+        r = client.post(
+            f"{DOCUMENTS}/",
+            headers=employee,
+            json={"workspace_id": workspace_id, "title": title, "body": f"{word}."},
+        )
+        cited[title] = r.json()["id"]
+    r = client.post(f"{CONVERSATIONS}/", headers=employee, json={"question": "Hi?"})
+    conversation_id = r.json()["id"]
+    for word in (lost_word, deleted_word):
+        client.post(
+            f"{CONVERSATIONS}/{conversation_id}/questions",
+            headers=employee,
+            json={"question": f"{word}?"},
+        )
+    r = client.get(f"{CONVERSATIONS}/{conversation_id}", headers=employee)
+    before = r.json()
+
+    client.delete(
+        f"{WORKSPACES}/{lost_workspace}/employees/{employee_id}",
+        headers=get_administrator_token_headers(client),
+    )
+    client.delete(f"{DOCUMENTS}/{cited['Deleted']}", headers=employee)
+
+    r = client.get(f"{CONVERSATIONS}/{conversation_id}", headers=employee)
+    assert r.json() == before
+    assert {c["title"] for m in before["messages"] for c in m["citations"]} == {
+        "Lost",
+        "Deleted",
+    }
+    for document_id in cited.values():
+        r = client.get(f"{DOCUMENTS}/{document_id}", headers=employee)
+        assert r.status_code == 404
+    r = client.post(
+        f"{CONVERSATIONS}/{conversation_id}/questions",
+        headers=employee,
+        json={"question": "And now?"},
+    )
+    assert r.status_code == 200
+    assert r.json()["messages"][:6] == before["messages"]
+
+
+class HistoryRecordingLLM:
+    """Cites only the source titled "Kept", and keeps what it was sent."""
+
+    def __init__(self) -> None:
+        self.histories: list[list[Turn]] = []
+        self.sources: list[Source] = []
+
+    def answer(
+        self, question: str, sources: Sequence[Source], history: Sequence[Turn]
+    ) -> Answer:
+        self.histories.append(list(history))
+        self.sources.extend(sources)
+        titles = [source.title for source in sources]
+        return Answer(text="From Kept.", cited=[titles.index("Kept")])
+
+
+def test_turns_answered_from_a_document_since_lost_are_not_sent_to_the_model(
+    client: TestClient, db: Session
+) -> None:
+    employee_id, employee = signed_in_employee(client, db)
+    kept, lost = random_lower_string(), random_lower_string()
+    lost_workspace = workspace_with(client, employee_id)
+    for title, word, workspace_id in (
+        ("Kept", kept, workspace_with(client, employee_id)),
+        ("Lost", lost, lost_workspace),
+    ):
+        r = client.post(
+            f"{DOCUMENTS}/",
+            headers=employee,
+            json={"workspace_id": workspace_id, "title": title, "body": f"{word}."},
+        )
+        assert r.status_code == 200
+    # No word shared between the Documents, which would retrieve both
+    llm = HistoryRecordingLLM()
+    app.dependency_overrides[get_llm_provider] = lambda: llm
+    try:
+
+        def ask(path: str, question: str) -> dict[str, Any]:
+            r = client.post(path, headers=employee, json={"question": question})
+            assert r.status_code == 200
+            conversation: dict[str, Any] = r.json()
+            return conversation
+
+        conversation = ask(f"{CONVERSATIONS}/", f"{kept}?")
+        questions = f"{CONVERSATIONS}/{conversation['id']}/questions"
+        # Retrieves both Documents, though the answer cites only Kept
+        conversation = ask(questions, f"{kept} {lost}?")
+        assert {c["title"] for c in conversation["messages"][3]["citations"]} == {
+            "Kept"
+        }
+        client.delete(
+            f"{WORKSPACES}/{lost_workspace}/employees/{employee_id}",
+            headers=get_administrator_token_headers(client),
+        )
+        llm.sources.clear()
+
+        conversation = ask(questions, f"{kept} again?")
+    finally:
+        app.dependency_overrides.pop(get_llm_provider)
+
+    # Only the first turn, answered from Kept alone, is sent with the third
+    assert llm.histories[0] == []
+    assert [[turn.question for turn in history] for history in llm.histories[1:]] == [
+        [f"{kept}?"],
+        [f"{kept}?"],
+    ]
+    assert all(source.title == "Kept" for source in llm.sources)
+    # The turn answered from the lost Document stays in view
+    assert len(conversation["messages"]) == 6
+    assert conversation["messages"][2]["content"] == f"{kept} {lost}?"

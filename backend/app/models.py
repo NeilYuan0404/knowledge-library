@@ -300,8 +300,16 @@ class DocumentsPublic(SQLModel):
 Question = Annotated[str, BeforeValidator(_strip)]
 
 
-class ConversationCreate(SQLModel):
+class QuestionAsked(SQLModel):
     question: Question = Field(min_length=1, max_length=4000)
+
+
+class ConversationCreate(QuestionAsked):
+    """The question that starts a Conversation."""
+
+
+class FollowUpCreate(QuestionAsked):
+    """Another question in a Conversation, answered in the light of the earlier."""
 
 
 # How long a Conversation's title, its first question shortened, can be
@@ -354,6 +362,14 @@ class ConversationMessage(SQLModel, table=True):
     # An answer's citations, as `CitationPublic`s; a snapshot rather than a
     # reference, so a Document can go without touching any Conversation
     citations: list[dict[str, str]] = Field(
+        default_factory=list,
+        sa_type=JSONB,
+        sa_column_kwargs={"server_default": text("'[]'::jsonb")},
+    )
+    # The ids of every Document the model was given for an answer, cited or
+    # not: it may restate one it did not cite, so they say which turns must
+    # stay from the model once its owner can no longer read one. Never shown.
+    retrieved_document_ids: list[str] = Field(
         default_factory=list,
         sa_type=JSONB,
         sa_column_kwargs={"server_default": text("'[]'::jsonb")},

@@ -87,6 +87,8 @@ export type CitationPublic = {
 
 /**
  * ConversationCreate
+ *
+ * The question that starts a Conversation.
  */
 export type ConversationCreate = {
     /**
@@ -426,6 +428,18 @@ export type EmployeesPublic = {
      * Count
      */
     count: number;
+};
+
+/**
+ * FollowUpCreate
+ *
+ * Another question in a Conversation, answered in the light of the earlier.
+ */
+export type FollowUpCreate = {
+    /**
+     * Question
+     */
+    question: string;
 };
 
 /**
@@ -1442,3 +1456,33 @@ export type conversationsReadConversationResponses = {
 };
 
 export type conversationsReadConversationResponse = conversationsReadConversationResponses[keyof conversationsReadConversationResponses];
+
+export type conversationsAskFollowUpData = {
+    body: FollowUpCreate;
+    path: {
+        /**
+         * Conversation Id
+         */
+        conversation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/conversations/{conversation_id}/questions';
+};
+
+export type conversationsAskFollowUpErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type conversationsAskFollowUpError = conversationsAskFollowUpErrors[keyof conversationsAskFollowUpErrors];
+
+export type conversationsAskFollowUpResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConversationPublic;
+};
+
+export type conversationsAskFollowUpResponse = conversationsAskFollowUpResponses[keyof conversationsAskFollowUpResponses];

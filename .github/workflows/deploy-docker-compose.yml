@@ -32,6 +32,7 @@ jobs:
       EMBEDDING_DIMENSIONS: ${{ vars.EMBEDDING_DIMENSIONS }}
       ANSWER_MIN_SIMILARITY: ${{ vars.ANSWER_MIN_SIMILARITY }}
       ANSWER_MAX_CHUNKS: ${{ vars.ANSWER_MAX_CHUNKS }}
+      ANSWER_MAX_TURNS: ${{ vars.ANSWER_MAX_TURNS }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1

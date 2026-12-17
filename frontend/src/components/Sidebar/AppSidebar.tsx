@@ -21,7 +21,7 @@ import { type Item, Main } from "./Main"
 const baseItems: Item[] = [
   { icon: Home, title: "Dashboard", path: "/" },
   { icon: FileText, title: "Documents", path: "/documents" },
-  { icon: MessagesSquare, title: "Ask a question", path: "/conversations" },
+  { icon: MessagesSquare, title: "Conversations", path: "/conversations" },
 ]
 
 export function AppSidebar() {

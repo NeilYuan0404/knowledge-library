@@ -75,6 +75,16 @@ export const createWorkspace = async (name: string, employeeIds: string[]) => {
   return workspace
 }
 
+export const removeFromWorkspace = async (
+  workspaceId: string,
+  employeeId: string,
+) => {
+  await WorkspacesService.removeEmployeeFromWorkspace({
+    headers: await administratorHeaders(),
+    path: { workspace_id: workspaceId, employee_id: employeeId },
+  })
+}
+
 // A Document is published by an Employee who belongs to its Workspace, so
 // tests sign in as that Employee to publish it.
 export const publishDocument = async (
