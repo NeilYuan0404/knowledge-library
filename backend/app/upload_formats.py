@@ -148,6 +148,10 @@ def _docx_text(content: bytes) -> str:
                     open_paragraphs[-1].append("\t")
                 elif element.tag in _BREAKS:
                     open_paragraphs[-1].append("\n")
+            # What an ended element held is read by now, so the tree is not
+            # kept whole while it is parsed
+            if event == "end":
+                element.clear()
     except (zipfile.BadZipFile, KeyError, ElementTree.ParseError, OSError) as e:
         logger.warning("Could not read the text of a .docx: %s", type(e).__name__)
         raise Damaged

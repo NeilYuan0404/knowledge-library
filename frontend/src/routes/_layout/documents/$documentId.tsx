@@ -86,8 +86,9 @@ function DocumentPage() {
               <SearchX />
               <AlertTitle>Not searchable</AlertTitle>
               <AlertDescription>
-                No text could be found in this Document, so Conversations cannot
-                answer from it. A scanned file has only images of its text.
+                No text could be read from this Document, so Conversations
+                cannot answer from it. A scanned file, for one, has only images
+                of its text.
               </AlertDescription>
             </Alert>
           )}
