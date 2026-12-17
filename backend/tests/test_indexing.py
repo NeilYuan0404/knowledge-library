@@ -2,7 +2,33 @@
 Splitting a Markdown Document into the chunks it is retrieved by.
 """
 
-from app.indexing import MAX_CHUNK_CHARACTERS, chunk_markdown
+from collections.abc import Sequence
+
+import pytest
+
+from app.embeddings import EmbeddingFailed, FakeEmbeddingProvider
+from app.indexing import MAX_CHUNK_CHARACTERS, chunk_markdown, embed
+
+
+class UnevenProvider(FakeEmbeddingProvider):
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        vectors = super().embed(texts)
+        return [vector[: 4 + n] for n, vector in enumerate(vectors)]
+
+
+def test_embeddings_of_any_dimension_are_accepted() -> None:
+    markdown = "First paragraph.\n\n" + "word " * 500 + "\n\nLast paragraph."
+
+    for dimensions in (8, 1536):
+        index = embed(markdown, embedder=FakeEmbeddingProvider(dimensions))
+        assert {len(vector) for vector in index.embeddings} == {dimensions}
+
+
+def test_embeddings_of_different_sizes_are_refused() -> None:
+    markdown = "word " * 1000 + "\n\n" + "other " * 1000
+
+    with pytest.raises(EmbeddingFailed):
+        embed(markdown, embedder=UnevenProvider(dimensions=16))
 
 
 def test_short_markdown_is_one_chunk() -> None:

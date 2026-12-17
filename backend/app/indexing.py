@@ -53,6 +53,10 @@ def embed(markdown: str, *, embedder: EmbeddingProvider) -> Index:
         raise EmbeddingFailed(
             f"Expected {len(chunks)} embeddings, got {len(embeddings)}"
         )
+    # Any dimension will do, since models differ, but one Document's vectors
+    # must share it: they are compared with one another
+    if len({len(embedding) for embedding in embeddings}) > 1:
+        raise EmbeddingFailed("The embeddings are not all the same size")
     return Index(version=_version(embedder), chunks=chunks, embeddings=embeddings)
 
 
