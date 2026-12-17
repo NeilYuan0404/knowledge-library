@@ -1,6 +1,7 @@
 """
-Index every Markdown Document that needs it: those published before
-Documents were indexed, and all of them after the embedding model changes.
+Index every Document that needs it: those published before Documents, or
+uploads, were indexed, and all of them after the embedding model or the
+chunking changes.
 Safe to run again at any time; it exits with 1 if any Document could not be
 indexed, which another run will retry.
 

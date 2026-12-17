@@ -2,14 +2,31 @@
 
 import io
 import zipfile
+from pathlib import Path
 
-# A one-page PDF; the trailing byte checks nothing is trimmed or re-encoded
-PDF = (
-    b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n"
-    b"1 0 obj <</Type /Catalog /Pages 2 0 R>> endobj\n"
-    b"2 0 obj <</Type /Pages /Kids [3 0 R] /Count 1>> endobj\n"
-    b"3 0 obj <</Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]>> endobj\n"
-    b"trailer <</Root 1 0 R>>\n%%EOF\n\x00"
+_SAMPLES = Path(__file__).parent.parent / "samples"
+
+
+def sample(name: str) -> bytes:
+    """
+    A real file from tests/samples. Ghostscript made handbook.pdf from
+    PostScript text, and scan.pdf by rendering it as an image, so scan.pdf
+    has no text; pypdf encrypted handbook.pdf as protected.pdf, which opens
+    only with the password "secret", and as restricted.pdf, which opens with
+    none but restricts what a reader may do. pandoc made handbook.docx from
+    Markdown, its table included.
+    """
+    return (_SAMPLES / name).read_bytes()
+
+
+# A one-page PDF with text
+PDF = sample("handbook.pdf")
+
+# The text of handbook.pdf, as it is extracted
+HANDBOOK_PDF_TEXT = (
+    "Sabbatical policy\n"
+    "After five years every Employee may take a sabbatical of eight weeks.\n"
+    "Ask your manager three months ahead."
 )
 
 # The OLE2 signature legacy Word .doc files start with
@@ -60,5 +77,17 @@ XLSX = _zip(
     {
         "[Content_Types].xml": _CONTENT_TYPES.replace("word", "xl"),
         "xl/workbook.xml": "<workbook/>",
+    }
+)
+
+# How Word saves a .docx with a password: an OLE2 container, not a zip,
+# holding the encrypted package in a stream of this name
+ENCRYPTED_DOCX = LEGACY_DOC + "EncryptedPackage".encode("utf-16-le") + b"\x00" * 64
+
+# A .docx that declares a main document but whose main document is cut off
+DOCX_WITHOUT_XML = _zip(
+    {
+        "[Content_Types].xml": _CONTENT_TYPES,
+        "word/document.xml": "<w:document><w:body><w:p>",
     }
 )

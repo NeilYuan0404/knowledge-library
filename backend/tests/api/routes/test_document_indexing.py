@@ -1,5 +1,5 @@
 """
-How keeping a Markdown Document's chunks in step answers over HTTP, checked
+How keeping a Document's chunks in step answers over HTTP, checked
 against the chunks in the database. The rules themselves are covered against
 `app.documents` and `app.indexing` in tests/test_document_indexing.py.
 """
@@ -8,7 +8,9 @@ import uuid
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 
+import pytest
 from fastapi.testclient import TestClient
+from httpx2 import Response
 from sqlmodel import Session, col, select
 
 from app.api.deps import get_embedding_provider
@@ -20,6 +22,16 @@ from tests.api.routes.test_documents import (
     publish,
     signed_in_employee,
     workspace_with,
+)
+from tests.utils.uploads import ENCRYPTED_DOCX, HANDBOOK_PDF_TEXT, sample
+
+PASSWORD_PROTECTED = (
+    "The file is protected by a password, so its text cannot be read. Remove "
+    "the password and upload it again; nothing was published or changed."
+)
+DAMAGED = (
+    "The file could not be read, so it may be damaged; nothing was published "
+    "or changed."
 )
 
 
@@ -91,7 +103,7 @@ def test_markdown_that_cannot_be_indexed_is_refused_and_changes_nothing(
     for r in (published, edited):
         assert r.status_code == 503
         assert r.json() == {
-            "detail": "The Markdown could not be indexed for Conversations, so "
+            "detail": "The Document could not be indexed for Conversations, so "
             "nothing was published or changed. Try again later."
         }
 
@@ -102,3 +114,115 @@ def test_markdown_that_cannot_be_indexed_is_refused_and_changes_nothing(
         == "# Hello"
     )
     assert [chunk.text for chunk in chunks_of(db, document_id)] == ["# Hello"]
+
+
+def upload_sample(
+    client: TestClient, headers: dict[str, str], workspace_id: str, name: str
+) -> Response:
+    return client.post(
+        f"{DOCUMENTS}/upload",
+        headers=headers,
+        data={"workspace_id": workspace_id, "title": "Handbook"},
+        files={"file": (name, sample(name), "application/octet-stream")},
+    )
+
+
+def test_uploading_and_replacing_keep_the_chunks_in_step_with_the_file(
+    client: TestClient, db: Session
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, publisher_id)
+
+    r = upload_sample(client, publisher, workspace_id, "handbook.pdf")
+    assert r.status_code == 200
+    assert r.json()["searchable"] is True
+    document_id = r.json()["id"]
+    assert [chunk.text for chunk in chunks_of(db, document_id)] == [HANDBOOK_PDF_TEXT]
+
+    r = client.put(
+        f"{DOCUMENTS}/{document_id}/original",
+        headers=publisher,
+        files={"file": ("scan.pdf", sample("scan.pdf"), "application/pdf")},
+    )
+    assert r.status_code == 200
+    assert r.json()["searchable"] is False
+    assert chunks_of(db, document_id) == []
+
+    r = client.delete(f"{DOCUMENTS}/{document_id}", headers=publisher)
+    assert r.status_code == 200
+    assert chunks_of(db, document_id) == []
+
+
+def test_an_upload_with_no_text_is_published_opened_and_shown_unsearchable(
+    client: TestClient, db: Session
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    colleague_id, colleague = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, publisher_id, colleague_id)
+
+    r = upload_sample(client, publisher, workspace_id, "scan.pdf")
+    assert r.status_code == 200
+    document_id = r.json()["id"]
+
+    r = client.get(f"{DOCUMENTS}/{document_id}", headers=colleague)
+    assert r.status_code == 200
+    assert r.json()["searchable"] is False
+    r = client.get(f"{DOCUMENTS}/{document_id}/original", headers=colleague)
+    assert r.status_code == 200
+    assert r.content == sample("scan.pdf")
+
+
+def test_markdown_is_shown_searchable(client: TestClient, db: Session) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    r = publish(client, publisher, workspace_with(client, publisher_id))
+
+    assert r.json()["searchable"] is True
+
+
+@pytest.mark.parametrize(
+    ("filename", "content", "detail"),
+    [
+        ("locked.pdf", sample("protected.pdf"), PASSWORD_PROTECTED),
+        ("locked.docx", ENCRYPTED_DOCX, PASSWORD_PROTECTED),
+        ("broken.pdf", sample("handbook.pdf")[:1000], DAMAGED),
+    ],
+)
+def test_an_unreadable_upload_or_replacement_is_refused_telling_why(
+    client: TestClient, db: Session, filename: str, content: bytes, detail: str
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, publisher_id)
+    document_id = upload_sample(client, publisher, workspace_id, "handbook.pdf").json()[
+        "id"
+    ]
+
+    uploaded = client.post(
+        f"{DOCUMENTS}/upload",
+        headers=publisher,
+        data={"workspace_id": workspace_id, "title": "Locked"},
+        files={"file": (filename, content, "application/octet-stream")},
+    )
+    replaced = client.put(
+        f"{DOCUMENTS}/{document_id}/original",
+        headers=publisher,
+        files={"file": (filename, content, "application/octet-stream")},
+    )
+
+    for r in (uploaded, replaced):
+        assert (r.status_code, r.json()) == (422, {"detail": detail})
+    r = client.get(f"{DOCUMENTS}/", headers=publisher)
+    assert [d["title"] for d in r.json()["data"]] == ["Handbook"]
+    assert [chunk.text for chunk in chunks_of(db, document_id)] == [HANDBOOK_PDF_TEXT]
+
+
+def test_an_upload_that_cannot_be_indexed_is_refused_and_publishes_nothing(
+    client: TestClient, db: Session
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, publisher_id)
+
+    with provider_down():
+        r = upload_sample(client, publisher, workspace_id, "handbook.pdf")
+
+    assert r.status_code == 503
+    assert client.get(f"{DOCUMENTS}/", headers=publisher).json()["count"] == 0

@@ -245,6 +245,10 @@ export type DocumentPublic = {
     body: string | null;
     original: DocumentOriginal | null;
     /**
+     * Searchable
+     */
+    searchable: boolean | null;
+    /**
      * Changed By Administrator
      */
     changed_by_administrator: string | null;

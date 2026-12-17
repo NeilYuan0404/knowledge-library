@@ -69,6 +69,20 @@ from app.api.errors import REFUSALS, refused
             "An upload can be at most 25 MB",
         ),
         (documents.UploadTooLarge(1536), 413, "An upload can be at most 1536 bytes"),
+        # In an accepted format, so not 415
+        (
+            documents.UploadPasswordProtected(),
+            422,
+            "The file is protected by a password, so its text cannot be read. "
+            "Remove the password and upload it again; nothing was published or "
+            "changed.",
+        ),
+        (
+            documents.UploadDamaged(),
+            422,
+            "The file could not be read, so it may be damaged; nothing was "
+            "published or changed.",
+        ),
     ],
 )
 def test_each_refusal_has_its_status_and_detail(

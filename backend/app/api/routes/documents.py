@@ -44,13 +44,17 @@ def upload_document(
     *,
     session: SessionDep,
     current_employee: CurrentEmployee,
+    embedder: EmbeddingProviderDep,
     workspace_id: Annotated[uuid.UUID, Form()],
     title: Annotated[DocumentTitle, Form(min_length=1, max_length=255)],
     file: UploadFile,
 ) -> Any:
     """
     Publish an uploaded PDF or .docx into a Workspace the current Employee
-    belongs to, under a title of their choosing.
+    belongs to, under a title of their choosing. Its text is indexed for
+    Conversations at once; a file with no text, such as a scanned PDF, is
+    published but not searchable. A file whose text cannot be read, or that
+    cannot be indexed, is not published.
     """
     return documents.upload_document(
         session,
@@ -59,6 +63,7 @@ def upload_document(
         title=title,
         filename=file.filename or "",
         file=file.file,
+        embedder=embedder,
     )
 
 
@@ -132,6 +137,7 @@ def replace_original(
     *,
     session: SessionDep,
     current_employee: CurrentEmployee,
+    embedder: EmbeddingProviderDep,
     document_id: uuid.UUID,
     file: UploadFile,
     title: Annotated[DocumentTitle | None, Form(min_length=1, max_length=255)] = None,
@@ -139,8 +145,9 @@ def replace_original(
     """
     Replace the file of an uploaded Document with another PDF or .docx, and
     its title when one is given, in the same change: its publisher, while they
-    can read it, or any Administrator. A refused file leaves the title as it
-    was. The earlier file is not kept.
+    can read it, or any Administrator. Its text is indexed for Conversations
+    in the same change. A refused file, or one that cannot be indexed, leaves
+    the title as it was. The earlier file is not kept.
     """
     return documents.replace_original(
         session,
@@ -149,6 +156,7 @@ def replace_original(
         filename=file.filename or "",
         file=file.file,
         title=title,
+        embedder=embedder,
     )
 
 

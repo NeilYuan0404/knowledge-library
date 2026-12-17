@@ -237,7 +237,7 @@ class DocumentUpload(SQLModel, table=True):
 
 class DocumentChunk(SQLModel, table=True):
     """
-    A piece of a Markdown Document's text and its embedding, which a
+    A piece of a Document's text and its embedding, which a
     Conversation retrieves it by. It names the Document's Workspace too, so
     retrieval can keep to the Workspaces a reader belongs to; a Document never
     moves, so the two cannot disagree. Its chunks go when the Document does.
@@ -284,6 +284,9 @@ class DocumentPublic(DocumentSummary):
     body: str | None
     # The uploaded file, or None for Markdown
     original: DocumentOriginal | None
+    # Whether Conversations can answer from it: False when no text could be
+    # found in it, such as in a scanned PDF; None until it is first indexed
+    searchable: bool | None
     # Named like the publisher; None until an Administrator changes the
     # Document of another Employee
     changed_by_administrator: str | None

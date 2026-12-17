@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { type Download, expect, test } from "@playwright/test"
 import {
   createEmployee,
@@ -268,16 +269,12 @@ test("An Administrator edits another Employee's Document and is named, then dele
   await expect(page.getByText("Document not found")).toBeVisible()
 })
 
-// A one-page PDF, ending in a byte that would show any re-encoding
-const PDF = Buffer.concat([
-  Buffer.from(
-    "%PDF-1.4\n1 0 obj <</Type /Catalog /Pages 2 0 R>> endobj\n" +
-      "2 0 obj <</Type /Pages /Kids [3 0 R] /Count 1>> endobj\n" +
-      "3 0 obj <</Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]>> endobj\n" +
-      "trailer <</Root 1 0 R>>\n%%EOF\n",
-  ),
-  Buffer.from([0xff, 0x00]),
-])
+// Real PDFs, with binary streams that would show any re-encoding: one with
+// text, and one of the same page scanned, with none
+const sample = (name: string) =>
+  readFileSync(new URL(`../../backend/tests/samples/${name}`, import.meta.url))
+const PDF = sample("handbook.pdf")
+const SCANNED_PDF = sample("scan.pdf")
 
 const readDownload = async (download: Download) => {
   const chunks: Buffer[] = []
@@ -327,6 +324,7 @@ test("An Employee uploads a PDF that a colleague in the Workspace opens as it wa
   await expect(page.getByRole("heading", { name: title })).toBeVisible()
   await expect(page.getByText("Annual report 2026.pdf")).toBeVisible()
   await expect(page.getByText("Published by Test Employee")).toBeVisible()
+  await expect(page.getByText("Not searchable")).toHaveCount(0)
   await expect(page.getByRole("button", { name: "Delete" })).toBeVisible()
 
   const colleaguePage = await openSignedOutPage(browser)
@@ -361,7 +359,7 @@ test("The publisher retitles and replaces an upload; a colleague gets only the n
     title: `Report ${randomSuffix()}`,
     file: new File([PDF], "Report 2025.pdf", { type: "application/pdf" }),
   })
-  const replacement = Buffer.concat([PDF, Buffer.from("% 2026\n")])
+  const replacement = SCANNED_PDF
   const title = `Report 2026 ${randomSuffix()}`
 
   const page = await openSignedOutPage(browser)
@@ -393,6 +391,8 @@ test("The publisher retitles and replaces an upload; a colleague gets only the n
   await expect(page.getByRole("heading", { name: title })).toBeVisible()
   await expect(page.getByText("Report 2026.pdf")).toBeVisible()
   await expect(page.getByText("Report 2025.pdf")).toHaveCount(0)
+  // The scan has no text for Conversations to answer from
+  await expect(page.getByText("Not searchable")).toBeVisible()
 
   const colleaguePage = await openSignedOutPage(browser)
   await logInEmployee(colleaguePage, colleague.email, colleague.password)
