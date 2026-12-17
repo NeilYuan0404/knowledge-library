@@ -23,7 +23,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlmodel import Field, SQLModel
+from sqlmodel import AutoString, Field, SQLModel
 
 
 def get_datetime_utc() -> datetime:
@@ -304,6 +304,13 @@ class ConversationCreate(SQLModel):
     question: Question = Field(min_length=1, max_length=4000)
 
 
+# How long a Conversation's title, its first question shortened, can be
+CONVERSATION_TITLE_LENGTH = 255
+
+# What a message in a Conversation is
+MessageRole = Literal["question", "answer"]
+
+
 class Conversation(SQLModel, table=True):
     """A private session of one Employee's questions and their answers."""
 
@@ -312,7 +319,7 @@ class Conversation(SQLModel, table=True):
         foreign_key="employee.id", ondelete="CASCADE", index=True
     )
     # The first question, shortened to fit, for a list to show
-    title: str = Field(max_length=255)
+    title: str = Field(max_length=CONVERSATION_TITLE_LENGTH)
     created_at: datetime | None = Field(
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),
@@ -342,8 +349,7 @@ class ConversationMessage(SQLModel, table=True):
     )
     # Where it comes in the Conversation, from 0
     position: int
-    # "question" or "answer"
-    role: str = Field(max_length=16)
+    role: MessageRole = Field(sa_type=AutoString(length=16))
     content: str = Field(sa_type=Text)
     # An answer's citations, as `CitationPublic`s; a snapshot rather than a
     # reference, so a Document can go without touching any Conversation
@@ -359,7 +365,7 @@ class ConversationMessage(SQLModel, table=True):
 
 
 class ConversationMessagePublic(SQLModel):
-    role: Literal["question", "answer"]
+    role: MessageRole
     content: str
     # Empty for a question, and for an answer that found nothing to use
     citations: list[CitationPublic]

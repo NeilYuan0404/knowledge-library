@@ -25,11 +25,17 @@ test("An Employee asks a question and follows the citation to its Document", asy
     outsiderId,
   ])
   const word = uniqueWord()
-  // Two Documents of one title; only the first can be read by the Employee
+  // Three Documents of one title: two the Employee can read, of which only
+  // the first answers, and a better match they cannot read
   await publishDocument(employee, {
     workspace_id: readable.id,
     title: "Holidays",
     body: `Everyone gets ${word} days off.`,
+  })
+  await publishDocument(employee, {
+    workspace_id: readable.id,
+    title: "Holidays",
+    body: "Public holidays follow the national calendar.",
   })
   await publishDocument(outsider, {
     workspace_id: sealed.id,
@@ -51,7 +57,9 @@ test("An Employee asks a question and follows the citation to its Document", asy
   await sources.click()
 
   await expect(page.getByRole("heading", { name: "Holidays" })).toBeVisible()
+  // The very Document cited, not another of its title
   await expect(page.getByText(`Everyone gets ${word} days off.`)).toBeVisible()
+  await expect(page.getByText("national calendar")).toHaveCount(0)
 })
 
 test("A question no readable Document supports is answered with a refusal", async ({

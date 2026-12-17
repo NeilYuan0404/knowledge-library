@@ -33,6 +33,7 @@ from app.embeddings import configured_provider as configured_embedder
 from app.llm import LLMFailed, LLMProvider, Source
 from app.llm import configured_provider as configured_llm
 from app.models import (
+    CONVERSATION_TITLE_LENGTH,
     CitationPublic,
     Conversation,
     ConversationMessage,
@@ -50,9 +51,6 @@ REFUSAL = (
     "None of the Documents you can read answer this question, so there is "
     "no answer to give."
 )
-
-# How long a Conversation's title, taken from its first question, can be
-_TITLE_LENGTH = 255
 
 
 class ConversationRefused(Exception):
@@ -215,6 +213,6 @@ def _answer(
 
 
 def _title(question: str) -> str:
-    if len(question) <= _TITLE_LENGTH:
+    if len(question) <= CONVERSATION_TITLE_LENGTH:
         return question
-    return question[: _TITLE_LENGTH - 1].rstrip() + "…"
+    return question[: CONVERSATION_TITLE_LENGTH - 1].rstrip() + "…"

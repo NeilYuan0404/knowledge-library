@@ -98,6 +98,14 @@ def test_an_employee_gets_an_answer_citing_the_document_it_used(db: Session) -> 
     assert isinstance(conversation.id, uuid.UUID)
 
 
+def make_administrator(db: Session) -> Employee:
+    administrator = create_random_employee(db)
+    administrator.is_administrator = True
+    db.add(administrator)
+    db.commit()
+    return administrator
+
+
 def answer_of(conversation: ConversationPublic) -> tuple[str, list[CitationPublic]]:
     answer = conversation.messages[-1]
     assert answer.role == "answer"
@@ -148,10 +156,7 @@ def test_losing_membership_takes_effect_on_the_next_question(db: Session) -> Non
 
 
 def test_an_administrator_retrieves_across_every_document(db: Session) -> None:
-    administrator = create_random_employee(db)
-    administrator.is_administrator = True
-    db.add(administrator)
-    db.commit()
+    administrator = make_administrator(db)
     word = random_lower_string()
     # In a Workspace the Administrator does not belong to
     document = publish(
@@ -273,10 +278,7 @@ def test_an_answer_that_cites_nothing_is_a_refusal(db: Session) -> None:
 def test_nobody_else_can_list_or_open_a_conversation(db: Session) -> None:
     owner = create_random_employee(db)
     other = create_random_employee(db)
-    administrator = create_random_employee(db)
-    administrator.is_administrator = True
-    db.add(administrator)
-    db.commit()
+    administrator = make_administrator(db)
     conversation = ask(db, owner, f"What is {random_lower_string()}?")
 
     assert [
@@ -341,10 +343,7 @@ def test_a_failing_embedder_stores_nothing(db: Session) -> None:
 def test_documents_indexed_by_another_model_are_left_out_without_error(
     db: Session,
 ) -> None:
-    administrator = create_random_employee(db)
-    administrator.is_administrator = True
-    db.add(administrator)
-    db.commit()
+    administrator = make_administrator(db)
     word = random_lower_string()
     current = publish(db, administrator, title="Current", body=f"{word} now.")
     # Indexed by a model of another size, as when one fails to index again
