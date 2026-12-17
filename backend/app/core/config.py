@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     PROJECT_NAME: str
     # The largest file an Employee can upload as a Document: 25 MB
     DOCUMENT_UPLOAD_MAX_BYTES: int = Field(default=25 * 1024 * 1024, gt=0)
+    # The size of the vectors Document chunks are embedded as. No vendor is
+    # chosen yet, so the deterministic fake makes them; changing the size
+    # means running `python -m app.index_documents` to embed them again.
+    EMBEDDING_DIMENSIONS: int = Field(default=256, gt=0)
     SENTRY_DSN: HttpUrl | None = None
     DATABASE_URL: PostgresDsn
 

@@ -8,6 +8,8 @@ Create an application in FastAPI Cloud and set its [Application Directory](https
 
 Connect a PostgreSQL database using the [Neon](https://fastapicloud.com/docs/integrations/neon-integration/) or [Supabase](https://fastapicloud.com/docs/integrations/supabase-integration/) integration. Both integrations configure a `DATABASE_URL` secret automatically. You can also configure `DATABASE_URL` manually for another PostgreSQL provider.
 
+The database must offer the [pgvector](https://github.com/pgvector/pgvector) extension, which Conversations retrieve Documents with; Neon and Supabase both do. The first migration to need it creates it, so the database user must be allowed to run `CREATE EXTENSION vector`.
+
 ## Configure the Application
 
 ### Environment Variables
@@ -29,6 +31,8 @@ To enable Sentry, configure `SENTRY_DSN`.
 To change how long a session lasts, set `ACCESS_TOKEN_EXPIRE_MINUTES`. The default is 8 days; see [Accounts and Sessions](./backend/README.md#accounts-and-sessions).
 
 To change the largest file an Employee can upload as a Document, set `DOCUMENT_UPLOAD_MAX_BYTES` in bytes. The default is 26214400 (25 MB).
+
+To change the size of the vectors Documents are embedded as, set `EMBEDDING_DIMENSIONS`; see [Document Indexing](./backend/README.md#document-indexing).
 
 ### Secrets
 
@@ -75,7 +79,7 @@ Use the same values configured in FastAPI Cloud. For `DATABASE_URL`, use the con
 The deployment workflow performs these steps:
 
 1. Installs and builds the frontend into `backend/app/frontend`.
-2. Runs `backend/scripts/prestart.sh` to apply database migrations and create the first Administrator.
+2. Runs `backend/scripts/prestart.sh` to apply database migrations, create the first Administrator, and index any Markdown Documents that need it.
 3. Deploys the project with `uv run fastapi deploy`.
 
 ## URLs

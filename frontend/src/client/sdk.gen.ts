@@ -350,7 +350,8 @@ export class DocumentsService {
     /**
      * Publish Document
      *
-     * Publish Markdown into a Workspace the current Employee belongs to.
+     * Publish Markdown into a Workspace the current Employee belongs to. It is
+     * indexed for Conversations at once; if it cannot be, it is not published.
      */
     public static publishDocument<ThrowOnError extends boolean = true>(options: Options<documentsPublishDocumentData, ThrowOnError>) {
         return (options.client ?? client).post<documentsPublishDocumentResponses, documentsPublishDocumentErrors, ThrowOnError>({
@@ -419,7 +420,8 @@ export class DocumentsService {
      *
      * Change a Document's title, or a Markdown Document's Markdown: its
      * publisher, while they can read it, or any Administrator. Its Workspace
-     * cannot be changed.
+     * cannot be changed. New Markdown is indexed for Conversations in the same
+     * change; if it cannot be, nothing changes.
      */
     public static changeDocument<ThrowOnError extends boolean = true>(options: Options<documentsChangeDocumentData, ThrowOnError>) {
         return (options.client ?? client).patch<documentsChangeDocumentResponses, documentsChangeDocumentErrors, ThrowOnError>({

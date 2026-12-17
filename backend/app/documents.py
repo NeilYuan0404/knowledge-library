@@ -18,9 +18,14 @@ title, and the two are one change: a refused file leaves the title as it was.
 An upload's bytes are loaded only to open its original, never to list or read
 it.
 
+Markdown is indexed for Conversations as it is published or edited, in the
+same change; Markdown that cannot be indexed is neither published nor
+changed (see `app.indexing`).
+
 Nothing here knows about HTTP; `app.api.errors` maps the refusals.
 """
 
+import logging
 import uuid
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -33,8 +38,9 @@ from sqlalchemy.orm import aliased
 from sqlalchemy.orm.util import AliasedClass
 from sqlmodel import Session, col, func, select
 
-from app import upload_formats
+from app import indexing, upload_formats
 from app.core.config import settings
+from app.embeddings import EmbeddingFailed, EmbeddingProvider, configured_provider
 from app.models import (
     Document,
     DocumentCreate,
@@ -48,6 +54,8 @@ from app.models import (
     Workspace,
     WorkspaceMembership,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class DocumentRefused(Exception):
@@ -85,6 +93,13 @@ class UnsupportedFormat(DocumentRefused):
     """The upload is in none of the formats `app.upload_formats` accepts."""
 
 
+class IndexingFailed(DocumentRefused):
+    """
+    The Markdown could not be indexed for Conversations, so nothing was
+    published or changed; trying again later may work.
+    """
+
+
 class UploadTooLarge(DocumentRefused):
     """The upload is larger than the configured limit, which it names."""
 
@@ -102,13 +117,26 @@ class Original:
 
 
 def publish_document(
-    session: Session, *, publisher: Employee, document_in: DocumentCreate
+    session: Session,
+    *,
+    publisher: Employee,
+    document_in: DocumentCreate,
+    embedder: EmbeddingProvider | None = None,
 ) -> DocumentPublic:
-    """An Employee publishes Markdown into a Workspace; it is readable at once."""
+    """
+    An Employee publishes Markdown into a Workspace; it is readable, and
+    indexed for Conversations, at once. If it cannot be indexed, it is not
+    published.
+    """
     document = Document.model_validate(
         document_in, update={"publisher_id": publisher.id}
     )
-    return _publish(session, publisher=publisher, document=document)
+    # Refused before anything is embedded, then embedded with no transaction
+    # open, since the provider is a network call
+    _check_membership(session, publisher=publisher, workspace_id=document.workspace_id)
+    session.rollback()
+    index = _embed(document_in.body, embedder)
+    return _publish(session, publisher=publisher, document=document, index=index)
 
 
 def upload_document(
@@ -170,18 +198,31 @@ def change_document(
     editor: Employee,
     document_id: uuid.UUID,
     document_in: DocumentUpdate,
+    embedder: EmbeddingProvider | None = None,
 ) -> DocumentPublic:
     """
     Change a Document's title, or a Markdown Document's Markdown, in place.
-    An Administrator changing another Employee's Document is named as its
-    changer; the publisher stays who they were.
+    New Markdown is indexed for Conversations in the same change, so if it
+    cannot be indexed nothing changes. An Administrator changing another
+    Employee's Document is named as its changer; the publisher stays who they
+    were.
     """
-    document = _lock_changeable(session, changer=editor, document_id=document_id)
     changes = document_in.model_dump(exclude_none=True)
-    if "body" in changes and document.body is None:
+    index = None
+    if document_in.body is not None:
+        # Refused before anything is embedded, then embedded with no
+        # transaction open, since the provider is a network call
+        _lock_markdown(session, editor=editor, document_id=document_id)
         session.rollback()
-        raise NotMarkdown
+        index = _embed(document_in.body, embedder)
+    document = (
+        _lock_markdown(session, editor=editor, document_id=document_id)
+        if index is not None
+        else _lock_changeable(session, changer=editor, document_id=document_id)
+    )
     document.sqlmodel_update(changes)
+    if index is not None:
+        indexing.store(session, document, index)
     # Only a change that changes something names the Administrator
     if changes:
         _name_changer(document, editor)
@@ -306,27 +347,50 @@ def _publish(
     publisher: Employee,
     document: Document,
     upload: DocumentUpload | None = None,
+    index: indexing.Index | None = None,
 ) -> DocumentPublic:
     # Holding the membership row until the commit makes a removal from the
     # Workspace wait, so nobody publishes into one they were just removed from.
-    membership = session.exec(
-        select(WorkspaceMembership)
-        .where(
-            col(WorkspaceMembership.workspace_id) == document.workspace_id,
-            col(WorkspaceMembership.employee_id) == publisher.id,
-        )
-        .with_for_update(read=True)
-    ).first()
-    if membership is None:
-        session.rollback()
-        raise NotInWorkspace
+    _check_membership(
+        session, publisher=publisher, workspace_id=document.workspace_id, lock=True
+    )
     session.add(document)
     if upload is not None:
         # The Document row must exist before the row that refers to it
         session.flush()
         session.add(upload)
+    if index is not None:
+        indexing.store(session, document, index)
     session.commit()
     return read_document(session, reader=publisher, document_id=document.id)
+
+
+def _check_membership(
+    session: Session,
+    *,
+    publisher: Employee,
+    workspace_id: uuid.UUID,
+    lock: bool = False,
+) -> None:
+    """Refuse a publisher who does not belong to the Workspace."""
+    statement = select(WorkspaceMembership).where(
+        col(WorkspaceMembership.workspace_id) == workspace_id,
+        col(WorkspaceMembership.employee_id) == publisher.id,
+    )
+    if lock:
+        statement = statement.with_for_update(read=True)
+    if session.exec(statement).first() is None:
+        session.rollback()
+        raise NotInWorkspace
+
+
+def _embed(markdown: str, embedder: EmbeddingProvider | None) -> indexing.Index:
+    """Index Markdown with no transaction open, or refuse it if that fails."""
+    try:
+        return indexing.embed(markdown, embedder=embedder or configured_provider())
+    except EmbeddingFailed:
+        logger.exception("Could not index Markdown")
+        raise IndexingFailed
 
 
 def _lock_changeable(
@@ -361,6 +425,17 @@ def _lock_changeable(
     if document.publisher_id != changer.id:
         session.rollback()
         raise NotPublisher
+    return document
+
+
+def _lock_markdown(
+    session: Session, *, editor: Employee, document_id: uuid.UUID
+) -> Document:
+    """The Document, locked like `_lock_changeable`, if it is also Markdown."""
+    document = _lock_changeable(session, changer=editor, document_id=document_id)
+    if document.body is None:
+        session.rollback()
+        raise NotMarkdown
     return document
 
 

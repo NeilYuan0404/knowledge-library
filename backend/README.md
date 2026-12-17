@@ -100,6 +100,20 @@ A session lasts 8 days from sign-in and is not extended by activity; after that 
 
 The session is a signed token kept in the browser's local storage, so it survives page reloads. Signing out removes it from that browser. The server keeps no list of sessions: a token copied elsewhere stays valid until it expires, and setting a new password does not end sessions that are already open.
 
+## Document Indexing
+
+Every Markdown Document is split into chunks, and each chunk is embedded as a vector and stored in the `documentchunk` table, for Conversations to retrieve from. PostgreSQL therefore needs the [pgvector](https://github.com/pgvector/pgvector) extension; the `pgvector/pgvector` image in Docker Compose has it. Publishing or editing Markdown replaces its chunks in the same change, and deleting a Document deletes them. If the embedding provider fails, the publish or edit is refused with `503` and nothing changes. Uploaded Documents are not indexed yet.
+
+All embeddings go through `app/embeddings.py`. No vendor has been chosen, so the only provider is a deterministic fake that works offline and needs no API key; `EMBEDDING_DIMENSIONS` sets the size of its vectors (the default is `256`).
+
+Each Document records how its chunks were made: the chunking (`CHUNKING` in `app/indexing.py`, to change with the chunker) and the embedding model. To index the Documents that need it (those never indexed, and all of them after the chunking, the model or its size changes), run:
+
+```console
+$ uv run python -m app.index_documents
+```
+
+`scripts/prestart.sh` runs it on every deployment. It can be run again at any time, and exits with `1` if the provider failed on any Document, which the next run retries; in `scripts/prestart.sh` that is a warning rather than a failed deployment, since the Documents stay readable meanwhile.
+
 ## Migrations
 
 Make sure you create a revision of your models and upgrade the database with that revision every time you change them. From the `backend` directory, use `uv` to run Alembic against the PostgreSQL container:

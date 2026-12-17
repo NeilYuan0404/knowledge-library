@@ -2,6 +2,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
+from pgvector.sqlalchemy import VECTOR
 from pydantic import (
     AfterValidator,
     BaseModel,
@@ -18,6 +19,7 @@ from sqlalchemy import (
     Index,
     LargeBinary,
     Text,
+    UniqueConstraint,
     text,
 )
 from sqlmodel import Field, SQLModel
@@ -205,6 +207,9 @@ class Document(SQLModel, table=True):
     title: str = Field(max_length=255)
     # The Markdown; None when the Document is an upload instead
     body: str | None = Field(default=None, sa_type=Text)
+    # How its chunks were made, the chunking and the embedding model; None
+    # until it is indexed
+    indexed_with: str | None = Field(default=None, max_length=255)
     created_at: datetime | None = Field(
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),
@@ -227,6 +232,29 @@ class DocumentUpload(SQLModel, table=True):
     content_type: str = Field(max_length=255)
     size: int
     content: bytes = Field(sa_type=LargeBinary)
+
+
+class DocumentChunk(SQLModel, table=True):
+    """
+    A piece of a Markdown Document's text and its embedding, which a
+    Conversation retrieves it by. It names the Document's Workspace too, so
+    retrieval can keep to the Workspaces a reader belongs to; a Document never
+    moves, so the two cannot disagree. Its chunks go when the Document does.
+    """
+
+    __table_args__ = (UniqueConstraint("document_id", "position"),)
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    document_id: uuid.UUID = Field(
+        foreign_key="document.id", ondelete="CASCADE", index=True
+    )
+    workspace_id: uuid.UUID = Field(foreign_key="workspace.id", index=True)
+    # Where the chunk comes in the Document, from 0
+    position: int
+    text: str = Field(sa_type=Text)
+    # Of no fixed size, so another model can be chosen; the Document's
+    # indexed_with names the model and chunking
+    embedding: list[float] = Field(sa_type=VECTOR())
 
 
 class DocumentSummary(SQLModel):
