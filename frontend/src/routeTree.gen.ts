@@ -15,6 +15,8 @@ import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
 import { Route as LayoutEmployeesRouteImport } from './routes/_layout/employees'
 import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
 import { Route as LayoutWorkspacesRouteImport } from './routes/_layout/workspaces'
+import { Route as LayoutConversationsIndexRouteImport } from './routes/_layout/conversations/index'
+import { Route as LayoutConversationsConversationIdRouteImport } from './routes/_layout/conversations/$conversationId'
 import { Route as LayoutDocumentsIndexRouteImport } from './routes/_layout/documents/index'
 import { Route as LayoutDocumentsDocumentIdRouteImport } from './routes/_layout/documents/$documentId'
 import { Route as LayoutDocumentsNewRouteImport } from './routes/_layout/documents/new'
@@ -49,6 +51,18 @@ const LayoutWorkspacesRoute = LayoutWorkspacesRouteImport.update({
   path: '/workspaces',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutConversationsIndexRoute =
+  LayoutConversationsIndexRouteImport.update({
+    id: '/conversations/',
+    path: '/conversations/',
+    getParentRoute: () => LayoutRoute,
+  } as any)
+const LayoutConversationsConversationIdRoute =
+  LayoutConversationsConversationIdRouteImport.update({
+    id: '/conversations/$conversationId',
+    path: '/conversations/$conversationId',
+    getParentRoute: () => LayoutRoute,
+  } as any)
 const LayoutDocumentsIndexRoute = LayoutDocumentsIndexRouteImport.update({
   id: '/documents/',
   path: '/documents/',
@@ -78,8 +92,10 @@ export interface FileRoutesByFullPath {
   '/employees': typeof LayoutEmployeesRoute
   '/settings': typeof LayoutSettingsRoute
   '/workspaces': typeof LayoutWorkspacesRoute
+  '/conversations/$conversationId': typeof LayoutConversationsConversationIdRoute
   '/documents/$documentId': typeof LayoutDocumentsDocumentIdRoute
   '/documents/new': typeof LayoutDocumentsNewRoute
+  '/conversations/': typeof LayoutConversationsIndexRoute
   '/documents/': typeof LayoutDocumentsIndexRoute
   '/documents/$documentId/edit': typeof LayoutDocumentsDocumentIdEditRoute
 }
@@ -89,8 +105,10 @@ export interface FileRoutesByTo {
   '/settings': typeof LayoutSettingsRoute
   '/workspaces': typeof LayoutWorkspacesRoute
   '/': typeof LayoutIndexRoute
+  '/conversations/$conversationId': typeof LayoutConversationsConversationIdRoute
   '/documents/$documentId': typeof LayoutDocumentsDocumentIdRoute
   '/documents/new': typeof LayoutDocumentsNewRoute
+  '/conversations': typeof LayoutConversationsIndexRoute
   '/documents': typeof LayoutDocumentsIndexRoute
   '/documents/$documentId/edit': typeof LayoutDocumentsDocumentIdEditRoute
 }
@@ -102,8 +120,10 @@ export interface FileRoutesById {
   '/_layout/settings': typeof LayoutSettingsRoute
   '/_layout/workspaces': typeof LayoutWorkspacesRoute
   '/_layout/': typeof LayoutIndexRoute
+  '/_layout/conversations/$conversationId': typeof LayoutConversationsConversationIdRoute
   '/_layout/documents/$documentId': typeof LayoutDocumentsDocumentIdRoute
   '/_layout/documents/new': typeof LayoutDocumentsNewRoute
+  '/_layout/conversations/': typeof LayoutConversationsIndexRoute
   '/_layout/documents/': typeof LayoutDocumentsIndexRoute
   '/_layout/documents/$documentId_/edit': typeof LayoutDocumentsDocumentIdEditRoute
 }
@@ -115,8 +135,10 @@ export interface FileRouteTypes {
     | '/employees'
     | '/settings'
     | '/workspaces'
+    | '/conversations/$conversationId'
     | '/documents/$documentId'
     | '/documents/new'
+    | '/conversations/'
     | '/documents/'
     | '/documents/$documentId/edit'
   fileRoutesByTo: FileRoutesByTo
@@ -126,8 +148,10 @@ export interface FileRouteTypes {
     | '/settings'
     | '/workspaces'
     | '/'
+    | '/conversations/$conversationId'
     | '/documents/$documentId'
     | '/documents/new'
+    | '/conversations'
     | '/documents'
     | '/documents/$documentId/edit'
   id:
@@ -138,8 +162,10 @@ export interface FileRouteTypes {
     | '/_layout/settings'
     | '/_layout/workspaces'
     | '/_layout/'
+    | '/_layout/conversations/$conversationId'
     | '/_layout/documents/$documentId'
     | '/_layout/documents/new'
+    | '/_layout/conversations/'
     | '/_layout/documents/'
     | '/_layout/documents/$documentId_/edit'
   fileRoutesById: FileRoutesById
@@ -193,6 +219,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutWorkspacesRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/conversations/': {
+      id: '/_layout/conversations/'
+      path: '/conversations'
+      fullPath: '/conversations/'
+      preLoaderRoute: typeof LayoutConversationsIndexRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/conversations/$conversationId': {
+      id: '/_layout/conversations/$conversationId'
+      path: '/conversations/$conversationId'
+      fullPath: '/conversations/$conversationId'
+      preLoaderRoute: typeof LayoutConversationsConversationIdRouteImport
+      parentRoute: typeof LayoutRoute
+    }
     '/_layout/documents/': {
       id: '/_layout/documents/'
       path: '/documents'
@@ -229,8 +269,10 @@ interface LayoutRouteChildren {
   LayoutSettingsRoute: typeof LayoutSettingsRoute
   LayoutWorkspacesRoute: typeof LayoutWorkspacesRoute
   LayoutIndexRoute: typeof LayoutIndexRoute
+  LayoutConversationsConversationIdRoute: typeof LayoutConversationsConversationIdRoute
   LayoutDocumentsDocumentIdRoute: typeof LayoutDocumentsDocumentIdRoute
   LayoutDocumentsNewRoute: typeof LayoutDocumentsNewRoute
+  LayoutConversationsIndexRoute: typeof LayoutConversationsIndexRoute
   LayoutDocumentsIndexRoute: typeof LayoutDocumentsIndexRoute
   LayoutDocumentsDocumentIdEditRoute: typeof LayoutDocumentsDocumentIdEditRoute
 }
@@ -240,8 +282,11 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutSettingsRoute: LayoutSettingsRoute,
   LayoutWorkspacesRoute: LayoutWorkspacesRoute,
   LayoutIndexRoute: LayoutIndexRoute,
+  LayoutConversationsConversationIdRoute:
+    LayoutConversationsConversationIdRoute,
   LayoutDocumentsDocumentIdRoute: LayoutDocumentsDocumentIdRoute,
   LayoutDocumentsNewRoute: LayoutDocumentsNewRoute,
+  LayoutConversationsIndexRoute: LayoutConversationsIndexRoute,
   LayoutDocumentsIndexRoute: LayoutDocumentsIndexRoute,
   LayoutDocumentsDocumentIdEditRoute: LayoutDocumentsDocumentIdEditRoute,
 }

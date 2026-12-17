@@ -1,4 +1,10 @@
-import { FileText, FolderKanban, Home, Users } from "lucide-react"
+import {
+  FileText,
+  FolderKanban,
+  Home,
+  MessagesSquare,
+  Users,
+} from "lucide-react"
 
 import { SidebarAppearance } from "@/components/Common/Appearance"
 import { Logo } from "@/components/Common/Logo"
@@ -15,6 +21,7 @@ import { type Item, Main } from "./Main"
 const baseItems: Item[] = [
   { icon: Home, title: "Dashboard", path: "/" },
   { icon: FileText, title: "Documents", path: "/documents" },
+  { icon: MessagesSquare, title: "Ask a question", path: "/conversations" },
 ]
 
 export function AppSidebar() {

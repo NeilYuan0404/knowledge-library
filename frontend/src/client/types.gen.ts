@@ -67,6 +67,111 @@ export type Body_login_login_access_token = {
 };
 
 /**
+ * CitationPublic
+ *
+ * A Document an answer used, as it was then: its id, to open it, and its
+ * title at the time. It is kept as it was even after the Document is changed,
+ * deleted, or can no longer be read by the Conversation's owner; opening it
+ * then answers as for any Document they cannot read.
+ */
+export type CitationPublic = {
+    /**
+     * Document Id
+     */
+    document_id: string;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
+ * ConversationCreate
+ */
+export type ConversationCreate = {
+    /**
+     * Question
+     */
+    question: string;
+};
+
+/**
+ * ConversationMessagePublic
+ */
+export type ConversationMessagePublic = {
+    /**
+     * Role
+     */
+    role: 'question' | 'answer';
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Citations
+     */
+    citations: Array<CitationPublic>;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+};
+
+/**
+ * ConversationPublic
+ */
+export type ConversationPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Messages
+     */
+    messages: Array<ConversationMessagePublic>;
+};
+
+/**
+ * ConversationSummary
+ */
+export type ConversationSummary = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+};
+
+/**
+ * ConversationsPublic
+ */
+export type ConversationsPublic = {
+    /**
+     * Data
+     */
+    data: Array<ConversationSummary>;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
  * DocumentCreate
  */
 export type DocumentCreate = {
@@ -1248,3 +1353,92 @@ export type documentsReplaceOriginalResponses = {
 };
 
 export type documentsReplaceOriginalResponse = documentsReplaceOriginalResponses[keyof documentsReplaceOriginalResponses];
+
+export type conversationsReadConversationsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/conversations/';
+};
+
+export type conversationsReadConversationsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type conversationsReadConversationsError = conversationsReadConversationsErrors[keyof conversationsReadConversationsErrors];
+
+export type conversationsReadConversationsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConversationsPublic;
+};
+
+export type conversationsReadConversationsResponse = conversationsReadConversationsResponses[keyof conversationsReadConversationsResponses];
+
+export type conversationsStartConversationData = {
+    body: ConversationCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/conversations/';
+};
+
+export type conversationsStartConversationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type conversationsStartConversationError = conversationsStartConversationErrors[keyof conversationsStartConversationErrors];
+
+export type conversationsStartConversationResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConversationPublic;
+};
+
+export type conversationsStartConversationResponse = conversationsStartConversationResponses[keyof conversationsStartConversationResponses];
+
+export type conversationsReadConversationData = {
+    body?: never;
+    path: {
+        /**
+         * Conversation Id
+         */
+        conversation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/conversations/{conversation_id}';
+};
+
+export type conversationsReadConversationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type conversationsReadConversationError = conversationsReadConversationErrors[keyof conversationsReadConversationErrors];
+
+export type conversationsReadConversationResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConversationPublic;
+};
+
+export type conversationsReadConversationResponse = conversationsReadConversationResponses[keyof conversationsReadConversationResponses];

@@ -450,10 +450,10 @@ def _readable_by(reader: Employee) -> Select[Any]:
     Select a summary of each Document the reader can read, naming its
     Workspace and its publisher.
 
-    Membership is part of the query rather than checked afterwards, so a
+    Who can read is part of the query rather than checked afterwards, so a
     Document the reader cannot read is never loaded at all.
     """
-    statement: Select[Any] = (
+    return (
         sa_select(
             col(Document.id),
             col(Document.title),
@@ -464,13 +464,23 @@ def _readable_by(reader: Employee) -> Select[Any]:
         )
         .join(Workspace, col(Workspace.id) == col(Document.workspace_id))
         .join(Employee, col(Employee.id) == col(Document.publisher_id))
+        .where(readable_by(reader))
     )
+
+
+def readable_by(reader: Employee) -> ColumnElement[bool]:
+    """
+    A condition on `Document` that holds for the Documents the reader can
+    read right now: every Document for an Administrator, otherwise those of
+    the Workspaces they belong to. Any query that loads Documents, or what
+    was made from them, for a reader puts it in its WHERE clause.
+    """
     if reader.is_administrator:
-        return statement
-    return statement.join(
-        WorkspaceMembership,
-        (col(WorkspaceMembership.workspace_id) == col(Document.workspace_id))
-        & (col(WorkspaceMembership.employee_id) == reader.id),
+        return sa_true()
+    return col(Document.workspace_id).in_(
+        select(WorkspaceMembership.workspace_id).where(
+            col(WorkspaceMembership.employee_id) == reader.id
+        )
     )
 
 

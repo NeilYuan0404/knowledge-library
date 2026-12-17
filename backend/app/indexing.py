@@ -57,7 +57,7 @@ def embed(markdown: str, *, embedder: EmbeddingProvider) -> Index:
     # must share it: they are compared with one another
     if len({len(embedding) for embedding in embeddings}) > 1:
         raise EmbeddingFailed("The embeddings are not all the same size")
-    return Index(version=_version(embedder), chunks=chunks, embeddings=embeddings)
+    return Index(version=version(embedder), chunks=chunks, embeddings=embeddings)
 
 
 def store(session: Session, document: Document, index: Index) -> None:
@@ -108,7 +108,7 @@ def index_pending(session: Session, *, embedder: EmbeddingProvider) -> IndexingR
             col(Document.body).is_not(None),
             or_(
                 col(Document.indexed_with).is_(None),
-                col(Document.indexed_with) != _version(embedder),
+                col(Document.indexed_with) != version(embedder),
             ),
         )
         .order_by(col(Document.created_at), col(Document.id))
@@ -149,8 +149,12 @@ def _index_one(
     return True
 
 
-def _version(embedder: EmbeddingProvider) -> str:
-    """How chunks are made now: the chunking, then the embedding model."""
+def version(embedder: EmbeddingProvider) -> str:
+    """
+    How chunks are made now: the chunking, then the embedding model. Only the
+    chunks of Documents indexed with it are retrieved; the others may be
+    vectors of another space, or even another size.
+    """
     return f"{CHUNKING}/{embedder.model}"
 
 
