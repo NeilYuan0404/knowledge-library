@@ -160,9 +160,11 @@ class DocumentCreate(SQLModel):
 
 class DocumentUpdate(BaseModel):
     """
-    A change to a Markdown Document's title or Markdown, or both. Anything
-    else, such as its Workspace, is refused rather than ignored; SQLModel
-    cannot forbid extra fields, so this is a plain Pydantic model.
+    A change to a Document's title, or a Markdown Document's Markdown, or
+    both. An uploaded Document takes a title only; giving it Markdown is
+    refused. Anything else, such as its Workspace, is refused rather than
+    ignored; SQLModel cannot forbid extra fields, so this is a plain
+    Pydantic model.
     """
 
     model_config = ConfigDict(extra="forbid")
