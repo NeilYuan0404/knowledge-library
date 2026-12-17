@@ -7,6 +7,7 @@ import io
 import uuid
 from collections.abc import Sequence
 
+import pypdf
 import pytest
 from sqlmodel import Session, col, select
 
@@ -32,6 +33,13 @@ from tests.utils.uploads import (
 )
 
 PROVIDER = FakeEmbeddingProvider(dimensions=8)
+
+
+def pdf_without_pages() -> bytes:
+    """A PDF that opens but holds no page: broken, not merely without text."""
+    out = io.BytesIO()
+    pypdf.PdfWriter().write(out)
+    return out.getvalue()
 
 
 def chunks_of(db: Session, document_id: uuid.UUID) -> list[DocumentChunk]:
@@ -426,6 +434,30 @@ def test_an_upload_opening_with_no_password_is_indexed(db: Session) -> None:
     assert texts_of(db, document.id) == [HANDBOOK_PDF_TEXT]
 
 
+def test_a_pdf_page_that_cannot_be_read_does_not_cost_the_other_pages(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    extract = pypdf.PageObject.extract_text
+    calls = 0
+
+    def fail_first(page: pypdf.PageObject, *args: object, **kwargs: object) -> str:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise ValueError("bad page")
+        return extract(page, *args, **kwargs)
+
+    writer = pypdf.PdfWriter()
+    reader = pypdf.PdfReader(io.BytesIO(sample("handbook.pdf")))
+    writer.add_page(reader.pages[0])
+    writer.add_page(reader.pages[0])
+    out = io.BytesIO()
+    writer.write(out)
+    monkeypatch.setattr(pypdf.PageObject, "extract_text", fail_first)
+
+    assert upload_formats.PDF.extract_text(out.getvalue()) == HANDBOOK_PDF_TEXT
+
+
 @pytest.mark.parametrize(
     ("filename", "content", "refusal"),
     [
@@ -433,6 +465,7 @@ def test_an_upload_opening_with_no_password_is_indexed(db: Session) -> None:
         ("locked.docx", ENCRYPTED_DOCX, documents.UploadPasswordProtected),
         ("broken.pdf", sample("handbook.pdf")[:1000], documents.UploadDamaged),
         ("broken.docx", DOCX_WITHOUT_XML, documents.UploadDamaged),
+        ("empty.pdf", pdf_without_pages(), documents.UploadDamaged),
     ],
 )
 def test_an_upload_whose_text_cannot_be_read_is_refused_and_embeds_nothing(

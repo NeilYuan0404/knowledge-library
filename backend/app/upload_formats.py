@@ -46,6 +46,9 @@ class UploadFormat:
     # The file's text, in paragraphs separated by blank lines, or "" when it
     # has none; raises `UnreadableFile` when it cannot be read
     extract_text: Callable[[bytes], str]
+    # Whether the file is in this format but locked with a password, which
+    # may keep it from passing `is_content`
+    is_locked: Callable[[bytes], bool] = lambda content: False
 
 
 def _is_pdf(content: bytes) -> bool:
@@ -86,14 +89,18 @@ def _is_encrypted_office_file(content: bytes) -> bool:
 
 
 def _pdf_text(content: bytes) -> str:
-    """Each page's text, in order; a page that is only an image has none."""
+    """
+    Each page's text, in order; a page that is only an image has none. A page
+    that cannot be read is skipped, so one bad page does not cost the rest of
+    the file; a file with no readable page at all is damaged.
+    """
     try:
         reader = pypdf.PdfReader(io.BytesIO(content))
         # Many PDFs are encrypted only to restrict printing or copying, and
         # open with an empty password
         if reader.is_encrypted and not reader.decrypt(""):
             raise PasswordProtected
-        pages = [page.extract_text() for page in reader.pages]
+        pages = list(reader.pages)
     except PasswordProtected:
         raise
     # pypdf raises more than its own errors on a malformed file, and a file
@@ -101,7 +108,18 @@ def _pdf_text(content: bytes) -> str:
     except Exception:
         logger.warning("Could not read the text of a PDF", exc_info=True)
         raise Damaged
-    return _paragraphs(pages)
+    texts: list[str] = []
+    unreadable = 0
+    for page in pages:
+        try:
+            texts.append(page.extract_text())
+        except Exception:
+            unreadable += 1
+            logger.warning("Could not read the text of a PDF page", exc_info=True)
+    # No page at all is a broken file, not a file with no text
+    if not pages or unreadable == len(pages):
+        raise Damaged
+    return _paragraphs(texts)
 
 
 # Word's main namespace, and the elements that carry a paragraph's text
@@ -178,6 +196,7 @@ DOCX = UploadFormat(
     ),
     is_content=_is_docx,
     extract_text=_docx_text,
+    is_locked=_is_encrypted_office_file,
 )
 
 FORMATS: tuple[UploadFormat, ...] = (PDF, DOCX)
@@ -190,10 +209,12 @@ def recognize(filename: str, content: bytes) -> UploadFormat | None:
     `PasswordProtected` rather than pass for a file in no format.
     """
     extension = PurePosixPath(filename).suffix.lower()
-    if extension == DOCX.extension and _is_encrypted_office_file(content):
-        raise PasswordProtected
     for upload_format in FORMATS:
-        if extension == upload_format.extension and upload_format.is_content(content):
+        if extension != upload_format.extension:
+            continue
+        if upload_format.is_locked(content):
+            raise PasswordProtected
+        if upload_format.is_content(content):
             return upload_format
     return None
 
