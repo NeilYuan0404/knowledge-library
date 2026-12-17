@@ -300,14 +300,16 @@ class DocumentsPublic(SQLModel):
 Question = Annotated[str, BeforeValidator(_strip)]
 
 
-class ConversationCreate(SQLModel):
+class QuestionAsked(SQLModel):
     question: Question = Field(min_length=1, max_length=4000)
 
 
-class FollowUpCreate(SQLModel):
+class ConversationCreate(QuestionAsked):
+    """The question that starts a Conversation."""
+
+
+class FollowUpCreate(QuestionAsked):
     """Another question in a Conversation, answered in the light of the earlier."""
-
-    question: Question = Field(min_length=1, max_length=4000)
 
 
 # How long a Conversation's title, its first question shortened, can be

@@ -566,3 +566,34 @@ def test_a_follow_up_a_provider_fails_to_answer_stores_nothing(db: Session) -> N
         )
         == conversation
     )
+
+
+def test_a_turn_asked_after_one_no_longer_readable_never_reaches_the_model(
+    db: Session,
+) -> None:
+    employee = create_random_employee(db)
+    secret, kept = random_lower_string(), random_lower_string()
+    sealed = make_workspace(db, employee)
+    publish(db, employee, title="Sealed", body=f"The {secret} code.", workspace=sealed)
+    kept_document = publish(db, employee, title="Kept", body=f"{kept} only.")
+    conversation = ask(db, employee, f"What is the {secret} code?")
+    # Cites only Kept, but was answered with the Sealed turn before it, so its
+    # answer may restate what Sealed says
+    conversation = follow_up(
+        db, employee, conversation, f"{kept} {kept} {kept} only?", CitingLLM([0])
+    )
+    assert conversation.messages[3].citations == [
+        CitationPublic(document_id=kept_document.id, title="Kept")
+    ]
+
+    db.exec(
+        delete(WorkspaceMembership).where(
+            col(WorkspaceMembership.workspace_id) == sealed.id
+        )
+    )
+    db.commit()
+    llm = HistoryLLM()
+
+    follow_up(db, employee, conversation, f"{kept} only?", llm)
+
+    assert llm.histories == [[]]

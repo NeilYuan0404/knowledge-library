@@ -87,6 +87,8 @@ export type CitationPublic = {
 
 /**
  * ConversationCreate
+ *
+ * The question that starts a Conversation.
  */
 export type ConversationCreate = {
     /**

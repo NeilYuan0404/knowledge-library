@@ -18,7 +18,8 @@ added. An answer cites only Documents that were retrieved for it.
 A follow-up is retrieved for, and asked with, the latest earlier turns
 (`ANSWER_MAX_TURNS`), except any turn whose answer cites a Document its owner
 cannot read right now, deleted ones included: that answer quotes the
-Document, so sending it again would leak it. Such a turn still shows when the
+Document, so sending it again would leak it; nor any turn after it, which
+was answered with it and may restate it. Such a turn still shows when the
 Conversation is opened, citations and all, since its owner has seen it.
 
 Both providers are network calls, so they are called with no transaction
@@ -101,7 +102,14 @@ def start_conversation(
     conversation = Conversation(employee_id=employee.id, title=_title(question))
     session.add(conversation)
     session.flush()
-    _store_turn(session, conversation, 0, question, content, citations)
+    _store_turn(
+        session,
+        conversation,
+        position=0,
+        question=question,
+        content=content,
+        citations=citations,
+    )
     session.commit()
     return read_conversation(session, owner=employee, conversation_id=conversation.id)
 
@@ -142,10 +150,10 @@ def ask_follow_up(
     _store_turn(
         session,
         conversation,
-        0 if last is None else last + 1,
-        question,
-        content,
-        citations,
+        position=0 if last is None else last + 1,
+        question=question,
+        content=content,
+        citations=citations,
     )
     session.commit()
     return read_conversation(session, owner=owner, conversation_id=conversation.id)
@@ -232,8 +240,12 @@ def _history(
 ) -> list[Turn]:
     """
     The latest earlier turns a follow-up may be asked with, oldest first:
-    none whose answer cites a Document the reader cannot read right now.
+    only those before the first turn whose answer cites a Document the
+    reader cannot read right now. Every turn after it was answered with it
+    in its history, so its answer may restate that Document too.
     """
+    if settings.ANSWER_MAX_TURNS == 0:
+        return []
     messages = _messages(session, conversation_id)
     # A question is always stored right before its answer
     turns = list(zip(messages[::2], messages[1::2], strict=True))
@@ -253,16 +265,14 @@ def _history(
         if cited
         else set()
     )
-    usable = [
-        Turn(question=question.content, answer=answer.content)
-        for question, answer in turns
-        if all(
-            uuid.UUID(citation["document_id"]) in readable
+    usable: list[Turn] = []
+    for question, answer in turns:
+        if any(
+            uuid.UUID(citation["document_id"]) not in readable
             for citation in answer.citations
-        )
-    ]
-    if settings.ANSWER_MAX_TURNS == 0:
-        return []
+        ):
+            break
+        usable.append(Turn(question=question.content, answer=answer.content))
     return usable[-settings.ANSWER_MAX_TURNS :]
 
 
@@ -271,7 +281,7 @@ def _ask(
     *,
     asker: Employee,
     question: str,
-    history: list[Turn],
+    history: Sequence[Turn],
     embedder: EmbeddingProvider,
     llm: LLMProvider,
 ) -> tuple[str, list[CitationPublic]]:
@@ -303,6 +313,7 @@ def _ask(
 def _store_turn(
     session: Session,
     conversation: Conversation,
+    *,
     position: int,
     question: str,
     content: str,
@@ -330,7 +341,7 @@ def _store_turn(
 def _answer(
     question: str,
     retrieved: list[retrieval.RetrievedDocument],
-    history: list[Turn],
+    history: Sequence[Turn],
     llm: LLMProvider,
 ) -> tuple[str, list[CitationPublic]]:
     """

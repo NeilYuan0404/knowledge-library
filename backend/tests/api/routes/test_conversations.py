@@ -15,10 +15,11 @@ from app.llm import Answer, LLMFailed, Source, Turn
 from app.main import app
 from tests.api.routes.test_documents import (
     DOCUMENTS,
+    WORKSPACES,
     signed_in_employee,
     workspace_with,
 )
-from tests.utils.utils import random_lower_string
+from tests.utils.utils import get_administrator_token_headers, random_lower_string
 
 pytestmark = pytest.mark.usefixtures("no_other_documents")
 
@@ -252,3 +253,55 @@ def test_a_follow_up_a_provider_fails_to_answer_is_a_clear_error(
     assert r.status_code == 503
     r = client.get(f"{CONVERSATIONS}/{conversation['id']}", headers=employee)
     assert r.json() == conversation
+
+
+def test_answers_citing_a_lost_or_deleted_document_stay_and_its_citation_is_not_found(
+    client: TestClient, db: Session
+) -> None:
+    employee_id, employee = signed_in_employee(client, db)
+    lost_word, deleted_word = random_lower_string(), random_lower_string()
+    lost_workspace = workspace_with(client, employee_id)
+    cited: dict[str, str] = {}
+    for title, word, workspace_id in (
+        ("Lost", lost_word, lost_workspace),
+        ("Deleted", deleted_word, workspace_with(client, employee_id)),
+    ):
+        r = client.post(
+            f"{DOCUMENTS}/",
+            headers=employee,
+            json={"workspace_id": workspace_id, "title": title, "body": f"{word}."},
+        )
+        cited[title] = r.json()["id"]
+    r = client.post(f"{CONVERSATIONS}/", headers=employee, json={"question": "Hi?"})
+    conversation_id = r.json()["id"]
+    for word in (lost_word, deleted_word):
+        client.post(
+            f"{CONVERSATIONS}/{conversation_id}/questions",
+            headers=employee,
+            json={"question": f"{word}?"},
+        )
+    r = client.get(f"{CONVERSATIONS}/{conversation_id}", headers=employee)
+    before = r.json()
+
+    client.delete(
+        f"{WORKSPACES}/{lost_workspace}/employees/{employee_id}",
+        headers=get_administrator_token_headers(client),
+    )
+    client.delete(f"{DOCUMENTS}/{cited['Deleted']}", headers=employee)
+
+    r = client.get(f"{CONVERSATIONS}/{conversation_id}", headers=employee)
+    assert r.json() == before
+    assert {c["title"] for m in before["messages"] for c in m["citations"]} == {
+        "Lost",
+        "Deleted",
+    }
+    for document_id in cited.values():
+        r = client.get(f"{DOCUMENTS}/{document_id}", headers=employee)
+        assert r.status_code == 404
+    r = client.post(
+        f"{CONVERSATIONS}/{conversation_id}/questions",
+        headers=employee,
+        json={"question": "And now?"},
+    )
+    assert r.status_code == 200
+    assert r.json()["messages"][:6] == before["messages"]

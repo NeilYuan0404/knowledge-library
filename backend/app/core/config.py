@@ -41,8 +41,8 @@ class Settings(BaseSettings):
     ANSWER_MIN_SIMILARITY: float = Field(default=0.3, ge=-1, le=1)
     # The most chunks one answer draws on, which bounds what the model is sent
     ANSWER_MAX_CHUNKS: int = Field(default=8, gt=0, le=100)
-    # The most earlier turns of a Conversation a follow-up is asked with,
-    # newest first, which bounds what the model is sent
+    # The most earlier turns of a Conversation a follow-up is asked with (the
+    # latest ones), which bounds what the model is sent
     ANSWER_MAX_TURNS: int = Field(default=6, ge=0, le=50)
     SENTRY_DSN: HttpUrl | None = None
     DATABASE_URL: PostgresDsn
