@@ -1,4 +1,4 @@
-"""Add the chunks Markdown Documents are retrieved by, and vector search
+"""Add the chunks Markdown Documents are retrieved by, and pgvector
 
 Revision ID: 4a8e2c6f1b93
 Revises: 2f7c9e1b4d60

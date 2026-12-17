@@ -317,3 +317,12 @@ def test_a_document_the_provider_fails_on_keeps_its_chunks_and_the_rest_go_ahead
     assert [chunk.text for chunk in chunks] == ["Fails here."]
     assert [len(chunk.embedding) for chunk in chunks] == [PROVIDER.dimensions]
     assert texts_of(db, succeeding.id) == ["Works here."]
+
+
+def test_changing_how_markdown_is_chunked_indexes_every_document_again(
+    db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    document = published(db, "Ask your manager.")
+    monkeypatch.setattr(indexing, "CHUNKING", "a newer chunking")
+
+    assert document.id in indexing.index_pending(db, embedder=PROVIDER).indexed

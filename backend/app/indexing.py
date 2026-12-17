@@ -5,9 +5,9 @@ Conversations retrieve from.
 A Markdown Document's chunks always match its current Markdown. Its new
 chunks are embedded before anything is locked, since a provider is a network
 call, and are then written in the same transaction as the Markdown itself:
-either both change or neither does. A Document records the model its chunks
-were embedded with, so one indexed by another model, or never indexed, is
-found and indexed by `index_pending`. Deleting a Document deletes its chunks.
+either both change or neither does. A Document records how its chunks were
+made, the chunking and the embedding model, so one indexed another way, or
+never indexed, is found and indexed again by `index_pending`. Deleting a Document deletes its chunks.
 Uploaded Documents are not indexed yet.
 """
 
@@ -23,6 +23,10 @@ from app.models import Document, DocumentChunk
 
 logger = logging.getLogger(__name__)
 
+# Change it whenever `chunk_markdown` changes, so every Document is chunked
+# again by `index_pending`
+CHUNKING = "paragraphs-2000"
+
 # Small enough for any embedding model to take whole, large enough to keep a
 # few paragraphs of context together
 MAX_CHUNK_CHARACTERS = 2000
@@ -32,7 +36,8 @@ MAX_CHUNK_CHARACTERS = 2000
 class Index:
     """Markdown's chunks and their embeddings, ready to store with it."""
 
-    model: str
+    # How the chunks were made, as `indexed_with` records it
+    version: str
     chunks: list[str]
     embeddings: list[list[float]]
 
@@ -48,7 +53,7 @@ def embed(markdown: str, *, embedder: EmbeddingProvider) -> Index:
         raise EmbeddingFailed(
             f"Expected {len(chunks)} embeddings, got {len(embeddings)}"
         )
-    return Index(model=embedder.model, chunks=chunks, embeddings=embeddings)
+    return Index(version=_version(embedder), chunks=chunks, embeddings=embeddings)
 
 
 def store(session: Session, document: Document, index: Index) -> None:
@@ -59,7 +64,7 @@ def store(session: Session, document: Document, index: Index) -> None:
     session.exec(
         delete(DocumentChunk).where(col(DocumentChunk.document_id) == document.id)
     )
-    document.indexed_with = index.model
+    document.indexed_with = index.version
     session.add(document)
     # The Document row must exist before the chunks that refer to it
     session.flush()
@@ -87,9 +92,9 @@ class IndexingReport:
 
 def index_pending(session: Session, *, embedder: EmbeddingProvider) -> IndexingReport:
     """
-    Index every Markdown Document that is not indexed with the embedder's
-    model: those published before Documents were indexed, and all of them
-    after the model changes. Each is committed on its own, so one the
+    Index every Markdown Document that is not indexed with the current
+    chunking and the embedder's model: those published before Documents were
+    indexed, and all of them after either changes. Each is committed on its own, so one the
     provider fails on keeps the chunks it had and the rest go ahead; running
     it again picks up where it left off.
     """
@@ -99,7 +104,7 @@ def index_pending(session: Session, *, embedder: EmbeddingProvider) -> IndexingR
             col(Document.body).is_not(None),
             or_(
                 col(Document.indexed_with).is_(None),
-                col(Document.indexed_with) != embedder.model,
+                col(Document.indexed_with) != _version(embedder),
             ),
         )
         .order_by(col(Document.created_at), col(Document.id))
@@ -138,6 +143,11 @@ def _index_one(
     store(session, document, index)
     session.commit()
     return True
+
+
+def _version(embedder: EmbeddingProvider) -> str:
+    """How chunks are made now: the chunking, then the embedding model."""
+    return f"{CHUNKING}/{embedder.model}"
 
 
 def chunk_markdown(markdown: str) -> list[str]:

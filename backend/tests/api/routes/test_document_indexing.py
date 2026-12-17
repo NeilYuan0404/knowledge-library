@@ -91,8 +91,8 @@ def test_markdown_that_cannot_be_indexed_is_refused_and_changes_nothing(
     for r in (published, edited):
         assert r.status_code == 503
         assert r.json() == {
-            "detail": "The Markdown could not be indexed for search, so nothing "
-            "was published or changed. Try again later."
+            "detail": "The Markdown could not be indexed for Conversations, so "
+            "nothing was published or changed. Try again later."
         }
 
     r = client.get(f"{DOCUMENTS}/", headers=publisher)

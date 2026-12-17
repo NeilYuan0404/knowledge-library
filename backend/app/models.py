@@ -207,7 +207,8 @@ class Document(SQLModel, table=True):
     title: str = Field(max_length=255)
     # The Markdown; None when the Document is an upload instead
     body: str | None = Field(default=None, sa_type=Text)
-    # The embedding model its chunks come from; None until it is indexed
+    # How its chunks were made, the chunking and the embedding model; None
+    # until it is indexed
     indexed_with: str | None = Field(default=None, max_length=255)
     created_at: datetime | None = Field(
         default_factory=get_datetime_utc,
@@ -252,7 +253,7 @@ class DocumentChunk(SQLModel, table=True):
     position: int
     text: str = Field(sa_type=Text)
     # Of no fixed size, so another model can be chosen; the Document's
-    # indexed_with names the model
+    # indexed_with names the model and chunking
     embedding: list[float] = Field(sa_type=VECTOR())
 
 

@@ -25,6 +25,7 @@ changed (see `app.indexing`).
 Nothing here knows about HTTP; `app.api.errors` maps the refusals.
 """
 
+import logging
 import uuid
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -53,6 +54,8 @@ from app.models import (
     Workspace,
     WorkspaceMembership,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class DocumentRefused(Exception):
@@ -386,6 +389,7 @@ def _embed(markdown: str, embedder: EmbeddingProvider | None) -> indexing.Index:
     try:
         return indexing.embed(markdown, embedder=embedder or configured_provider())
     except EmbeddingFailed:
+        logger.exception("Could not index Markdown")
         raise IndexingFailed
 
 

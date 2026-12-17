@@ -8,7 +8,7 @@ Create an application in FastAPI Cloud and set its [Application Directory](https
 
 Connect a PostgreSQL database using the [Neon](https://fastapicloud.com/docs/integrations/neon-integration/) or [Supabase](https://fastapicloud.com/docs/integrations/supabase-integration/) integration. Both integrations configure a `DATABASE_URL` secret automatically. You can also configure `DATABASE_URL` manually for another PostgreSQL provider.
 
-The database must offer the [pgvector](https://github.com/pgvector/pgvector) extension, which Documents are searched with; Neon and Supabase both do. The first migration to need it creates it, so the database user must be allowed to run `CREATE EXTENSION vector`.
+The database must offer the [pgvector](https://github.com/pgvector/pgvector) extension, which Conversations retrieve Documents with; Neon and Supabase both do. The first migration to need it creates it, so the database user must be allowed to run `CREATE EXTENSION vector`.
 
 ## Configure the Application
 

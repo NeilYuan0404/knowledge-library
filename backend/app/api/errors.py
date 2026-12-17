@@ -53,8 +53,8 @@ _REFUSALS: dict[type[Exception], tuple[int, str | None]] = {
     # The provider is down rather than the request wrong, so it may be retried
     documents.IndexingFailed: (
         503,
-        "The Markdown could not be indexed for search, so nothing was published "
-        "or changed. Try again later.",
+        "The Markdown could not be indexed for Conversations, so nothing was "
+        "published or changed. Try again later.",
     ),
 }
 
