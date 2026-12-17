@@ -13,8 +13,10 @@ Reading is never recorded.
 A Document is either Markdown or a file uploaded in one of the formats
 `app.upload_formats` accepts; the rules above are the same for both. Markdown
 is edited in place; an upload is replaced by another file, in any accepted
-format, and the earlier file is not kept. An upload's bytes are loaded only to
-open its original, never to list or read it.
+format, and the earlier file is not kept. A replacement may also change the
+title, and the two are one change: a refused file leaves the title as it was.
+An upload's bytes are loaded only to open its original, never to list or read
+it.
 
 Nothing here knows about HTTP; `app.api.errors` maps the refusals.
 """
@@ -136,12 +138,14 @@ def replace_original(
     document_id: uuid.UUID,
     filename: str,
     file: BinaryIO,
+    title: str | None = None,
 ) -> DocumentPublic:
     """
-    Replace an uploaded Document's file with another, in any accepted format.
-    The Document keeps its identity, title, publisher and Workspace; the
-    earlier file is not kept. An Administrator replacing another Employee's
-    file is named as its changer.
+    Replace an uploaded Document's file with another, in any accepted format,
+    and its title when one is given. Both are committed together, so a refused
+    file leaves the title as it was. The Document keeps its identity, publisher
+    and Workspace; the earlier file is not kept. An Administrator replacing
+    another Employee's file is named as its changer.
     """
     # Received before anything is locked, and refused before anything changes
     received = _receive(document_id, filename=filename, file=file)
@@ -152,6 +156,8 @@ def replace_original(
         raise NotUpload
     upload.sqlmodel_update(received.model_dump(exclude={"document_id"}))
     session.add(upload)
+    if title is not None:
+        document.title = title
     _name_changer(document, replacer)
     session.add(document)
     session.commit()

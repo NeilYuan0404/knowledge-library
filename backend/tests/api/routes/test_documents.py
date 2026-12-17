@@ -638,10 +638,12 @@ def replace(
     document_id: str,
     filename: str = "Handbook.docx",
     content: bytes = DOCX,
+    title: str | None = None,
 ) -> Response:
     return client.put(
         f"{DOCUMENTS}/{document_id}/original",
         headers=headers,
+        data={"title": title} if title is not None else None,
         files={"file": (filename, content, "application/octet-stream")},
     )
 
@@ -678,6 +680,44 @@ def test_publisher_retitles_replaces_and_deletes_their_upload(
     r = client.delete(url, headers=publisher)
     assert r.status_code == 200
     assert client.get(f"{url}/original", headers=colleague).status_code == 404
+
+
+def test_replacing_and_retitling_an_upload_is_one_change(
+    client: TestClient, db: Session
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    document = upload(client, publisher, workspace_with(client, publisher_id)).json()
+
+    r = replace(client, publisher, document["id"], title="Annual report")
+
+    assert r.status_code == 200
+    assert r.json()["title"] == "Annual report"
+    assert r.json()["original"]["filename"] == "Handbook.docx"
+    r = client.get(f"{DOCUMENTS}/{document['id']}/original", headers=publisher)
+    assert r.content == DOCX
+
+
+def test_a_refused_replacement_does_not_retitle_the_upload(
+    client: TestClient, db: Session
+) -> None:
+    publisher_id, publisher = signed_in_employee(client, db)
+    document = upload(client, publisher, workspace_with(client, publisher_id)).json()
+
+    r = replace(
+        client, publisher, document["id"], "notes.doc", LEGACY_DOC, "Annual report"
+    )
+    assert r.status_code == 415
+
+    # A blank title is refused before the file is stored, so neither changes
+    r = replace(client, publisher, document["id"], title="   ")
+    assert r.status_code == 422
+
+    r = client.get(f"{DOCUMENTS}/{document['id']}", headers=publisher)
+    assert r.status_code == 200
+    assert r.json()["title"] == document["title"]
+    assert r.json()["original"] == document["original"]
+    r = client.get(f"{DOCUMENTS}/{document['id']}/original", headers=publisher)
+    assert r.content == PDF
 
 
 def test_administrator_replaces_any_upload_and_is_named_by_the_change(

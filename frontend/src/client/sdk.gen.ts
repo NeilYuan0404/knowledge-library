@@ -452,9 +452,10 @@ export class DocumentsService {
     /**
      * Replace Original
      *
-     * Replace the file of an uploaded Document with another PDF or .docx: its
-     * publisher, while they can read it, or any Administrator. The earlier file
-     * is not kept.
+     * Replace the file of an uploaded Document with another PDF or .docx, and
+     * its title when one is given, in the same change: its publisher, while they
+     * can read it, or any Administrator. A refused file leaves the title as it
+     * was. The earlier file is not kept.
      */
     public static replaceOriginal<ThrowOnError extends boolean = true>(options: Options<documentsReplaceOriginalData, ThrowOnError>) {
         return (options.client ?? client).put<documentsReplaceOriginalResponses, documentsReplaceOriginalErrors, ThrowOnError>({

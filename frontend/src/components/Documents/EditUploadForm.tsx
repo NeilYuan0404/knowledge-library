@@ -58,26 +58,28 @@ export function EditUploadForm({
 
   const save = useMutation({
     mutationFn: async ({ title, file }: FormData) => {
-      let saved = document
-      // The file first: it is what the server may refuse, and a refusal
-      // should leave the title as it was too
+      // File and title go in one request, so a refusal or a failed title
+      // leaves the stored upload and its title as they were
       if (file) {
-        saved = (
+        return (
           await DocumentsService.replaceOriginal({
             path: { document_id: document.id },
-            body: { file },
+            body: {
+              file,
+              title: title !== document.title ? title : undefined,
+            },
           })
         ).data
       }
       if (title !== document.title) {
-        saved = (
+        return (
           await DocumentsService.changeDocument({
             path: { document_id: document.id },
             body: { title },
           })
         ).data
       }
-      return saved
+      return document
     },
     onSuccess: (saved) => {
       showSuccessToast("Document saved")
@@ -88,11 +90,7 @@ export function EditUploadForm({
         params: { documentId: saved.id },
       })
     },
-    onError: (error) => {
-      // A replaced file stays replaced even if the title then fails
-      queryClient.invalidateQueries({ queryKey: ["documents", document.id] })
-      handleError.call(showErrorToast, error)
-    },
+    onError: handleError.bind(showErrorToast),
   })
 
   return (

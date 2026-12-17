@@ -129,11 +129,13 @@ def replace_original(
     current_employee: CurrentEmployee,
     document_id: uuid.UUID,
     file: UploadFile,
+    title: Annotated[DocumentTitle | None, Form(min_length=1, max_length=255)] = None,
 ) -> Any:
     """
-    Replace the file of an uploaded Document with another PDF or .docx: its
-    publisher, while they can read it, or any Administrator. The earlier file
-    is not kept.
+    Replace the file of an uploaded Document with another PDF or .docx, and
+    its title when one is given, in the same change: its publisher, while they
+    can read it, or any Administrator. A refused file leaves the title as it
+    was. The earlier file is not kept.
     """
     return documents.replace_original(
         session,
@@ -141,6 +143,7 @@ def replace_original(
         document_id=document_id,
         filename=file.filename or "",
         file=file.file,
+        title=title,
     )
 
 

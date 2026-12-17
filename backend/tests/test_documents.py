@@ -657,6 +657,7 @@ def replace(
     document_id: uuid.UUID,
     filename: str = "Handbook.docx",
     content: bytes = DOCX,
+    title: str | None = None,
 ) -> DocumentPublic:
     return documents.replace_original(
         db,
@@ -664,6 +665,7 @@ def replace(
         document_id=document_id,
         filename=filename,
         file=io.BytesIO(content),
+        title=title,
     )
 
 
@@ -693,6 +695,45 @@ def test_publisher_replaces_a_pdf_with_a_docx_and_readers_get_only_the_new_one(
     original = documents.open_original(db, reader=colleague, document_id=uploaded.id)
     assert (original.filename, original.content) == ("Handbook.docx", DOCX)
     assert documents.list_documents(db, reader=colleague).count == 1
+
+
+def test_replacing_an_upload_can_retitle_it_in_the_same_change(db: Session) -> None:
+    publisher = create_random_employee(db)
+    workspace = make_workspace(db, publisher)
+    uploaded = upload(db, publisher, workspace)
+
+    replaced = replace(db, publisher, uploaded.id, title="Annual report")
+
+    assert replaced.id == uploaded.id
+    assert replaced.title == "Annual report"
+    assert replaced.workspace_id == workspace.id
+    assert replaced.publisher == uploaded.publisher
+    assert replaced.original is not None
+    assert replaced.original.filename == "Handbook.docx"
+    original = documents.open_original(db, reader=publisher, document_id=uploaded.id)
+    assert original.content == DOCX
+
+
+def test_a_refused_replacement_does_not_retitle_the_upload(db: Session) -> None:
+    publisher = create_random_employee(db)
+    workspace = make_workspace(db, publisher)
+    uploaded = upload(db, publisher, workspace)
+
+    with pytest.raises(documents.UnsupportedFormat):
+        replace(
+            db,
+            publisher,
+            uploaded.id,
+            filename="notes.doc",
+            content=LEGACY_DOC,
+            title="Annual report",
+        )
+
+    read = documents.read_document(db, reader=publisher, document_id=uploaded.id)
+    assert read.title == uploaded.title
+    assert read.original == uploaded.original
+    original = documents.open_original(db, reader=publisher, document_id=uploaded.id)
+    assert original.content == PDF
 
 
 def test_a_markdown_document_cannot_be_replaced_with_a_file(db: Session) -> None:

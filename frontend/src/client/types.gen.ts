@@ -12,6 +12,10 @@ export type Body_documents_replace_original = {
      * File
      */
     file: Blob | File;
+    /**
+     * Title
+     */
+    title?: string | null;
 };
 
 /**
