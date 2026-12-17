@@ -6,7 +6,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Form, Query, Response, UploadFile
 
 from app import documents, upload_formats
-from app.api.deps import CurrentEmployee, SessionDep
+from app.api.deps import CurrentEmployee, EmbeddingProviderDep, SessionDep
 from app.models import (
     DocumentCreate,
     DocumentPublic,
@@ -24,13 +24,18 @@ def publish_document(
     *,
     session: SessionDep,
     current_employee: CurrentEmployee,
+    embedder: EmbeddingProviderDep,
     document_in: DocumentCreate,
 ) -> Any:
     """
-    Publish Markdown into a Workspace the current Employee belongs to.
+    Publish Markdown into a Workspace the current Employee belongs to. It is
+    indexed for Conversations at once; if it cannot be, it is not published.
     """
     return documents.publish_document(
-        session, publisher=current_employee, document_in=document_in
+        session,
+        publisher=current_employee,
+        document_in=document_in,
+        embedder=embedder,
     )
 
 
@@ -152,19 +157,22 @@ def change_document(
     *,
     session: SessionDep,
     current_employee: CurrentEmployee,
+    embedder: EmbeddingProviderDep,
     document_id: uuid.UUID,
     document_in: DocumentUpdate,
 ) -> Any:
     """
     Change a Document's title, or a Markdown Document's Markdown: its
     publisher, while they can read it, or any Administrator. Its Workspace
-    cannot be changed.
+    cannot be changed. New Markdown is indexed for Conversations in the same
+    change; if it cannot be, nothing changes.
     """
     return documents.change_document(
         session,
         editor=current_employee,
         document_id=document_id,
         document_in=document_in,
+        embedder=embedder,
     )
 
 

@@ -35,6 +35,7 @@ You can also configure these environment variables as needed:
 * `EMAILS_FROM_EMAIL`: The email account used to send emails.
 * `SENTRY_DSN`: The DSN for Sentry.
 * `DOCUMENT_UPLOAD_MAX_BYTES`: The largest file an Employee can upload as a Document, in bytes. The default is 26214400 (25 MB).
+* `EMBEDDING_DIMENSIONS`: The size of the vectors Documents are embedded as. The default is 256; see [Document Indexing](./backend/README.md#document-indexing).
 
 ### Secrets
 

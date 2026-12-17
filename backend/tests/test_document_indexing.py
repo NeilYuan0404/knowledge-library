@@ -1,0 +1,319 @@
+"""
+Keeping a Markdown Document's chunks in step with it, through `app.documents`
+and `app.indexing` against Postgres.
+"""
+
+import io
+import uuid
+from collections.abc import Sequence
+
+import pytest
+from sqlmodel import Session, col, select
+
+from app import documents, indexing
+from app.embeddings import EmbeddingFailed, EmbeddingProvider, FakeEmbeddingProvider
+from app.models import (
+    Document,
+    DocumentChunk,
+    DocumentCreate,
+    DocumentPublic,
+    DocumentUpdate,
+    Employee,
+    Workspace,
+)
+from tests.test_documents import make_workspace
+from tests.utils.employee import create_random_employee
+from tests.utils.uploads import PDF
+
+PROVIDER = FakeEmbeddingProvider(dimensions=8)
+
+
+def chunks_of(db: Session, document_id: uuid.UUID) -> list[DocumentChunk]:
+    db.expire_all()
+    return list(
+        db.exec(
+            select(DocumentChunk)
+            .where(col(DocumentChunk.document_id) == document_id)
+            .order_by(col(DocumentChunk.position))
+        ).all()
+    )
+
+
+def texts_of(db: Session, document_id: uuid.UUID) -> list[str]:
+    return [chunk.text for chunk in chunks_of(db, document_id)]
+
+
+def markdown(workspace: Workspace, body: str) -> DocumentCreate:
+    return DocumentCreate(workspace_id=workspace.id, title="Holidays", body=body)
+
+
+def test_publishing_markdown_stores_its_chunks_embedded_and_tagged(
+    db: Session,
+) -> None:
+    publisher = create_random_employee(db)
+    workspace = make_workspace(db, publisher)
+    body = "# Holidays\n\nAsk your manager.\n\n" + "More detail. " * 300
+
+    published = documents.publish_document(
+        db,
+        publisher=publisher,
+        document_in=markdown(workspace, body),
+        embedder=PROVIDER,
+    )
+
+    chunks = chunks_of(db, published.id)
+    assert len(chunks) > 1
+    assert chunks[0].text == "# Holidays\n\nAsk your manager."
+    assert [chunk.position for chunk in chunks] == list(range(len(chunks)))
+    assert {chunk.workspace_id for chunk in chunks} == {workspace.id}
+    for chunk in chunks:
+        # Stored as single precision, so compared approximately
+        assert chunk.embedding == pytest.approx(
+            PROVIDER.embed([chunk.text])[0], rel=1e-6
+        )
+
+
+def published(db: Session, body: str = "Ask your manager.") -> DocumentPublic:
+    publisher = create_random_employee(db)
+    return documents.publish_document(
+        db,
+        publisher=publisher,
+        document_in=markdown(make_workspace(db, publisher), body),
+        embedder=PROVIDER,
+    )
+
+
+def publisher_of(db: Session, document: DocumentPublic) -> Employee:
+    return db.exec(
+        select(Employee).where(col(Employee.email) == document.publisher)
+    ).one()
+
+
+def test_editing_the_markdown_replaces_every_chunk(db: Session) -> None:
+    document = published(db, "Old policy: ask HR.\n\n" + "Old detail. " * 300)
+
+    documents.change_document(
+        db,
+        editor=publisher_of(db, document),
+        document_id=document.id,
+        document_in=DocumentUpdate(body="New policy: ask your manager."),
+        embedder=PROVIDER,
+    )
+
+    # None of the old text is left to retrieve
+    assert texts_of(db, document.id) == ["New policy: ask your manager."]
+
+
+class CountingProvider(FakeEmbeddingProvider):
+    def __init__(self) -> None:
+        super().__init__(dimensions=PROVIDER.dimensions)
+        self.calls = 0
+
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        self.calls += 1
+        return super().embed(texts)
+
+
+def test_retitling_keeps_the_chunks_without_embedding_again(db: Session) -> None:
+    document = published(db, "Ask your manager.")
+    before = chunks_of(db, document.id)
+    provider = CountingProvider()
+
+    documents.change_document(
+        db,
+        editor=publisher_of(db, document),
+        document_id=document.id,
+        document_in=DocumentUpdate(title="Leave"),
+        embedder=provider,
+    )
+
+    assert provider.calls == 0
+    assert [chunk.id for chunk in chunks_of(db, document.id)] == [
+        chunk.id for chunk in before
+    ]
+
+
+class FailingProvider(FakeEmbeddingProvider):
+    def __init__(self) -> None:
+        super().__init__(dimensions=PROVIDER.dimensions)
+
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        raise EmbeddingFailed("The provider is down")
+
+
+class ShortChangingProvider(FakeEmbeddingProvider):
+    """Answers with fewer vectors than it was given texts."""
+
+    def __init__(self) -> None:
+        super().__init__(dimensions=PROVIDER.dimensions)
+
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        return super().embed(texts)[:-1]
+
+
+@pytest.mark.parametrize("provider", [FailingProvider(), ShortChangingProvider()])
+def test_markdown_that_cannot_be_indexed_is_not_published(
+    db: Session, provider: EmbeddingProvider
+) -> None:
+    publisher = create_random_employee(db)
+    workspace = make_workspace(db, publisher)
+
+    with pytest.raises(documents.IndexingFailed):
+        documents.publish_document(
+            db,
+            publisher=publisher,
+            document_in=markdown(workspace, "Ask your manager."),
+            embedder=provider,
+        )
+
+    assert documents.list_documents(db, reader=publisher).count == 0
+    db.expire_all()
+    assert (
+        db.exec(
+            select(DocumentChunk).where(col(DocumentChunk.workspace_id) == workspace.id)
+        ).all()
+        == []
+    )
+
+
+@pytest.mark.parametrize("provider", [FailingProvider(), ShortChangingProvider()])
+def test_markdown_edit_that_cannot_be_indexed_changes_nothing(
+    db: Session, provider: EmbeddingProvider
+) -> None:
+    document = published(db, "Old policy: ask HR.")
+
+    with pytest.raises(documents.IndexingFailed):
+        documents.change_document(
+            db,
+            editor=publisher_of(db, document),
+            document_id=document.id,
+            document_in=DocumentUpdate(title="New", body="New policy."),
+            embedder=provider,
+        )
+
+    publisher = publisher_of(db, document)
+    read = documents.read_document(db, reader=publisher, document_id=document.id)
+    assert (read.title, read.body) == ("Holidays", "Old policy: ask HR.")
+    assert texts_of(db, document.id) == ["Old policy: ask HR."]
+
+
+def test_a_refused_publish_or_edit_embeds_nothing(db: Session) -> None:
+    outsider = create_random_employee(db)
+    document = published(db)
+    provider = CountingProvider()
+
+    with pytest.raises(documents.NotInWorkspace):
+        documents.publish_document(
+            db,
+            publisher=outsider,
+            document_in=DocumentCreate(
+                workspace_id=document.workspace_id, title="Mine", body="Text"
+            ),
+            embedder=provider,
+        )
+    with pytest.raises(documents.DocumentNotFound):
+        documents.change_document(
+            db,
+            editor=outsider,
+            document_id=document.id,
+            document_in=DocumentUpdate(body="Text"),
+            embedder=provider,
+        )
+
+    assert provider.calls == 0
+
+
+def test_deleting_a_document_deletes_its_chunks(db: Session) -> None:
+    document = published(db, "Ask your manager.")
+    assert texts_of(db, document.id) != []
+
+    documents.delete_document(
+        db, deleter=publisher_of(db, document), document_id=document.id
+    )
+
+    assert texts_of(db, document.id) == []
+
+
+def published_before_indexing(db: Session, body: str) -> Document:
+    """A Markdown Document as it was stored before Documents were indexed."""
+    publisher = create_random_employee(db)
+    document = Document(
+        workspace_id=make_workspace(db, publisher).id,
+        publisher_id=publisher.id,
+        title="Old",
+        body=body,
+    )
+    db.add(document)
+    db.commit()
+    db.refresh(document)
+    return document
+
+
+def test_indexing_pending_documents_indexes_those_never_indexed_once(
+    db: Session,
+) -> None:
+    document = published_before_indexing(db, "Ask your manager.")
+    publisher = create_random_employee(db)
+    upload = documents.upload_document(
+        db,
+        publisher=publisher,
+        workspace_id=make_workspace(db, publisher).id,
+        title="Scan",
+        filename="scan.pdf",
+        file=io.BytesIO(PDF),
+    )
+
+    report = indexing.index_pending(db, embedder=PROVIDER)
+
+    assert document.id in report.indexed
+    assert report.failed == []
+    assert texts_of(db, document.id) == ["Ask your manager."]
+    # Uploads are not indexed yet
+    assert upload.id not in report.indexed
+    assert texts_of(db, upload.id) == []
+    # Nothing is left to do, so running it again indexes nothing
+    assert indexing.index_pending(db, embedder=PROVIDER).indexed == []
+
+
+def test_changing_the_embedding_model_indexes_every_document_again(
+    db: Session,
+) -> None:
+    document = published(db, "Ask your manager.")
+    larger = FakeEmbeddingProvider(dimensions=16)
+
+    report = indexing.index_pending(db, embedder=larger)
+
+    assert document.id in report.indexed
+    chunks = chunks_of(db, document.id)
+    assert [chunk.text for chunk in chunks] == ["Ask your manager."]
+    assert [len(chunk.embedding) for chunk in chunks] == [16]
+
+
+class FailingOnProvider(FakeEmbeddingProvider):
+    """A newer model that fails on any text containing a given word."""
+
+    def __init__(self, word: str) -> None:
+        super().__init__(dimensions=32)
+        self.word = word
+
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        if any(self.word in text for text in texts):
+            raise EmbeddingFailed("The provider is down")
+        return super().embed(texts)
+
+
+def test_a_document_the_provider_fails_on_keeps_its_chunks_and_the_rest_go_ahead(
+    db: Session,
+) -> None:
+    failing = published(db, "Fails here.")
+    succeeding = published_before_indexing(db, "Works here.")
+    provider = FailingOnProvider("Fails")
+
+    report = indexing.index_pending(db, embedder=provider)
+
+    assert failing.id in report.failed
+    assert succeeding.id in report.indexed
+    chunks = chunks_of(db, failing.id)
+    assert [chunk.text for chunk in chunks] == ["Fails here."]
+    assert [len(chunk.embedding) for chunk in chunks] == [PROVIDER.dimensions]
+    assert texts_of(db, succeeding.id) == ["Works here."]

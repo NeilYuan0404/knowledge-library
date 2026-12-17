@@ -11,6 +11,7 @@ from sqlmodel import Session
 from app.core import security
 from app.core.config import settings
 from app.core.db import engine
+from app.embeddings import EmbeddingProvider, configured_provider
 from app.models import Employee, TokenPayload
 
 reusable_oauth2 = OAuth2PasswordBearer(
@@ -25,6 +26,13 @@ def get_db() -> Generator[Session]:
 
 SessionDep = Annotated[Session, Depends(get_db)]
 TokenDep = Annotated[str, Depends(reusable_oauth2)]
+
+
+def get_embedding_provider() -> EmbeddingProvider:
+    return configured_provider()
+
+
+EmbeddingProviderDep = Annotated[EmbeddingProvider, Depends(get_embedding_provider)]
 
 
 def get_current_employee(session: SessionDep, token: TokenDep) -> Employee:
