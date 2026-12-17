@@ -1,6 +1,6 @@
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pgvector.sqlalchemy import VECTOR
 from pydantic import (
@@ -22,7 +22,8 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlmodel import Field, SQLModel
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlmodel import AutoString, Field, SQLModel
 
 
 def get_datetime_utc() -> datetime:
@@ -292,6 +293,97 @@ class DocumentPublic(DocumentSummary):
 
 class DocumentsPublic(SQLModel):
     data: list[DocumentSummary]
+    count: int
+
+
+# Surrounding spaces are not part of a question
+Question = Annotated[str, BeforeValidator(_strip)]
+
+
+class ConversationCreate(SQLModel):
+    question: Question = Field(min_length=1, max_length=4000)
+
+
+# How long a Conversation's title, its first question shortened, can be
+CONVERSATION_TITLE_LENGTH = 255
+
+# What a message in a Conversation is
+MessageRole = Literal["question", "answer"]
+
+
+class Conversation(SQLModel, table=True):
+    """A private session of one Employee's questions and their answers."""
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    employee_id: uuid.UUID = Field(
+        foreign_key="employee.id", ondelete="CASCADE", index=True
+    )
+    # The first question, shortened to fit, for a list to show
+    title: str = Field(max_length=CONVERSATION_TITLE_LENGTH)
+    created_at: datetime | None = Field(
+        default_factory=get_datetime_utc,
+        sa_type=DateTime(timezone=True),
+    )
+
+
+class CitationPublic(SQLModel):
+    """
+    A Document an answer used, as it was then: its id, to open it, and its
+    title at the time. It is kept as it was even after the Document is changed,
+    deleted, or can no longer be read by the Conversation's owner; opening it
+    then answers as for any Document they cannot read.
+    """
+
+    document_id: uuid.UUID
+    title: str
+
+
+class ConversationMessage(SQLModel, table=True):
+    """A question in a Conversation, or the answer to one."""
+
+    __table_args__ = (UniqueConstraint("conversation_id", "position"),)
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    conversation_id: uuid.UUID = Field(
+        foreign_key="conversation.id", ondelete="CASCADE"
+    )
+    # Where it comes in the Conversation, from 0
+    position: int
+    role: MessageRole = Field(sa_type=AutoString(length=16))
+    content: str = Field(sa_type=Text)
+    # An answer's citations, as `CitationPublic`s; a snapshot rather than a
+    # reference, so a Document can go without touching any Conversation
+    citations: list[dict[str, str]] = Field(
+        default_factory=list,
+        sa_type=JSONB,
+        sa_column_kwargs={"server_default": text("'[]'::jsonb")},
+    )
+    created_at: datetime | None = Field(
+        default_factory=get_datetime_utc,
+        sa_type=DateTime(timezone=True),
+    )
+
+
+class ConversationMessagePublic(SQLModel):
+    role: MessageRole
+    content: str
+    # Empty for a question, and for an answer that found nothing to use
+    citations: list[CitationPublic]
+    created_at: datetime | None = None
+
+
+class ConversationSummary(SQLModel):
+    id: uuid.UUID
+    title: str
+    created_at: datetime | None = None
+
+
+class ConversationPublic(ConversationSummary):
+    messages: list[ConversationMessagePublic]
+
+
+class ConversationsPublic(SQLModel):
+    data: list[ConversationSummary]
     count: int
 
 

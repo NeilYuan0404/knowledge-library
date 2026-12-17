@@ -34,6 +34,13 @@ class Settings(BaseSettings):
     # chosen yet, so the deterministic fake makes them; changing the size
     # means running `python -m app.index_documents` to embed them again.
     EMBEDDING_DIMENSIONS: int = Field(default=256, gt=0)
+    # How alike a chunk must be to a question, as the cosine similarity of
+    # their embeddings, for an answer to use it; when none is, the answer is a
+    # refusal. What is alike enough depends on the embedding model, so choose
+    # it again whenever the model changes.
+    ANSWER_MIN_SIMILARITY: float = Field(default=0.3, ge=-1, le=1)
+    # The most chunks one answer draws on, which bounds what the model is sent
+    ANSWER_MAX_CHUNKS: int = Field(default=8, gt=0, le=100)
     SENTRY_DSN: HttpUrl | None = None
     DATABASE_URL: PostgresDsn
 

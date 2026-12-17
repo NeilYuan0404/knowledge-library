@@ -8,6 +8,7 @@ from jwt.exceptions import InvalidTokenError
 from pydantic import ValidationError
 from sqlmodel import Session
 
+from app import llm
 from app.core import security
 from app.core.config import settings
 from app.core.db import engine
@@ -33,6 +34,13 @@ def get_embedding_provider() -> EmbeddingProvider:
 
 
 EmbeddingProviderDep = Annotated[EmbeddingProvider, Depends(get_embedding_provider)]
+
+
+def get_llm_provider() -> llm.LLMProvider:
+    return llm.configured_provider()
+
+
+LLMProviderDep = Annotated[llm.LLMProvider, Depends(get_llm_provider)]
 
 
 def get_current_employee(session: SessionDep, token: TokenDep) -> Employee:

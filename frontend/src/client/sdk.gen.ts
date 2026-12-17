@@ -2,7 +2,7 @@
 
 import { type Client, formDataBodySerializer, type Options as Options2, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { documentsChangeDocumentData, documentsChangeDocumentErrors, documentsChangeDocumentResponses, documentsDeleteDocumentData, documentsDeleteDocumentErrors, documentsDeleteDocumentResponses, documentsOpenOriginalData, documentsOpenOriginalErrors, documentsOpenOriginalResponses, documentsPublishDocumentData, documentsPublishDocumentErrors, documentsPublishDocumentResponses, documentsReadDocumentData, documentsReadDocumentErrors, documentsReadDocumentResponses, documentsReadDocumentsData, documentsReadDocumentsErrors, documentsReadDocumentsResponses, documentsReplaceOriginalData, documentsReplaceOriginalErrors, documentsReplaceOriginalResponses, documentsUploadDocumentData, documentsUploadDocumentErrors, documentsUploadDocumentResponses, employeesCreateEmployeeData, employeesCreateEmployeeErrors, employeesCreateEmployeeResponses, employeesReadEmployeeByIdData, employeesReadEmployeeByIdErrors, employeesReadEmployeeByIdResponses, employeesReadEmployeeMeData, employeesReadEmployeeMeResponses, employeesReadEmployeesData, employeesReadEmployeesErrors, employeesReadEmployeesResponses, employeesUpdateEmployeeData, employeesUpdateEmployeeErrors, employeesUpdateEmployeeMeData, employeesUpdateEmployeeMeErrors, employeesUpdateEmployeeMeResponses, employeesUpdateEmployeeResponses, employeesUpdatePasswordMeData, employeesUpdatePasswordMeErrors, employeesUpdatePasswordMeResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses, workspacesAddEmployeeToWorkspaceData, workspacesAddEmployeeToWorkspaceErrors, workspacesAddEmployeeToWorkspaceResponses, workspacesCreateWorkspaceData, workspacesCreateWorkspaceErrors, workspacesCreateWorkspaceResponses, workspacesDeleteWorkspaceData, workspacesDeleteWorkspaceErrors, workspacesDeleteWorkspaceResponses, workspacesReadMyWorkspacesData, workspacesReadMyWorkspacesErrors, workspacesReadMyWorkspacesResponses, workspacesReadWorkspaceData, workspacesReadWorkspaceEmployeesData, workspacesReadWorkspaceEmployeesErrors, workspacesReadWorkspaceEmployeesResponses, workspacesReadWorkspaceErrors, workspacesReadWorkspaceResponses, workspacesReadWorkspacesData, workspacesReadWorkspacesErrors, workspacesReadWorkspacesResponses, workspacesRemoveEmployeeFromWorkspaceData, workspacesRemoveEmployeeFromWorkspaceErrors, workspacesRemoveEmployeeFromWorkspaceResponses, workspacesRenameWorkspaceData, workspacesRenameWorkspaceErrors, workspacesRenameWorkspaceResponses } from './types.gen';
+import type { conversationsReadConversationData, conversationsReadConversationErrors, conversationsReadConversationResponses, conversationsReadConversationsData, conversationsReadConversationsErrors, conversationsReadConversationsResponses, conversationsStartConversationData, conversationsStartConversationErrors, conversationsStartConversationResponses, documentsChangeDocumentData, documentsChangeDocumentErrors, documentsChangeDocumentResponses, documentsDeleteDocumentData, documentsDeleteDocumentErrors, documentsDeleteDocumentResponses, documentsOpenOriginalData, documentsOpenOriginalErrors, documentsOpenOriginalResponses, documentsPublishDocumentData, documentsPublishDocumentErrors, documentsPublishDocumentResponses, documentsReadDocumentData, documentsReadDocumentErrors, documentsReadDocumentResponses, documentsReadDocumentsData, documentsReadDocumentsErrors, documentsReadDocumentsResponses, documentsReplaceOriginalData, documentsReplaceOriginalErrors, documentsReplaceOriginalResponses, documentsUploadDocumentData, documentsUploadDocumentErrors, documentsUploadDocumentResponses, employeesCreateEmployeeData, employeesCreateEmployeeErrors, employeesCreateEmployeeResponses, employeesReadEmployeeByIdData, employeesReadEmployeeByIdErrors, employeesReadEmployeeByIdResponses, employeesReadEmployeeMeData, employeesReadEmployeeMeResponses, employeesReadEmployeesData, employeesReadEmployeesErrors, employeesReadEmployeesResponses, employeesUpdateEmployeeData, employeesUpdateEmployeeErrors, employeesUpdateEmployeeMeData, employeesUpdateEmployeeMeErrors, employeesUpdateEmployeeMeResponses, employeesUpdateEmployeeResponses, employeesUpdatePasswordMeData, employeesUpdatePasswordMeErrors, employeesUpdatePasswordMeResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses, workspacesAddEmployeeToWorkspaceData, workspacesAddEmployeeToWorkspaceErrors, workspacesAddEmployeeToWorkspaceResponses, workspacesCreateWorkspaceData, workspacesCreateWorkspaceErrors, workspacesCreateWorkspaceResponses, workspacesDeleteWorkspaceData, workspacesDeleteWorkspaceErrors, workspacesDeleteWorkspaceResponses, workspacesReadMyWorkspacesData, workspacesReadMyWorkspacesErrors, workspacesReadMyWorkspacesResponses, workspacesReadWorkspaceData, workspacesReadWorkspaceEmployeesData, workspacesReadWorkspaceEmployeesErrors, workspacesReadWorkspaceEmployeesResponses, workspacesReadWorkspaceErrors, workspacesReadWorkspaceResponses, workspacesReadWorkspacesData, workspacesReadWorkspacesErrors, workspacesReadWorkspacesResponses, workspacesRemoveEmployeeFromWorkspaceData, workspacesRemoveEmployeeFromWorkspaceErrors, workspacesRemoveEmployeeFromWorkspaceResponses, workspacesRenameWorkspaceData, workspacesRenameWorkspaceErrors, workspacesRenameWorkspaceResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -470,6 +470,58 @@ export class DocumentsService {
                 'Content-Type': null,
                 ...options.headers
             }
+        });
+    }
+}
+
+export class ConversationsService {
+    /**
+     * Read Conversations
+     *
+     * List the current Employee's own Conversations, newest first.
+     */
+    public static readConversations<ThrowOnError extends boolean = true>(options?: Options<conversationsReadConversationsData, ThrowOnError>) {
+        return (options?.client ?? client).get<conversationsReadConversationsResponses, conversationsReadConversationsErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/conversations/',
+            ...options
+        });
+    }
+    
+    /**
+     * Start Conversation
+     *
+     * Start a Conversation with a question, answered only from the Documents
+     * the current Employee can read, each Document used cited. When none of
+     * them supports the question, the answer says so. If the answer cannot be
+     * made, nothing is kept.
+     */
+    public static startConversation<ThrowOnError extends boolean = true>(options: Options<conversationsStartConversationData, ThrowOnError>) {
+        return (options.client ?? client).post<conversationsStartConversationResponses, conversationsStartConversationErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/conversations/',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+    
+    /**
+     * Read Conversation
+     *
+     * Get one of the current Employee's own Conversations; anyone else's is
+     * not found.
+     */
+    public static readConversation<ThrowOnError extends boolean = true>(options: Options<conversationsReadConversationData, ThrowOnError>) {
+        return (options.client ?? client).get<conversationsReadConversationResponses, conversationsReadConversationErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/conversations/{conversation_id}',
+            ...options
         });
     }
 }

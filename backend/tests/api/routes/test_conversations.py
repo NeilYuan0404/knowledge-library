@@ -1,0 +1,149 @@
+"""
+How Conversations answer over HTTP. The rules themselves are covered against
+`app.conversations` in tests/test_conversations.py.
+"""
+
+from collections.abc import Sequence
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlmodel import Session
+
+from app.api.deps import get_llm_provider
+from app.core.config import settings
+from app.llm import Answer, LLMFailed, Source
+from app.main import app
+from tests.api.routes.test_documents import (
+    DOCUMENTS,
+    signed_in_employee,
+    workspace_with,
+)
+from tests.utils.utils import random_lower_string
+
+pytestmark = pytest.mark.usefixtures("no_other_documents")
+
+CONVERSATIONS = f"{settings.API_V1_STR}/conversations"
+
+
+def test_an_employee_asks_and_opens_the_cited_document(
+    client: TestClient, db: Session
+) -> None:
+    employee_id, employee = signed_in_employee(client, db)
+    word = random_lower_string()
+    r = client.post(
+        f"{DOCUMENTS}/",
+        headers=employee,
+        json={
+            "workspace_id": workspace_with(client, employee_id),
+            "title": "Holidays",
+            "body": f"Everyone gets {word} days off.",
+        },
+    )
+    document_id = r.json()["id"]
+
+    r = client.post(
+        f"{CONVERSATIONS}/",
+        headers=employee,
+        json={"question": f"  How many {word} days off? "},
+    )
+
+    assert r.status_code == 200
+    conversation = r.json()
+    question, answer = conversation["messages"]
+    assert (question["role"], question["content"]) == (
+        "question",
+        f"How many {word} days off?",
+    )
+    assert answer["role"] == "answer"
+    assert answer["citations"] == [{"document_id": document_id, "title": "Holidays"}]
+    r = client.get(f"{CONVERSATIONS}/{conversation['id']}", headers=employee)
+    assert r.json() == conversation
+    r = client.get(f"{CONVERSATIONS}/", headers=employee)
+    assert [summary["id"] for summary in r.json()["data"]] == [conversation["id"]]
+    r = client.get(
+        f"{DOCUMENTS}/{answer['citations'][0]['document_id']}", headers=employee
+    )
+    assert r.json()["title"] == "Holidays"
+
+
+def test_nobody_else_can_open_a_conversation_or_learn_what_it_cited(
+    client: TestClient, db: Session, administrator_token_headers: dict[str, str]
+) -> None:
+    _, owner = signed_in_employee(client, db)
+    _, other = signed_in_employee(client, db)
+    r = client.post(
+        f"{CONVERSATIONS}/", headers=owner, json={"question": "Who is it for?"}
+    )
+    conversation_id = r.json()["id"]
+
+    for headers in (other, administrator_token_headers):
+        r = client.get(f"{CONVERSATIONS}/{conversation_id}", headers=headers)
+        assert (r.status_code, r.json()) == (404, {"detail": "Conversation not found"})
+        r = client.get(f"{CONVERSATIONS}/", headers=headers)
+        assert conversation_id not in [summary["id"] for summary in r.json()["data"]]
+
+
+def test_a_missing_conversation_answers_as_someone_elses_does(
+    client: TestClient, db: Session
+) -> None:
+    _, employee = signed_in_employee(client, db)
+
+    r = client.get(
+        f"{CONVERSATIONS}/00000000-0000-0000-0000-000000000000", headers=employee
+    )
+
+    assert (r.status_code, r.json()) == (404, {"detail": "Conversation not found"})
+
+
+@pytest.mark.parametrize("question", ["   ", "x" * 4001])
+def test_an_empty_or_overlong_question_is_invalid(
+    client: TestClient, db: Session, question: str
+) -> None:
+    _, employee = signed_in_employee(client, db)
+
+    r = client.post(f"{CONVERSATIONS}/", headers=employee, json={"question": question})
+
+    assert r.status_code == 422
+
+
+def test_asking_needs_a_session(client: TestClient) -> None:
+    r = client.post(f"{CONVERSATIONS}/", json={"question": "Anything?"})
+
+    assert r.status_code == 401
+
+
+class FailingLLM:
+    def answer(self, question: str, sources: Sequence[Source]) -> Answer:
+        raise LLMFailed("The provider is down")
+
+
+def test_a_provider_failure_is_a_clear_error_and_keeps_nothing(
+    client: TestClient, db: Session
+) -> None:
+    employee_id, employee = signed_in_employee(client, db)
+    word = random_lower_string()
+    client.post(
+        f"{DOCUMENTS}/",
+        headers=employee,
+        json={
+            "workspace_id": workspace_with(client, employee_id),
+            "title": "Some",
+            "body": f"{word} here.",
+        },
+    )
+
+    app.dependency_overrides[get_llm_provider] = FailingLLM
+    try:
+        r = client.post(
+            f"{CONVERSATIONS}/", headers=employee, json={"question": f"{word}?"}
+        )
+    finally:
+        app.dependency_overrides.pop(get_llm_provider)
+
+    assert r.status_code == 503
+    assert r.json()["detail"] == (
+        "The question could not be answered right now, so nothing was kept. "
+        "Try again later."
+    )
+    r = client.get(f"{CONVERSATIONS}/", headers=employee)
+    assert r.json()["count"] == 0

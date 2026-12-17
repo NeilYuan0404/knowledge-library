@@ -114,6 +114,16 @@ $ uv run python -m app.index_documents
 
 `scripts/prestart.sh` runs it on every deployment. It can be run again at any time, and exits with `1` if the provider failed on any Document, which the next run retries; in `scripts/prestart.sh` that is a warning rather than a failed deployment, since the Documents stay readable meanwhile.
 
+## Conversations
+
+An Employee asks a question in a Conversation, and the answer is drawn only from the Documents they can read at that moment; an Administrator's from every Document. The question is embedded like the chunks (see [Document Indexing](#document-indexing)), and the chunks most alike it are retrieved from the Documents the asker can read: who can read what is part of the retrieval query, so nothing else is ever loaded or sent to the model. Only chunks of Documents indexed with the current chunking and embedding model are compared with the question, since the others may be vectors of another size.
+
+All answers go through `app/llm.py`. No vendor has been chosen, so the only provider is a deterministic fake that quotes the passages it is given and needs no API key. A real provider must set explicit timeouts, keep its instructions apart from the question and the Documents' text, and cite the sources it used by their index; an answer can cite only Documents that were retrieved for it. Each citation keeps the Document's id and its title at the time, so earlier answers stay as they were after a Document is retitled, deleted, or can no longer be read.
+
+A chunk is used only if the cosine similarity of its embedding and the question's is at least `ANSWER_MIN_SIMILARITY` (from -1 to 1; the default is `0.3`), and an answer draws on at most `ANSWER_MAX_CHUNKS` chunks (the default is `8`). When no chunk is alike enough, or the model cites none of them, the answer says that none of the readable Documents answer the question and cites nothing; the model is not asked at all when nothing was retrieved. What is alike enough depends on the embedding model, so choose the threshold again whenever the model changes. With Docker Compose, the variables are already passed to the `backend` service in `compose.yml`.
+
+If a provider fails, the request answers `503` and nothing is kept. A Conversation is its owner's alone: anyone else, an Administrator included, gets `404` as if it did not exist.
+
 ## Migrations
 
 Make sure you create a revision of your models and upgrade the database with that revision every time you change them. From the `backend` directory, use `uv` to run Alembic against the PostgreSQL container:

@@ -1,12 +1,16 @@
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from app import documents, employees, upload_formats
+from app import conversations, documents, employees, upload_formats
 
 # Every way a domain module refuses, as HTTP. A disabled sender gets 401 like
 # any other session that is over, so the UI signs out; 403 only ever means
 # "not an Administrator", and the UI leaves the Administrator pages on it.
-REFUSALS = (employees.EmployeeAdministrationRefused, documents.DocumentRefused)
+REFUSALS = (
+    employees.EmployeeAdministrationRefused,
+    documents.DocumentRefused,
+    conversations.ConversationRefused,
+)
 # A detail of None means the refusal states its own, as when it names a limit
 _REFUSALS: dict[type[Exception], tuple[int, str | None]] = {
     employees.EmployeeNotFound: (
@@ -55,6 +59,14 @@ _REFUSALS: dict[type[Exception], tuple[int, str | None]] = {
         503,
         "The Markdown could not be indexed for Conversations, so nothing was "
         "published or changed. Try again later.",
+    ),
+    # The same answer whether the Conversation is missing or someone else's
+    conversations.ConversationNotFound: (404, "Conversation not found"),
+    # A provider is down, as above
+    conversations.AnsweringFailed: (
+        503,
+        "The question could not be answered right now, so nothing was kept. "
+        "Try again later.",
     ),
 }
 
