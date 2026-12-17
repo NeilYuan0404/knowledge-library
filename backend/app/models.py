@@ -366,6 +366,14 @@ class ConversationMessage(SQLModel, table=True):
         sa_type=JSONB,
         sa_column_kwargs={"server_default": text("'[]'::jsonb")},
     )
+    # The ids of every Document the model was given for an answer, cited or
+    # not: it may restate one it did not cite, so they say which turns must
+    # stay from the model once its owner can no longer read one. Never shown.
+    retrieved_document_ids: list[str] = Field(
+        default_factory=list,
+        sa_type=JSONB,
+        sa_column_kwargs={"server_default": text("'[]'::jsonb")},
+    )
     created_at: datetime | None = Field(
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),

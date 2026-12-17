@@ -16,11 +16,13 @@ is `REFUSAL` with no citations, and nothing from outside the Documents is
 added. An answer cites only Documents that were retrieved for it.
 
 A follow-up is retrieved for, and asked with, the latest earlier turns
-(`ANSWER_MAX_TURNS`), except any turn whose answer cites a Document its owner
-cannot read right now, deleted ones included: that answer quotes the
-Document, so sending it again would leak it; nor any turn after it, which
-was answered with it and may restate it. Such a turn still shows when the
-Conversation is opened, citations and all, since its owner has seen it.
+(`ANSWER_MAX_TURNS`), except any turn whose answer was given from a Document
+its owner cannot read right now, deleted ones included: that answer may quote
+the Document, so sending it again would leak it; nor any turn after it, which
+was answered with it and may restate it. A Document an answer was given from
+is every one retrieved for it, not only those it cites, since the model may
+restate one it left uncited. Such a turn still shows when the Conversation is
+opened, citations and all, since its owner has seen it.
 
 Both providers are network calls, so they are called with no transaction
 open, and the Conversation is stored only once there is an answer: when a
@@ -91,7 +93,7 @@ def start_conversation(
     An Employee starts a Conversation with a question, and it is stored with
     its answer. If a provider fails, nothing is stored.
     """
-    content, citations = _ask(
+    content, citations, retrieved = _ask(
         session,
         asker=employee,
         question=question,
@@ -109,6 +111,7 @@ def start_conversation(
         question=question,
         content=content,
         citations=citations,
+        retrieved=retrieved,
     )
     session.commit()
     return read_conversation(session, owner=employee, conversation_id=conversation.id)
@@ -130,7 +133,7 @@ def ask_follow_up(
     """
     _owned(session, owner=owner, conversation_id=conversation_id)
     history = _history(session, reader=owner, conversation_id=conversation_id)
-    content, citations = _ask(
+    content, citations, retrieved = _ask(
         session,
         asker=owner,
         question=question,
@@ -154,6 +157,7 @@ def ask_follow_up(
         question=question,
         content=content,
         citations=citations,
+        retrieved=retrieved,
     )
     session.commit()
     return read_conversation(session, owner=owner, conversation_id=conversation.id)
@@ -240,40 +244,51 @@ def _history(
 ) -> list[Turn]:
     """
     The latest earlier turns a follow-up may be asked with, oldest first:
-    only those before the first turn whose answer cites a Document the
-    reader cannot read right now. Every turn after it was answered with it
-    in its history, so its answer may restate that Document too.
+    only those before the first turn answered from a Document the reader
+    cannot read right now. Every turn after it was answered with it in its
+    history, so its answer may restate that Document too.
     """
     if settings.ANSWER_MAX_TURNS == 0:
         return []
     messages = _messages(session, conversation_id)
     # A question is always stored right before its answer
-    turns = list(zip(messages[::2], messages[1::2], strict=True))
-    cited = {
-        uuid.UUID(citation["document_id"])
-        for _, answer in turns
-        for citation in answer.citations
-    }
+    turns = [
+        (question, answer, _answered_from(answer))
+        for question, answer in zip(messages[::2], messages[1::2], strict=True)
+    ]
+    used = set().union(*(answered_from for _, _, answered_from in turns))
     readable = (
         set(
             session.exec(
                 select(Document.id).where(
-                    col(Document.id).in_(cited), documents.readable_by(reader)
+                    col(Document.id).in_(used), documents.readable_by(reader)
                 )
             ).all()
         )
-        if cited
+        if used
         else set()
     )
     usable: list[Turn] = []
-    for question, answer in turns:
-        if any(
-            uuid.UUID(citation["document_id"]) not in readable
-            for citation in answer.citations
-        ):
+    for question, answer, answered_from in turns:
+        if not answered_from <= readable:
             break
         usable.append(Turn(question=question.content, answer=answer.content))
     return usable[-settings.ANSWER_MAX_TURNS :]
+
+
+def _answered_from(answer: ConversationMessage) -> set[uuid.UUID]:
+    """
+    Every Document an answer was given from: those retrieved for it, which
+    the model saw, and those it cites (all of them, for an answer stored
+    before what was retrieved was kept).
+    """
+    return {
+        uuid.UUID(document_id)
+        for document_id in [
+            *answer.retrieved_document_ids,
+            *(citation["document_id"] for citation in answer.citations),
+        ]
+    }
 
 
 def _ask(
@@ -284,11 +299,12 @@ def _ask(
     history: Sequence[Turn],
     embedder: EmbeddingProvider,
     llm: LLMProvider,
-) -> tuple[str, list[CitationPublic]]:
+) -> tuple[str, list[CitationPublic], list[uuid.UUID]]:
     """
-    The answer to a question and the Documents it cites, retrieved for the
-    question together with the earlier questions of the history, so that a
-    follow-up such as "and for part-timers?" finds what it refers to.
+    The answer to a question, the Documents it cites and every Document that
+    was retrieved for it, retrieved for the question together with the earlier
+    questions of the history, so that a follow-up such as "and for
+    part-timers?" finds what it refers to.
     """
     # No transaction is left open while a provider is called
     session.rollback()
@@ -318,6 +334,7 @@ def _store_turn(
     question: str,
     content: str,
     citations: list[CitationPublic],
+    retrieved: list[uuid.UUID],
 ) -> None:
     session.add_all(
         [
@@ -333,6 +350,7 @@ def _store_turn(
                 role="answer",
                 content=content,
                 citations=[citation.model_dump(mode="json") for citation in citations],
+                retrieved_document_ids=[str(document_id) for document_id in retrieved],
             ),
         ]
     )
@@ -343,14 +361,16 @@ def _answer(
     retrieved: list[retrieval.RetrievedDocument],
     history: Sequence[Turn],
     llm: LLMProvider,
-) -> tuple[str, list[CitationPublic]]:
+) -> tuple[str, list[CitationPublic], list[uuid.UUID]]:
     """
-    The answer and the Documents it cites, or the refusal when nothing was
-    retrieved or the model used none of it. The model is not asked at all
-    when nothing was retrieved, so it has nothing to make an answer up from.
+    The answer, the Documents it cites and every Document the model was
+    given, or the refusal when nothing was retrieved or the model used none of
+    it. The model is not asked at all when nothing was retrieved, so it has
+    nothing to make an answer up from.
     """
     if not retrieved:
-        return REFUSAL, []
+        return REFUSAL, [], []
+    given = [found.document_id for found in retrieved]
     sources = [
         Source(title=found.title, passages=found.passages) for found in retrieved
     ]
@@ -366,11 +386,15 @@ def _answer(
         if 0 <= index < len(retrieved)
     ]
     if not cited or not answer.text.strip():
-        return REFUSAL, []
-    return answer.text, [
-        CitationPublic(document_id=found.document_id, title=found.title)
-        for found in cited
-    ]
+        return REFUSAL, [], given
+    return (
+        answer.text,
+        [
+            CitationPublic(document_id=found.document_id, title=found.title)
+            for found in cited
+        ],
+        given,
+    )
 
 
 def _title(question: str) -> str:

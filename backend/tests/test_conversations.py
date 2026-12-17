@@ -484,6 +484,42 @@ def test_a_turn_citing_a_document_no_longer_readable_stays_but_never_reaches_the
     assert kept in recording.sent()
 
 
+class CitingKept(HistoryLLM):
+    """Keeps the earlier turns it was sent, and cites only the source "Kept"."""
+
+    def answer(
+        self, question: str, sources: Sequence[Source], history: Sequence[Turn]
+    ) -> Answer:
+        super().answer(question, sources, history)
+        titles = [source.title for source in sources]
+        return Answer(text="From Kept.", cited=[titles.index("Kept")])
+
+
+def test_a_turn_given_a_document_it_did_not_cite_never_reaches_the_model_once_it_is_lost(
+    db: Session,
+) -> None:
+    employee = create_random_employee(db)
+    kept, secret = random_lower_string(), random_lower_string()
+    sealed = make_workspace(db, employee)
+    publish(db, employee, title="Kept", body=f"The {kept} rule.")
+    publish(db, employee, title="Sealed", body=f"The {secret} code.", workspace=sealed)
+    llm = CitingKept()
+    # Both are retrieved and sent to the model, which cites only Kept
+    conversation = ask(db, employee, f"The {kept} rule and the {secret} code?", llm)
+    assert [c.title for c in conversation.messages[1].citations] == ["Kept"]
+    db.exec(
+        delete(WorkspaceMembership).where(
+            col(WorkspaceMembership.workspace_id) == sealed.id
+        )
+    )
+    db.commit()
+
+    follow_up(db, employee, conversation, f"What was the {kept} rule?", llm)
+
+    # The turn stays out though it cites only Kept: the model was given Sealed
+    assert llm.histories[-1] == []
+
+
 def test_a_turn_citing_a_deleted_document_stays_but_never_reaches_the_model(
     db: Session,
 ) -> None:

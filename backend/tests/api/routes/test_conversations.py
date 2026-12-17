@@ -4,6 +4,7 @@ How Conversations answer over HTTP. The rules themselves are covered against
 """
 
 from collections.abc import Sequence
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -305,3 +306,75 @@ def test_answers_citing_a_lost_or_deleted_document_stay_and_its_citation_is_not_
     )
     assert r.status_code == 200
     assert r.json()["messages"][:6] == before["messages"]
+
+
+class HistoryRecordingLLM:
+    """Cites only the source titled "Kept", and keeps what it was sent."""
+
+    def __init__(self) -> None:
+        self.histories: list[list[Turn]] = []
+        self.sources: list[Source] = []
+
+    def answer(
+        self, question: str, sources: Sequence[Source], history: Sequence[Turn]
+    ) -> Answer:
+        self.histories.append(list(history))
+        self.sources.extend(sources)
+        titles = [source.title for source in sources]
+        return Answer(text="From Kept.", cited=[titles.index("Kept")])
+
+
+def test_turns_answered_from_a_document_since_lost_are_not_sent_to_the_model(
+    client: TestClient, db: Session
+) -> None:
+    employee_id, employee = signed_in_employee(client, db)
+    kept, lost = random_lower_string(), random_lower_string()
+    lost_workspace = workspace_with(client, employee_id)
+    for title, word, workspace_id in (
+        ("Kept", kept, workspace_with(client, employee_id)),
+        ("Lost", lost, lost_workspace),
+    ):
+        r = client.post(
+            f"{DOCUMENTS}/",
+            headers=employee,
+            json={"workspace_id": workspace_id, "title": title, "body": f"{word}."},
+        )
+        assert r.status_code == 200
+    # No word shared between the Documents, which would retrieve both
+    llm = HistoryRecordingLLM()
+    app.dependency_overrides[get_llm_provider] = lambda: llm
+    try:
+
+        def ask(path: str, question: str) -> dict[str, Any]:
+            r = client.post(path, headers=employee, json={"question": question})
+            assert r.status_code == 200
+            conversation: dict[str, Any] = r.json()
+            return conversation
+
+        conversation = ask(f"{CONVERSATIONS}/", f"{kept}?")
+        questions = f"{CONVERSATIONS}/{conversation['id']}/questions"
+        # Retrieves both Documents, though the answer cites only Kept
+        conversation = ask(questions, f"{kept} {lost}?")
+        assert {c["title"] for c in conversation["messages"][3]["citations"]} == {
+            "Kept"
+        }
+        client.delete(
+            f"{WORKSPACES}/{lost_workspace}/employees/{employee_id}",
+            headers=get_administrator_token_headers(client),
+        )
+        llm.sources.clear()
+
+        conversation = ask(questions, f"{kept} again?")
+    finally:
+        app.dependency_overrides.pop(get_llm_provider)
+
+    # Only the first turn, answered from Kept alone, is sent with the third
+    assert llm.histories[0] == []
+    assert [[turn.question for turn in history] for history in llm.histories[1:]] == [
+        [f"{kept}?"],
+        [f"{kept}?"],
+    ]
+    assert all(source.title == "Kept" for source in llm.sources)
+    # The turn answered from the lost Document stays in view
+    assert len(conversation["messages"]) == 6
+    assert conversation["messages"][2]["content"] == f"{kept} {lost}?"
