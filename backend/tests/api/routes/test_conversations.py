@@ -20,6 +20,8 @@ from tests.api.routes.test_documents import (
 )
 from tests.utils.utils import random_lower_string
 
+pytestmark = pytest.mark.usefixtures("no_other_documents")
+
 CONVERSATIONS = f"{settings.API_V1_STR}/conversations"
 
 

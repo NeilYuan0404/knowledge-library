@@ -3,7 +3,9 @@ Asking questions in a Conversation, through `app.conversations` against
 Postgres with the fake providers.
 
 The database is shared by every test, so each Document is written around a
-word of its own: questions match only the Documents meant to be found.
+word of its own: questions match only the Documents meant to be found. Every
+test also starts with no Document left behind by another, which a question
+could otherwise match by a chance collision of words.
 """
 
 import uuid
@@ -31,6 +33,8 @@ from app.models import (
 from tests.test_documents import make_workspace
 from tests.utils.employee import create_random_employee
 from tests.utils.utils import random_lower_string
+
+pytestmark = pytest.mark.usefixtures("no_other_documents")
 
 # Wide enough that words of different Documents rarely share a bucket
 EMBEDDER = FakeEmbeddingProvider(dimensions=1024)

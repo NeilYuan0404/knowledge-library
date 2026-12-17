@@ -88,6 +88,8 @@ To enable Sentry, add the optional `SENTRY_DSN` repository variable.
 
 To change the upload limit for Documents, add the optional `DOCUMENT_UPLOAD_MAX_BYTES` repository variable.
 
+To tune indexing and answers, add the optional `EMBEDDING_DIMENSIONS`, `ANSWER_MIN_SIMILARITY` and `ANSWER_MAX_CHUNKS` repository variables.
+
 Add these repository secrets:
 
 * `POSTGRES_PASSWORD`

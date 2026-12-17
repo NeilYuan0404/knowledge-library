@@ -25,6 +25,19 @@ def db() -> Generator[Session]:
         session.commit()
 
 
+@pytest.fixture
+def no_other_documents(db: Session) -> None:
+    """
+    Starts the test with no Document in the library.
+
+    Retrieval ranks every Document the asker can read, and the fake embedder
+    hashes words into buckets, so a Document left behind by another test can,
+    by chance, be alike enough to a question to be cited.
+    """
+    db.execute(delete(Document))
+    db.commit()
+
+
 @pytest.fixture(scope="module")
 def client() -> Generator[TestClient]:
     with TestClient(app) as c:
