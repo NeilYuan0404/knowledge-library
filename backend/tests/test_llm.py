@@ -69,9 +69,9 @@ def test_openai_compatible_hosts_omit_store() -> None:
         transport=httpx.MockTransport(reply),
         base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
     )
-    OpenAILLMProvider(client, model="compat-test", max_output_tokens=1000, retry_delays=()).answer(
-        "How much holiday?", SOURCES, []
-    )
+    OpenAILLMProvider(
+        client, model="compat-test", max_output_tokens=1000, retry_delays=()
+    ).answer("How much holiday?", SOURCES, [])
 
     assert "store" not in requests[0]
 
