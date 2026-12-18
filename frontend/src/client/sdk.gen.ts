@@ -370,7 +370,10 @@ export class DocumentsService {
      * Upload Document
      *
      * Publish an uploaded PDF or .docx into a Workspace the current Employee
-     * belongs to, under a title of their choosing.
+     * belongs to, under a title of their choosing. Its text is indexed for
+     * Conversations at once; a file with no text, such as a scanned PDF, is
+     * published but not searchable. A file whose text cannot be read, or that
+     * cannot be indexed, is not published.
      */
     public static uploadDocument<ThrowOnError extends boolean = true>(options: Options<documentsUploadDocumentData, ThrowOnError>) {
         return (options.client ?? client).post<documentsUploadDocumentResponses, documentsUploadDocumentErrors, ThrowOnError>({
@@ -456,8 +459,9 @@ export class DocumentsService {
      *
      * Replace the file of an uploaded Document with another PDF or .docx, and
      * its title when one is given, in the same change: its publisher, while they
-     * can read it, or any Administrator. A refused file leaves the title as it
-     * was. The earlier file is not kept.
+     * can read it, or any Administrator. Its text is indexed for Conversations
+     * in the same change. A refused file, or one that cannot be indexed, leaves
+     * the title as it was. The earlier file is not kept.
      */
     public static replaceOriginal<ThrowOnError extends boolean = true>(options: Options<documentsReplaceOriginalData, ThrowOnError>) {
         return (options.client ?? client).put<documentsReplaceOriginalResponses, documentsReplaceOriginalErrors, ThrowOnError>({

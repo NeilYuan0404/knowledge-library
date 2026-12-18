@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
-import { ArrowLeft, Pencil, Trash2 } from "lucide-react"
+import { ArrowLeft, Pencil, SearchX, Trash2 } from "lucide-react"
 import { useState } from "react"
 
 import { type DocumentPublic, DocumentsService } from "@/client"
 import { Markdown } from "@/components/Documents/Markdown"
 import { Original } from "@/components/Documents/Original"
 import { isNotFound, useDocument } from "@/components/Documents/useDocument"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -79,6 +80,18 @@ function DocumentPage() {
             {/* Only its publisher, while they can read it, or an Administrator */}
             {document.can_change && <DocumentActions document={document} />}
           </header>
+          {/* Unknown until it is first indexed, so only a known lack is shown */}
+          {document.searchable === false && (
+            <Alert>
+              <SearchX />
+              <AlertTitle>Not searchable</AlertTitle>
+              <AlertDescription>
+                No text could be read from this Document, so Conversations
+                cannot answer from it. A scanned file, for one, has only images
+                of its text.
+              </AlertDescription>
+            </Alert>
+          )}
           {document.original ? (
             <Original documentId={document.id} original={document.original} />
           ) : (

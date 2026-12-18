@@ -28,6 +28,14 @@ export PROJECT_NAME="Full Stack FastAPI Project"
 export FIRST_SUPERUSER=admin@example.com
 ```
 
+Choose the models that embed Documents and answer questions; the backend does not start without it:
+
+```bash
+export MODEL_PROVIDER=openai
+```
+
+Set `OPENAI_API_KEY` too, as a secret (see below). `MODEL_PROVIDER=fake` answers with offline stand-ins that understand nothing, and is meant only for development and tests.
+
 You can also configure these environment variables as needed:
 
 * `SMTP_HOST`: The SMTP server host from your email provider.
@@ -35,7 +43,8 @@ You can also configure these environment variables as needed:
 * `EMAILS_FROM_EMAIL`: The email account used to send emails.
 * `SENTRY_DSN`: The DSN for Sentry.
 * `DOCUMENT_UPLOAD_MAX_BYTES`: The largest file an Employee can upload as a Document, in bytes. The default is 26214400 (25 MB).
-* `EMBEDDING_DIMENSIONS`: The size of the vectors Documents are embedded as. The default is 256; see [Document Indexing](./backend/README.md#document-indexing).
+* `OPENAI_EMBEDDING_MODEL`, `OPENAI_ANSWER_MODEL`, `OPENAI_ANSWER_MAX_TOKENS`, `OPENAI_TIMEOUT_SECONDS` and `OPENAI_BASE_URL`: Which OpenAI models to use, and how; see [Document Indexing](./backend/README.md#document-indexing).
+* `EMBEDDING_DIMENSIONS`: The size of the vectors Documents are embedded as. The default is 1536; see [Document Indexing](./backend/README.md#document-indexing).
 * `ANSWER_MIN_SIMILARITY`: How alike a Document chunk must be to a question for an answer to use it. The default is 0.3; see [Conversations](./backend/README.md#conversations).
 * `ANSWER_MAX_CHUNKS`: The most Document chunks one answer draws on. The default is 8.
 * `ANSWER_MAX_TURNS`: The most earlier turns of a Conversation a follow-up is retrieved for and asked with. The default is 6.
@@ -89,6 +98,10 @@ To enable Sentry, add the optional `SENTRY_DSN` repository variable.
 
 To change the upload limit for Documents, add the optional `DOCUMENT_UPLOAD_MAX_BYTES` repository variable.
 
+Add the `MODEL_PROVIDER` repository variable, set to `openai`.
+
+To change the OpenAI models, add the optional `OPENAI_EMBEDDING_MODEL`, `OPENAI_ANSWER_MODEL`, `OPENAI_ANSWER_MAX_TOKENS`, `OPENAI_TIMEOUT_SECONDS` and `OPENAI_BASE_URL` repository variables.
+
 To tune indexing and answers, add the optional `EMBEDDING_DIMENSIONS`, `ANSWER_MIN_SIMILARITY`, `ANSWER_MAX_CHUNKS` and `ANSWER_MAX_TURNS` repository variables.
 
 Add these repository secrets:
@@ -96,6 +109,7 @@ Add these repository secrets:
 * `POSTGRES_PASSWORD`
 * `SECRET_KEY`
 * `FIRST_SUPERUSER_PASSWORD`
+* `OPENAI_API_KEY`
 
 To use an authenticated email provider, add the optional `SMTP_PASSWORD` repository secret.
 

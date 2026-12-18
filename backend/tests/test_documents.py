@@ -507,29 +507,29 @@ def test_upload_in_any_other_format_is_refused_and_nothing_is_published(
 def test_upload_over_the_limit_is_refused_naming_the_limit(
     db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(settings, "DOCUMENT_UPLOAD_MAX_BYTES", 2 * 1024)
+    monkeypatch.setattr(settings, "DOCUMENT_UPLOAD_MAX_BYTES", 8 * 1024)
     publisher = create_random_employee(db)
     workspace = make_workspace(db, publisher)
 
     with pytest.raises(documents.UploadTooLarge) as refusal:
-        upload(db, publisher, workspace, content=PDF + b"\0" * (2 * 1024))
+        upload(db, publisher, workspace, content=PDF + b"\0" * (8 * 1024))
 
-    assert str(refusal.value) == "An upload can be at most 2 KB"
+    assert str(refusal.value) == "An upload can be at most 8 KB"
     assert documents.list_documents(db, reader=publisher).count == 0
 
 
 def test_upload_exactly_at_the_limit_is_published(
     db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(settings, "DOCUMENT_UPLOAD_MAX_BYTES", 2 * 1024)
+    monkeypatch.setattr(settings, "DOCUMENT_UPLOAD_MAX_BYTES", 8 * 1024)
     publisher = create_random_employee(db)
     workspace = make_workspace(db, publisher)
-    content = PDF + b"\0" * (2 * 1024 - len(PDF))
+    content = PDF + b"\0" * (8 * 1024 - len(PDF))
 
     uploaded = upload(db, publisher, workspace, content=content)
 
     assert uploaded.original is not None
-    assert uploaded.original.size == 2 * 1024
+    assert uploaded.original.size == 8 * 1024
 
 
 def test_the_limit_is_25_mb_unless_configured() -> None:
@@ -776,7 +776,7 @@ def test_administrator_replaces_any_upload_and_is_named_beside_the_publisher(
         ("notes.doc", LEGACY_DOC, documents.UnsupportedFormat),
         ("macros.docx", DOCM, documents.UnsupportedFormat),
         ("report.docx", PDF, documents.UnsupportedFormat),
-        ("big.pdf", PDF + b"\0" * (2 * 1024), documents.UploadTooLarge),
+        ("big.pdf", PDF + b"\0" * (8 * 1024), documents.UploadTooLarge),
     ],
 )
 def test_a_refused_replacement_leaves_the_existing_upload_untouched(
@@ -786,7 +786,7 @@ def test_a_refused_replacement_leaves_the_existing_upload_untouched(
     content: bytes,
     refusal: type[Exception],
 ) -> None:
-    monkeypatch.setattr(settings, "DOCUMENT_UPLOAD_MAX_BYTES", 2 * 1024)
+    monkeypatch.setattr(settings, "DOCUMENT_UPLOAD_MAX_BYTES", 8 * 1024)
     publisher = create_random_employee(db)
     workspace = make_workspace(db, publisher)
     uploaded = upload(db, publisher, workspace)

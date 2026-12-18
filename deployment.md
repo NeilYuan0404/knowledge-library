@@ -32,6 +32,8 @@ To change how long a session lasts, set `ACCESS_TOKEN_EXPIRE_MINUTES`. The defau
 
 To change the largest file an Employee can upload as a Document, set `DOCUMENT_UPLOAD_MAX_BYTES` in bytes. The default is 26214400 (25 MB).
 
+Set `MODEL_PROVIDER` to `openai`: the backend does not start without it. To change the OpenAI models, set `OPENAI_EMBEDDING_MODEL`, `OPENAI_ANSWER_MODEL`, `OPENAI_ANSWER_MAX_TOKENS`, `OPENAI_TIMEOUT_SECONDS` or `OPENAI_BASE_URL`.
+
 To change the size of the vectors Documents are embedded as, set `EMBEDDING_DIMENSIONS`; see [Document Indexing](./backend/README.md#document-indexing).
 
 ### Secrets
@@ -41,6 +43,7 @@ Add these required values and mark them as secrets:
 * `SECRET_KEY`: A secret key used to sign security tokens.
 * `FIRST_SUPERUSER_PASSWORD`: The password of the first Administrator.
 * `DATABASE_URL`: The PostgreSQL connection URL, configured automatically when using a database integration.
+* `OPENAI_API_KEY`: The key the backend calls OpenAI with.
 
 To enable emails with an authenticated provider, add `SMTP_PASSWORD` as a secret.
 
@@ -67,12 +70,16 @@ The workflow runs database migrations and creates the first Administrator before
 
 * `PROJECT_NAME`
 * `FIRST_SUPERUSER`
+* `MODEL_PROVIDER`
 
 Add these repository secrets:
 
 * `DATABASE_URL`
 * `SECRET_KEY`
 * `FIRST_SUPERUSER_PASSWORD`
+* `OPENAI_API_KEY`
+
+The preparation step embeds Documents again when the embedding model changes, so if you changed `OPENAI_EMBEDDING_MODEL`, `OPENAI_BASE_URL` or `EMBEDDING_DIMENSIONS` in FastAPI Cloud, add the same repository variables.
 
 Use the same values configured in FastAPI Cloud. For `DATABASE_URL`, use the connection URL from your database provider. The database must be reachable from GitHub-hosted runners so the preparation step can connect to it.
 

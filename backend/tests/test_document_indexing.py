@@ -7,10 +7,11 @@ import io
 import uuid
 from collections.abc import Sequence
 
+import pypdf
 import pytest
 from sqlmodel import Session, col, select
 
-from app import documents, indexing
+from app import documents, indexing, upload_formats
 from app.embeddings import EmbeddingFailed, EmbeddingProvider, FakeEmbeddingProvider
 from app.models import (
     Document,
@@ -18,14 +19,27 @@ from app.models import (
     DocumentCreate,
     DocumentPublic,
     DocumentUpdate,
+    DocumentUpload,
     Employee,
     Workspace,
 )
 from tests.test_documents import make_workspace
 from tests.utils.employee import create_random_employee
-from tests.utils.uploads import PDF
+from tests.utils.uploads import (
+    DOCX_WITHOUT_XML,
+    ENCRYPTED_DOCX,
+    HANDBOOK_PDF_TEXT,
+    sample,
+)
 
 PROVIDER = FakeEmbeddingProvider(dimensions=8)
+
+
+def pdf_without_pages() -> bytes:
+    """A PDF that opens but holds no page: broken, not merely without text."""
+    out = io.BytesIO()
+    pypdf.PdfWriter().write(out)
+    return out.getvalue()
 
 
 def chunks_of(db: Session, document_id: uuid.UUID) -> list[DocumentChunk]:
@@ -249,30 +263,61 @@ def published_before_indexing(db: Session, body: str) -> Document:
     return document
 
 
+def uploaded_before_indexing(db: Session, filename: str, content: bytes) -> Document:
+    """An uploaded Document as it was stored before uploads were indexed."""
+    publisher = create_random_employee(db)
+    document = Document(
+        workspace_id=make_workspace(db, publisher).id,
+        publisher_id=publisher.id,
+        title="Old upload",
+    )
+    db.add(document)
+    db.flush()
+    db.add(
+        DocumentUpload(
+            document_id=document.id,
+            filename=filename,
+            content_type=upload_formats.PDF.content_type
+            if filename.endswith(".pdf")
+            else upload_formats.DOCX.content_type,
+            size=len(content),
+            content=content,
+        )
+    )
+    db.commit()
+    db.refresh(document)
+    return document
+
+
 def test_indexing_pending_documents_indexes_those_never_indexed_once(
     db: Session,
 ) -> None:
     document = published_before_indexing(db, "Ask your manager.")
-    publisher = create_random_employee(db)
-    upload = documents.upload_document(
-        db,
-        publisher=publisher,
-        workspace_id=make_workspace(db, publisher).id,
-        title="Scan",
-        filename="scan.pdf",
-        file=io.BytesIO(PDF),
-    )
+    upload = uploaded_before_indexing(db, "handbook.pdf", sample("handbook.pdf"))
+    scan = uploaded_before_indexing(db, "scan.pdf", sample("scan.pdf"))
+    # Accepted before damaged files were refused: it is kept, unsearchable
+    damaged = uploaded_before_indexing(db, "old.pdf", b"%PDF-1.4 damaged")
 
     report = indexing.index_pending(db, embedder=PROVIDER)
 
-    assert document.id in report.indexed
+    assert {document.id, upload.id, scan.id, damaged.id} <= set(report.indexed)
     assert report.failed == []
     assert texts_of(db, document.id) == ["Ask your manager."]
-    # Uploads are not indexed yet
-    assert upload.id not in report.indexed
-    assert texts_of(db, upload.id) == []
+    assert texts_of(db, upload.id) == [HANDBOOK_PDF_TEXT]
+    for unsearchable in (scan, damaged):
+        assert texts_of(db, unsearchable.id) == []
+        read = documents.read_document(
+            db, reader=publisher_of_id(db, unsearchable), document_id=unsearchable.id
+        )
+        assert read.searchable is False
     # Nothing is left to do, so running it again indexes nothing
     assert indexing.index_pending(db, embedder=PROVIDER).indexed == []
+
+
+def publisher_of_id(db: Session, document: Document) -> Employee:
+    return db.exec(
+        select(Employee).where(col(Employee.id) == document.publisher_id)
+    ).one()
 
 
 def test_changing_the_embedding_model_indexes_every_document_again(
@@ -326,3 +371,213 @@ def test_changing_how_markdown_is_chunked_indexes_every_document_again(
     monkeypatch.setattr(indexing, "CHUNKING", "a newer chunking")
 
     assert document.id in indexing.index_pending(db, embedder=PROVIDER).indexed
+
+
+def uploaded(
+    db: Session,
+    filename: str,
+    content: bytes,
+    *,
+    embedder: EmbeddingProvider = PROVIDER,
+) -> DocumentPublic:
+    publisher = create_random_employee(db)
+    return documents.upload_document(
+        db,
+        publisher=publisher,
+        workspace_id=make_workspace(db, publisher).id,
+        title="Handbook",
+        filename=filename,
+        file=io.BytesIO(content),
+        embedder=embedder,
+    )
+
+
+def test_uploading_a_pdf_stores_chunks_of_its_text(db: Session) -> None:
+    document = uploaded(db, "handbook.pdf", sample("handbook.pdf"))
+
+    chunks = chunks_of(db, document.id)
+    assert [chunk.text for chunk in chunks] == [HANDBOOK_PDF_TEXT]
+    assert {chunk.workspace_id for chunk in chunks} == {document.workspace_id}
+    assert document.searchable is True
+
+
+def test_uploading_a_docx_stores_chunks_of_its_paragraphs_and_tables(
+    db: Session,
+) -> None:
+    document = uploaded(db, "handbook.docx", sample("handbook.docx"))
+
+    assert texts_of(db, document.id) == [
+        "Expenses policy\n\n"
+        "Receipts for travel expenses are filed within thirty days.\n\n"
+        "Item\n\nLimit\n\nHotel\n\nNinety euros"
+    ]
+    assert document.searchable is True
+
+
+def test_an_upload_with_no_text_is_published_but_not_searchable(
+    db: Session,
+) -> None:
+    document = uploaded(db, "scan.pdf", sample("scan.pdf"))
+
+    assert texts_of(db, document.id) == []
+    assert document.searchable is False
+    read = documents.read_document(
+        db, reader=publisher_of(db, document), document_id=document.id
+    )
+    assert read.original is not None
+    assert read.searchable is False
+
+
+def test_an_upload_opening_with_no_password_is_indexed(db: Session) -> None:
+    document = uploaded(db, "restricted.pdf", sample("restricted.pdf"))
+
+    assert texts_of(db, document.id) == [HANDBOOK_PDF_TEXT]
+
+
+def test_a_pdf_page_that_cannot_be_read_does_not_cost_the_other_pages(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    extract = pypdf.PageObject.extract_text
+    calls = 0
+
+    def fail_first(page: pypdf.PageObject, *args: object, **kwargs: object) -> str:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise ValueError("bad page")
+        return extract(page, *args, **kwargs)
+
+    writer = pypdf.PdfWriter()
+    reader = pypdf.PdfReader(io.BytesIO(sample("handbook.pdf")))
+    writer.add_page(reader.pages[0])
+    writer.add_page(reader.pages[0])
+    out = io.BytesIO()
+    writer.write(out)
+    monkeypatch.setattr(pypdf.PageObject, "extract_text", fail_first)
+
+    assert upload_formats.PDF.extract_text(out.getvalue()) == HANDBOOK_PDF_TEXT
+
+
+@pytest.mark.parametrize(
+    ("filename", "content", "refusal"),
+    [
+        ("locked.pdf", sample("protected.pdf"), documents.UploadPasswordProtected),
+        ("locked.docx", ENCRYPTED_DOCX, documents.UploadPasswordProtected),
+        ("broken.pdf", sample("handbook.pdf")[:1000], documents.UploadDamaged),
+        ("broken.docx", DOCX_WITHOUT_XML, documents.UploadDamaged),
+        ("empty.pdf", pdf_without_pages(), documents.UploadDamaged),
+    ],
+)
+def test_an_upload_whose_text_cannot_be_read_is_refused_and_embeds_nothing(
+    db: Session, filename: str, content: bytes, refusal: type[Exception]
+) -> None:
+    publisher = create_random_employee(db)
+    provider = CountingProvider()
+
+    with pytest.raises(refusal):
+        documents.upload_document(
+            db,
+            publisher=publisher,
+            workspace_id=make_workspace(db, publisher).id,
+            title="Locked",
+            filename=filename,
+            file=io.BytesIO(content),
+            embedder=provider,
+        )
+
+    assert documents.list_documents(db, reader=publisher).count == 0
+    assert provider.calls == 0
+
+
+def replace(
+    db: Session,
+    document: DocumentPublic,
+    filename: str,
+    content: bytes,
+    *,
+    embedder: EmbeddingProvider = PROVIDER,
+) -> DocumentPublic:
+    return documents.replace_original(
+        db,
+        replacer=publisher_of(db, document),
+        document_id=document.id,
+        filename=filename,
+        file=io.BytesIO(content),
+        title="Replaced",
+        embedder=embedder,
+    )
+
+
+def test_replacing_an_upload_replaces_every_chunk(db: Session) -> None:
+    document = uploaded(db, "handbook.pdf", sample("handbook.pdf"))
+
+    replaced = replace(db, document, "handbook.docx", sample("handbook.docx"))
+
+    texts = texts_of(db, document.id)
+    assert len(texts) == 1
+    assert texts[0].startswith("Expenses policy")
+    assert replaced.searchable is True
+
+    replaced = replace(db, document, "scan.pdf", sample("scan.pdf"))
+
+    # None of the old text is left to retrieve
+    assert texts_of(db, document.id) == []
+    assert replaced.searchable is False
+
+
+@pytest.mark.parametrize("provider", [FailingProvider(), ShortChangingProvider()])
+def test_a_replacement_that_cannot_be_indexed_changes_nothing(
+    db: Session, provider: EmbeddingProvider
+) -> None:
+    document = uploaded(db, "handbook.pdf", sample("handbook.pdf"))
+
+    with pytest.raises(documents.IndexingFailed):
+        replace(
+            db, document, "handbook.docx", sample("handbook.docx"), embedder=provider
+        )
+
+    publisher = publisher_of(db, document)
+    read = documents.read_document(db, reader=publisher, document_id=document.id)
+    assert read.title == "Handbook"
+    assert read.original is not None and read.original.filename == "handbook.pdf"
+    assert texts_of(db, document.id) == [HANDBOOK_PDF_TEXT]
+
+
+def test_a_refused_replacement_embeds_nothing(db: Session) -> None:
+    document = uploaded(db, "handbook.pdf", sample("handbook.pdf"))
+    markdown_document = published(db)
+    outsider = create_random_employee(db)
+    provider = CountingProvider()
+
+    with pytest.raises(documents.DocumentNotFound):
+        documents.replace_original(
+            db,
+            replacer=outsider,
+            document_id=document.id,
+            filename="handbook.docx",
+            file=io.BytesIO(sample("handbook.docx")),
+            embedder=provider,
+        )
+    with pytest.raises(documents.NotUpload):
+        replace(
+            db,
+            markdown_document,
+            "handbook.docx",
+            sample("handbook.docx"),
+            embedder=provider,
+        )
+    with pytest.raises(documents.UploadPasswordProtected):
+        replace(db, document, "locked.pdf", sample("protected.pdf"), embedder=provider)
+
+    assert provider.calls == 0
+    assert texts_of(db, document.id) == [HANDBOOK_PDF_TEXT]
+
+
+def test_deleting_an_upload_deletes_its_chunks(db: Session) -> None:
+    document = uploaded(db, "handbook.pdf", sample("handbook.pdf"))
+
+    documents.delete_document(
+        db, deleter=publisher_of(db, document), document_id=document.id
+    )
+
+    assert texts_of(db, document.id) == []

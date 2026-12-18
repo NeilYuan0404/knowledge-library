@@ -54,10 +54,21 @@ _REFUSALS: dict[type[Exception], tuple[int, str | None]] = {
         f"Only {upload_formats.supported()} files can be uploaded",
     ),
     documents.UploadTooLarge: (413, None),
+    # In an accepted format, so not 415, but its text cannot be read
+    documents.UploadPasswordProtected: (
+        422,
+        "The file is protected by a password, so its text cannot be read. Remove "
+        "the password and upload it again; nothing was published or changed.",
+    ),
+    documents.UploadDamaged: (
+        422,
+        "The file could not be read, so it may be damaged; nothing was published "
+        "or changed.",
+    ),
     # The provider is down rather than the request wrong, so it may be retried
     documents.IndexingFailed: (
         503,
-        "The Markdown could not be indexed for Conversations, so nothing was "
+        "The Document could not be indexed for Conversations, so nothing was "
         "published or changed. Try again later.",
     ),
     # The same answer whether the Conversation is missing or someone else's

@@ -18,9 +18,13 @@ title, and the two are one change: a refused file leaves the title as it was.
 An upload's bytes are loaded only to open its original, never to list or read
 it.
 
-Markdown is indexed for Conversations as it is published or edited, in the
-same change; Markdown that cannot be indexed is neither published nor
-changed (see `app.indexing`).
+A Document is indexed for Conversations as it is published, as its Markdown
+is edited, and as its upload is replaced, in the same change; one that cannot
+be indexed is neither published nor changed (see `app.indexing`). An upload's
+text is extracted by its format: a file with no text, such as a scanned PDF,
+is still published and read, but Conversations cannot answer from it; a file
+whose text cannot be read, being damaged or locked by a password, is
+refused.
 
 Nothing here knows about HTTP; `app.api.errors` maps the refusals.
 """
@@ -31,7 +35,8 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Any, BinaryIO
 
-from sqlalchemy import ColumnElement, Select
+from sqlalchemy import ColumnElement, Select, case, exists
+from sqlalchemy import null as sa_null
 from sqlalchemy import select as sa_select
 from sqlalchemy import true as sa_true
 from sqlalchemy.orm import aliased
@@ -43,6 +48,7 @@ from app.core.config import settings
 from app.embeddings import EmbeddingFailed, EmbeddingProvider, configured_provider
 from app.models import (
     Document,
+    DocumentChunk,
     DocumentCreate,
     DocumentOriginal,
     DocumentPublic,
@@ -95,9 +101,17 @@ class UnsupportedFormat(DocumentRefused):
 
 class IndexingFailed(DocumentRefused):
     """
-    The Markdown could not be indexed for Conversations, so nothing was
+    The Document's text could not be indexed for Conversations, so nothing was
     published or changed; trying again later may work.
     """
+
+
+class UploadDamaged(DocumentRefused):
+    """The upload is in an accepted format, but too broken to read its text."""
+
+
+class UploadPasswordProtected(DocumentRefused):
+    """The upload opens only with a password, so its text cannot be read."""
 
 
 class UploadTooLarge(DocumentRefused):
@@ -147,16 +161,26 @@ def upload_document(
     title: str,
     filename: str,
     file: BinaryIO,
+    embedder: EmbeddingProvider | None = None,
 ) -> DocumentPublic:
     """
     An Employee publishes an uploaded file into a Workspace under a title of
-    their choosing; it is readable at once and opens as it was uploaded.
+    their choosing; it is readable at once, opens as it was uploaded, and its
+    text is indexed for Conversations. If its text cannot be read or indexed,
+    it is not published.
     """
     document = Document(
         workspace_id=workspace_id, publisher_id=publisher.id, title=title
     )
-    upload = _receive(document.id, filename=filename, file=file)
-    return _publish(session, publisher=publisher, document=document, upload=upload)
+    upload, text = _receive(document.id, filename=filename, file=file)
+    # Refused before anything is embedded, then embedded with no transaction
+    # open, since the provider is a network call
+    _check_membership(session, publisher=publisher, workspace_id=workspace_id)
+    session.rollback()
+    index = _embed(text, embedder)
+    return _publish(
+        session, publisher=publisher, document=document, upload=upload, index=index
+    )
 
 
 def replace_original(
@@ -167,25 +191,29 @@ def replace_original(
     filename: str,
     file: BinaryIO,
     title: str | None = None,
+    embedder: EmbeddingProvider | None = None,
 ) -> DocumentPublic:
     """
     Replace an uploaded Document's file with another, in any accepted format,
-    and its title when one is given. Both are committed together, so a refused
-    file leaves the title as it was. The Document keeps its identity, publisher
-    and Workspace; the earlier file is not kept. An Administrator replacing
-    another Employee's file is named as its changer.
+    and its title when one is given. Both are committed together with the
+    new file's chunks, so a refused file, or one that cannot be indexed,
+    leaves the title, file and chunks as they were. The Document keeps its
+    identity, publisher and Workspace; the earlier file is not kept. An
+    Administrator replacing another Employee's file is named as its changer.
     """
-    # Received before anything is locked, and refused before anything changes
-    received = _receive(document_id, filename=filename, file=file)
-    document = _lock_changeable(session, changer=replacer, document_id=document_id)
-    upload = session.get(DocumentUpload, document_id)
-    if upload is None:
-        session.rollback()
-        raise NotUpload
+    # Received before anything is locked, and refused before anything is
+    # embedded; then embedded with no transaction open, since the provider is
+    # a network call
+    received, text = _receive(document_id, filename=filename, file=file)
+    _lock_upload(session, replacer=replacer, document_id=document_id)
+    session.rollback()
+    index = _embed(text, embedder)
+    document, upload = _lock_upload(session, replacer=replacer, document_id=document_id)
     upload.sqlmodel_update(received.model_dump(exclude={"document_id"}))
     session.add(upload)
     if title is not None:
         document.title = title
+    indexing.store(session, document, index)
     _name_changer(document, replacer)
     session.add(document)
     session.commit()
@@ -280,6 +308,7 @@ def read_document(
                 col(DocumentUpload.filename),
                 col(DocumentUpload.content_type),
                 col(DocumentUpload.size),
+                _searchable().label("searchable"),
                 _named(changer).label("changed_by_administrator"),
                 # Whoever can read the Document they published still belongs
                 # to its Workspace, so they may change it
@@ -384,12 +413,15 @@ def _check_membership(
         raise NotInWorkspace
 
 
-def _embed(markdown: str, embedder: EmbeddingProvider | None) -> indexing.Index:
-    """Index Markdown with no transaction open, or refuse it if that fails."""
+def _embed(text: str, embedder: EmbeddingProvider | None) -> indexing.Index:
+    """
+    Index a Document's text with no transaction open, or refuse it if that
+    fails.
+    """
     try:
-        return indexing.embed(markdown, embedder=embedder or configured_provider())
+        return indexing.embed(text, embedder=embedder or configured_provider())
     except EmbeddingFailed:
-        logger.exception("Could not index Markdown")
+        logger.exception("Could not index a Document's text")
         raise IndexingFailed
 
 
@@ -437,6 +469,32 @@ def _lock_markdown(
         session.rollback()
         raise NotMarkdown
     return document
+
+
+def _lock_upload(
+    session: Session, *, replacer: Employee, document_id: uuid.UUID
+) -> tuple[Document, DocumentUpload]:
+    """
+    The Document, locked like `_lock_changeable`, and its upload, if it is
+    one.
+    """
+    document = _lock_changeable(session, changer=replacer, document_id=document_id)
+    upload = session.get(DocumentUpload, document_id)
+    if upload is None:
+        session.rollback()
+        raise NotUpload
+    return document, upload
+
+
+def _searchable() -> ColumnElement[bool | None]:
+    """
+    Whether Conversations can answer from the Document: whether its text was
+    indexed into any chunk. Unknown until it is first indexed.
+    """
+    return case(
+        (col(Document.indexed_with).is_(None), sa_null()),
+        else_=exists().where(col(DocumentChunk.document_id) == col(Document.id)),
+    )
 
 
 def _name_changer(document: Document, changer: Employee) -> None:
@@ -491,24 +549,34 @@ def _named(employee: type[Employee] | AliasedClass[Employee]) -> ColumnElement[s
 
 def _receive(
     document_id: uuid.UUID, *, filename: str, file: BinaryIO
-) -> DocumentUpload:
-    """The upload of a Document, if it is in an accepted format and size."""
+) -> tuple[DocumentUpload, str]:
+    """
+    The upload of a Document, if it is in an accepted format and size, and
+    its text, if that can be read.
+    """
     max_bytes = settings.DOCUMENT_UPLOAD_MAX_BYTES
     # One byte past the limit is enough to know it is too large
     content = file.read(max_bytes + 1)
     if len(content) > max_bytes:
         raise UploadTooLarge(max_bytes)
     filename = _base_name(filename)
-    upload_format = upload_formats.recognize(filename, content)
-    if upload_format is None:
-        raise UnsupportedFormat
-    return DocumentUpload(
+    try:
+        upload_format = upload_formats.recognize(filename, content)
+        if upload_format is None:
+            raise UnsupportedFormat
+        text = upload_format.extract_text(content)
+    except upload_formats.PasswordProtected:
+        raise UploadPasswordProtected
+    except upload_formats.Damaged:
+        raise UploadDamaged
+    upload = DocumentUpload(
         document_id=document_id,
         filename=filename,
         content_type=upload_format.content_type,
         size=len(content),
         content=content,
     )
+    return upload, text
 
 
 def _base_name(filename: str) -> str:

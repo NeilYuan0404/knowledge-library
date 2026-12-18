@@ -20,6 +20,7 @@ from tests.api.routes.test_documents import (
     signed_in_employee,
     workspace_with,
 )
+from tests.utils.uploads import sample
 from tests.utils.utils import get_administrator_token_headers, random_lower_string
 
 pytestmark = pytest.mark.usefixtures("no_other_documents")
@@ -378,3 +379,76 @@ def test_turns_answered_from_a_document_since_lost_are_not_sent_to_the_model(
     # The turn answered from the lost Document stays in view
     assert len(conversation["messages"]) == 6
     assert conversation["messages"][2]["content"] == f"{kept} {lost}?"
+
+
+def upload_sample(
+    client: TestClient, headers: dict[str, str], workspace_id: str, name: str
+) -> str:
+    r = client.post(
+        f"{DOCUMENTS}/upload",
+        headers=headers,
+        data={"workspace_id": workspace_id, "title": name},
+        files={"file": (name, sample(name), "application/octet-stream")},
+    )
+    assert r.status_code == 200
+    document_id: str = r.json()["id"]
+    return document_id
+
+
+def cited_by_asking(client: TestClient, headers: dict[str, str], question: str) -> Any:
+    r = client.post(f"{CONVERSATIONS}/", headers=headers, json={"question": question})
+    assert r.status_code == 200
+    return r.json()["messages"][-1]["citations"]
+
+
+SABBATICAL = "How many weeks of sabbatical may an Employee take?"
+EXPENSES = "Within how many days are receipts for travel expenses filed?"
+
+
+def test_an_uploaded_pdf_or_docx_answers_only_those_who_can_read_it(
+    client: TestClient, db: Session
+) -> None:
+    reader_id, reader = signed_in_employee(client, db)
+    _, outsider = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, reader_id)
+    pdf_id = upload_sample(client, reader, workspace_id, "handbook.pdf")
+    docx_id = upload_sample(client, reader, workspace_id, "handbook.docx")
+
+    assert cited_by_asking(client, reader, SABBATICAL) == [
+        {"document_id": pdf_id, "title": "handbook.pdf"}
+    ]
+    assert cited_by_asking(client, reader, EXPENSES) == [
+        {"document_id": docx_id, "title": "handbook.docx"}
+    ]
+    for question in (SABBATICAL, EXPENSES):
+        assert cited_by_asking(client, outsider, question) == []
+
+
+def test_a_replaced_upload_answers_only_from_its_new_text(
+    client: TestClient, db: Session
+) -> None:
+    reader_id, reader = signed_in_employee(client, db)
+    document_id = upload_sample(
+        client, reader, workspace_with(client, reader_id), "handbook.pdf"
+    )
+
+    r = client.put(
+        f"{DOCUMENTS}/{document_id}/original",
+        headers=reader,
+        files={"file": ("handbook.docx", sample("handbook.docx"), "")},
+    )
+    assert r.status_code == 200
+
+    assert cited_by_asking(client, reader, SABBATICAL) == []
+    assert [c["document_id"] for c in cited_by_asking(client, reader, EXPENSES)] == [
+        document_id
+    ]
+
+
+def test_an_upload_with_no_text_answers_nothing(
+    client: TestClient, db: Session
+) -> None:
+    reader_id, reader = signed_in_employee(client, db)
+    upload_sample(client, reader, workspace_with(client, reader_id), "scan.pdf")
+
+    assert cited_by_asking(client, reader, SABBATICAL) == []
