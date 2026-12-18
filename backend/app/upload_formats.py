@@ -170,7 +170,12 @@ def _docx_text(content: bytes) -> str:
             # kept whole while it is parsed
             if event == "end":
                 element.clear()
-    except (zipfile.BadZipFile, KeyError, ElementTree.ParseError, OSError) as e:
+    # Zip/XML libraries raise more than the typed errors above on a forged or
+    # truncated part (zlib.error, EOFError, …); treat any failure as Damaged
+    # rather than a 500 on upload.
+    except Exception as e:
+        if isinstance(e, Damaged):
+            raise
         logger.warning("Could not read the text of a .docx: %s", type(e).__name__)
         raise Damaged
     return _paragraphs("".join(paragraph) for paragraph in paragraphs)

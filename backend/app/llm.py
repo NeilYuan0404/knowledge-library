@@ -162,9 +162,11 @@ class OpenAILLMProvider:
             ],
             "response_format": ANSWER_FORMAT,
             "max_completion_tokens": self.max_output_tokens,
-            # Nothing asked is kept by OpenAI for later viewing
-            "store": False,
         }
+        # OpenAI keeps answers for later viewing unless told not to. Other
+        # OpenAI-compatible hosts (see ADR 0003) may reject the field.
+        if self.client.base_url.host == "api.openai.com":
+            body["store"] = False
         try:
             reply = openai_api.post(
                 self.client, "/chat/completions", body, retry_delays=self.retry_delays

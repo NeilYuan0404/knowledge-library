@@ -58,6 +58,24 @@ def test_openai_answers_from_the_sources_keeping_its_instructions_apart() -> Non
     }
 
 
+def test_openai_compatible_hosts_omit_store() -> None:
+    requests: list[dict[str, Any]] = []
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        requests.append(json.loads(request.content))
+        return _replying({"answer": "25 days.", "cited": [0]})
+
+    client = httpx.Client(
+        transport=httpx.MockTransport(reply),
+        base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+    )
+    OpenAILLMProvider(client, model="compat-test", max_output_tokens=1000, retry_delays=()).answer(
+        "How much holiday?", SOURCES, []
+    )
+
+    assert "store" not in requests[0]
+
+
 def test_openai_refusing_to_answer_gives_no_answer() -> None:
     def refusing(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(
@@ -142,7 +160,7 @@ def _replying(
 
 def _openai(reply: Callable[[httpx.Request], httpx.Response]) -> OpenAILLMProvider:
     client = httpx.Client(
-        transport=httpx.MockTransport(reply), base_url="https://openai.test/v1"
+        transport=httpx.MockTransport(reply), base_url="https://api.openai.com/v1"
     )
     return OpenAILLMProvider(
         client, model="gpt-test", max_output_tokens=1000, retry_delays=()

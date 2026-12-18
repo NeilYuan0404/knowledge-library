@@ -17,7 +17,7 @@ import hashlib
 import math
 import re
 from collections.abc import Sequence
-from typing import Protocol
+from typing import Any, Protocol
 
 import httpx
 
@@ -111,13 +111,12 @@ class OpenAIEmbeddingProvider:
             reply = openai_api.post(
                 self.client, "/embeddings", body, retry_delays=self.retry_delays
             )
-            vectors = {item["index"]: item["embedding"] for item in reply["data"]}
-            ordered = [vectors[index] for index in range(len(texts))]
+            ordered = _ordered_embeddings(reply["data"], expected=len(texts))
         except openai_api.OpenAIFailed as error:
             raise EmbeddingFailed(str(error)) from error
-        except (KeyError, TypeError) as error:
+        except (KeyError, TypeError, ValueError) as error:
             raise EmbeddingFailed("OpenAI's embeddings could not be read") from error
-        if len(vectors) != len(texts) or any(
+        if len(ordered) != len(texts) or any(
             not isinstance(vector, list) or len(vector) != self.dimensions
             for vector in ordered
         ):
@@ -125,6 +124,18 @@ class OpenAIEmbeddingProvider:
                 f"Expected {len(texts)} embeddings of {self.dimensions} dimensions"
             )
         return ordered
+
+
+def _ordered_embeddings(data: Any, *, expected: int) -> list[list[float]]:
+    """
+    Embeddings in the order of the texts that were sent. OpenAI labels each
+    with `index`; some OpenAI-compatible hosts omit it on some or all items
+    and keep response order instead (see ADR 0003).
+    """
+    if data and all(isinstance(item, dict) and "index" in item for item in data):
+        vectors = {item["index"]: item["embedding"] for item in data}
+        return [vectors[index] for index in range(expected)]
+    return [item["embedding"] for item in data]
 
 
 def configured_provider() -> EmbeddingProvider:

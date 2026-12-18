@@ -106,7 +106,7 @@ Every Document's text, its Markdown or the text of its upload, is split into chu
 
 All embeddings go through `app/embeddings.py`, and all answers through `app/llm.py`. `MODEL_PROVIDER` chooses who makes them, and has no default, so the backend refuses to start until it is set:
 
-* `openai`: OpenAI's API, with the key in `OPENAI_API_KEY`, which is a secret and stays out of Git. The models are `OPENAI_EMBEDDING_MODEL` (the default is `text-embedding-3-small`) and `OPENAI_ANSWER_MODEL` (the default is `gpt-5.4-mini`); `OPENAI_ANSWER_MAX_TOKENS` bounds one answer (the default is `4000`), `OPENAI_TIMEOUT_SECONDS` one call (the default is `30`), and `OPENAI_BASE_URL` can point at another OpenAI endpoint, such as its EU one. Why OpenAI: [ADR 0003](../docs/adr/0003-openai-for-embeddings-and-answers.md).
+* `openai`: OpenAI's API, with the key in `OPENAI_API_KEY`, which is a secret and stays out of Git. The models are `OPENAI_EMBEDDING_MODEL` (the default is `text-embedding-3-small`) and `OPENAI_ANSWER_MODEL` (the default is `gpt-5.4-mini`); `OPENAI_ANSWER_MAX_TOKENS` bounds one answer (the default is `4000`), `OPENAI_TIMEOUT_SECONDS` one call (the default is `30`), and `OPENAI_BASE_URL` can point at another OpenAI-compatible endpoint (EU residency, or a smoke host). Answers send `store: false` only to `api.openai.com`; other hosts that reject the field omit it. Why OpenAI: [ADR 0003](../docs/adr/0003-openai-for-embeddings-and-answers.md).
 * `fake`: deterministic stand-ins that work offline and need no key, for development and tests only. They understand nothing: the fake answer quotes the passages it is given.
 
 `EMBEDDING_DIMENSIONS` sets the size of the vectors (the default is `1536`, the most `text-embedding-3-small` makes).

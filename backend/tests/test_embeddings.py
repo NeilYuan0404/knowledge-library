@@ -84,6 +84,23 @@ def test_openai_returns_one_vector_per_text_in_the_order_given() -> None:
     ]
 
 
+def test_openai_compatible_embeddings_without_indexes_keep_input_order() -> None:
+    """Gemini's OpenAI-compatible API may omit `index` on some or all items."""
+
+    def reply(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"object": "embedding", "embedding": [1.0, 0.0]},
+                    {"object": "embedding", "index": 1, "embedding": [0.0, 1.0]},
+                ]
+            },
+        )
+
+    assert _openai(reply, dimensions=2).embed(["a", "b"]) == [[1.0, 0.0], [0.0, 1.0]]
+
+
 def test_openai_embeds_many_texts_a_batch_at_a_time() -> None:
     batches: list[list[str]] = []
 
