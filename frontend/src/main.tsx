@@ -22,7 +22,7 @@ client.setConfig({
 // A 401 means the session is over (signed out, invalid, or the User was
 // disabled). Every API call, including route guards that bypass React Query,
 // returns to sign-in; the full page load also drops every cached query.
-// The dashboard fires several of these calls together, and React Query retries
+// Home fires several of these calls together, and React Query retries
 // each one. Assigning location on every 401 aborts the sign-in load already
 // in flight and leaves a blank document, so navigate once.
 let returningToSignIn = false

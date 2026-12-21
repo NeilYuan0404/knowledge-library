@@ -203,9 +203,11 @@ test.describe("Change password validation", () => {
   })
 })
 
-test("Appearance button is visible in sidebar", async ({ page }) => {
+test("Theme control is visible in the top bar", async ({ page }) => {
   await page.goto("/settings")
-  await expect(page.getByTestId("theme-button")).toBeVisible()
+  await expect(
+    page.getByRole("banner").getByTestId("theme-button"),
+  ).toBeVisible()
 })
 
 test("User can switch between theme modes", async ({ page }) => {
@@ -224,34 +226,14 @@ test("User can switch between theme modes", async ({ page }) => {
 
 test("Selected mode is preserved across sessions", async ({ page }) => {
   await page.goto("/settings")
-
+  // Not the default, so it is only still light if the choice was kept
+  await expect(page.locator("html")).toHaveClass("dark")
   await page.getByTestId("theme-button").click()
-  if (
-    await page.evaluate(() =>
-      document.documentElement.classList.contains("dark"),
-    )
-  ) {
-    await page.getByTestId("light-mode").click()
-    await page.getByTestId("theme-button").click()
-  }
-
-  const isLightMode = await page.evaluate(() =>
-    document.documentElement.classList.contains("light"),
-  )
-  expect(isLightMode).toBe(true)
-
-  await page.getByTestId("theme-button").click()
-  await page.getByTestId("dark-mode").click()
-  let isDarkMode = await page.evaluate(() =>
-    document.documentElement.classList.contains("dark"),
-  )
-  expect(isDarkMode).toBe(true)
+  await page.getByTestId("light-mode").click()
+  await expect(page.locator("html")).toHaveClass("light")
 
   await logOutUser(page)
   await logInUser(page, firstAdministrator, firstAdministratorPassword)
 
-  isDarkMode = await page.evaluate(() =>
-    document.documentElement.classList.contains("dark"),
-  )
-  expect(isDarkMode).toBe(true)
+  await expect(page.locator("html")).toHaveClass("light")
 })

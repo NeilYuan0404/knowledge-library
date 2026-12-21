@@ -1,0 +1,185 @@
+import { expect, type Page, test } from "@playwright/test"
+import {
+  createUser,
+  createWorkspace,
+  publishDocument,
+} from "./utils/accountsApi.ts"
+import { randomEmail, randomPassword } from "./utils/random.ts"
+import { logInUser, openSignedOutPage } from "./utils/user.ts"
+
+const topBar = (page: Page) => page.getByRole("banner")
+
+const destinations = (page: Page) =>
+  topBar(page).getByRole("navigation").getByRole("link")
+
+const currentDestination = (page: Page) =>
+  topBar(page).getByRole("navigation").locator('[aria-current="page"]')
+
+const createPublisher = async () => {
+  const user = { email: randomEmail(), password: randomPassword() }
+  const { id } = await createUser(user)
+  const workspace = await createWorkspace(`Workspace ${crypto.randomUUID()}`, [
+    id,
+  ])
+  return { user, workspace }
+}
+
+test("The login page presents as Knowledge Library", async ({ browser }) => {
+  const page = await openSignedOutPage(browser)
+  await page.goto("/login")
+
+  await expect(page).toHaveTitle("Log In - Knowledge Library")
+  await expect(
+    page.getByRole("heading", { name: "Log in to Knowledge Library" }),
+  ).toBeVisible()
+  await expect(
+    page.getByText("Knowledge Library", { exact: true }),
+  ).toBeVisible()
+  await expect(page.getByLabel("Email")).toBeVisible()
+  await expect(page.getByLabel("Password", { exact: true })).toBeVisible()
+  await expect(
+    page.getByText(
+      "Forgot your password or need an account? Ask an Administrator.",
+    ),
+  ).toBeVisible()
+  await expect(page.getByText(/FastAPI/)).toHaveCount(0)
+  await expect(page.getByAltText(/FastAPI/)).toHaveCount(0)
+  await expect(page.getByRole("contentinfo")).toHaveCount(0)
+})
+
+test("An Administrator sees all five destinations in the top bar", async ({
+  page,
+}) => {
+  await page.goto("/")
+
+  await expect(destinations(page)).toHaveText([
+    "Home",
+    "Documents",
+    "Conversations",
+    "Workspaces",
+    "Users",
+  ])
+  await expect(page.getByAltText(/FastAPI/)).toHaveCount(0)
+  await expect(page.getByRole("contentinfo")).toHaveCount(0)
+
+  for (const name of ["Workspaces", "Users"]) {
+    await destinations(page).filter({ hasText: name }).click()
+    await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible()
+    await expect(currentDestination(page)).toHaveText(name)
+  }
+
+  await topBar(page).getByRole("link", { name: "Knowledge Library" }).click()
+  await expect(page).toHaveURL("/")
+  await expect(currentDestination(page)).toHaveText("Home")
+})
+
+test("A User who is not an Administrator sees only the daily destinations", async ({
+  browser,
+}) => {
+  const user = { email: randomEmail(), password: randomPassword() }
+  await createUser(user)
+  const page = await openSignedOutPage(browser)
+  await logInUser(page, user.email, user.password)
+
+  // Who they are has loaded, so an Administrator's links would be there too
+  await expect(page.getByTestId("user-menu")).toContainText(user.email)
+  await expect(destinations(page)).toHaveText([
+    "Home",
+    "Documents",
+    "Conversations",
+  ])
+})
+
+test("Reading and editing a long Document keeps the top bar in view and Documents highlighted", async ({
+  browser,
+}) => {
+  const { user, workspace } = await createPublisher()
+  const document = await publishDocument(user, {
+    workspace_id: workspace.id,
+    title: "Handbook",
+    body: Array.from({ length: 100 }, (_, i) => `Paragraph ${i + 1}.`).join(
+      "\n\n",
+    ),
+  })
+  const page = await openSignedOutPage(browser)
+  await logInUser(page, user.email, user.password)
+  await page.goto(`/documents/${document.id}`)
+
+  await expect(currentDestination(page)).toHaveText("Documents")
+  await page.getByText("Paragraph 100.").scrollIntoViewIfNeeded()
+  await expect(
+    page.getByRole("heading", { name: "Handbook" }),
+  ).not.toBeInViewport()
+  await expect(topBar(page)).toBeInViewport({ ratio: 1 })
+
+  await page.goto(`/documents/${document.id}/edit`)
+  await expect(page.getByLabel("Title")).toHaveValue("Handbook")
+  await expect(currentDestination(page)).toHaveText("Documents")
+})
+
+test("Reading a Conversation keeps the top bar in view and Conversations highlighted", async ({
+  page,
+}) => {
+  await page.goto("/conversations")
+  await expect(currentDestination(page)).toHaveText("Conversations")
+
+  const question = Array.from({ length: 80 }, (_, i) => `Line ${i + 1}`).join(
+    "\n",
+  )
+  await page.getByLabel("Question").fill(question)
+  await page.getByRole("button", { name: "Ask" }).click()
+  await page.waitForURL(/\/conversations\/.+/)
+
+  await expect(currentDestination(page)).toHaveText("Conversations")
+  await page.getByLabel("Follow-up question").scrollIntoViewIfNeeded()
+  await expect(page.getByText("Line 1\n")).toBeVisible()
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+  await expect(topBar(page)).toBeInViewport({ ratio: 1 })
+})
+
+test("On a narrow screen the same destinations are behind a menu button", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/documents")
+
+  await expect(destinations(page)).toHaveCount(0)
+  const menuButton = topBar(page).getByRole("button", { name: "Menu" })
+  await menuButton.click()
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Home",
+    "Documents",
+    "Conversations",
+    "Workspaces",
+    "Users",
+  ])
+  await expect(
+    page.getByRole("menuitem", { name: "Documents" }),
+  ).toHaveAttribute("aria-current", "page")
+
+  await page.getByRole("menuitem", { name: "Conversations" }).click()
+  await expect(page).toHaveURL("/conversations")
+  await expect(page.getByRole("menuitem")).toHaveCount(0)
+
+  // The theme control and the User menu stay in the bar
+  await expect(topBar(page).getByTestId("theme-button")).toBeInViewport()
+  await topBar(page).getByTestId("user-menu").click()
+  await page.getByRole("menuitem", { name: "User Settings" }).click()
+  await expect(page).toHaveURL("/settings")
+})
+
+test("The library opens in the dark theme, whatever the system prefers", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    colorScheme: "light",
+    storageState: { cookies: [], origins: [] },
+  })
+  const page = await context.newPage()
+  await page.goto("/login")
+  await expect(page.locator("html")).toHaveClass("dark")
+
+  await page.getByTestId("theme-button").click()
+  await page.getByRole("menuitem", { name: "System" }).click()
+  await expect(page.locator("html")).toHaveClass("light")
+})

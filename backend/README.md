@@ -1,4 +1,4 @@
-# FastAPI Project - Backend
+# Knowledge Library - Backend
 
 ## Requirements
 

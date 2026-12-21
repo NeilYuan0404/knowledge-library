@@ -1,4 +1,4 @@
-# FastAPI Project - Development
+# Knowledge Library - Development
 
 ## Local Development
 

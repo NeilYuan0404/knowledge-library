@@ -9,11 +9,11 @@ import useAuth from "@/hooks/useAuth"
 import { useMyWorkspaces } from "@/hooks/useMyWorkspaces"
 
 export const Route = createFileRoute("/_layout/")({
-  component: Dashboard,
+  component: Home,
   head: () => ({
     meta: [
       {
-        title: "Dashboard - Knowledge Library",
+        title: "Home - Knowledge Library",
       },
     ],
   }),
@@ -115,7 +115,7 @@ function RecentDocuments() {
   )
 }
 
-function Dashboard() {
+function Home() {
   const { user: currentUser } = useAuth()
 
   return (

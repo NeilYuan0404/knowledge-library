@@ -175,7 +175,6 @@ The library path is implemented: accounts, Workspaces, Documents, permission-awa
 
 Still open:
 
-- The UI still carries Full Stack FastAPI Template branding and layout.
 - Production sign-off for the ADR OpenAI endpoint, a real corpus reindex, and `ANSWER_MIN_SIMILARITY` on that corpus is unfinished. Local runs have used an OpenAI-compatible host.
 
 ## License

@@ -118,7 +118,7 @@ test("Next User to log in does not see the previous User's data", async ({
   await submitLoginForm(page, email, password)
   await page.waitForURL("/")
 
-  await expect(page.getByRole("link", { name: "Dashboard" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "Home" })).toBeVisible()
   await expect(page.getByText(firstAdministrator)).toHaveCount(0)
   await expect(page.getByRole("link", { name: "Users" })).toHaveCount(0)
 })

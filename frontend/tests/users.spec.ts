@@ -424,7 +424,7 @@ test.describe("Dismissed Administrator", () => {
       page.getByText("The User doesn't have enough privileges"),
     ).toBeVisible()
 
-    // ...and they land on the dashboard, still signed in, without the
+    // ...and they land on Home, still signed in, without the
     // Administrator pages
     await page.waitForURL("/")
     await expect(page.getByTestId("user-menu")).toContainText(email)
