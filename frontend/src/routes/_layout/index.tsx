@@ -2,8 +2,10 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 
 import { DocumentsService } from "@/client"
+import { CenteredMessage } from "@/components/Common/CenteredMessage"
 import { LoadFailed } from "@/components/Common/LoadFailed"
 import { AskQuestion } from "@/components/Conversations/AskQuestion"
+import { DocumentItem } from "@/components/Documents/DocumentItem"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useMyWorkspaces } from "@/hooks/useMyWorkspaces"
 
@@ -42,9 +44,9 @@ function MyWorkspaces() {
           ))}
         </ul>
       ) : (
-        <p className="py-6 text-center text-muted-foreground">
+        <CenteredMessage>
           You belong to no Workspace yet. An Administrator can add you to one.
-        </p>
+        </CenteredMessage>
       )}
     </section>
   )
@@ -56,7 +58,6 @@ function RecentDocuments() {
     queryFn: async () =>
       (await DocumentsService.readDocuments({ query: { skip: 0, limit: 5 } }))
         .data,
-    retry: 1,
   })
 
   return (
@@ -85,28 +86,14 @@ function RecentDocuments() {
       ) : data?.data.length ? (
         <ul className="divide-y rounded-lg border bg-card">
           {data.data.map((document) => (
-            <li
-              key={document.id}
-              className="flex flex-col px-4 py-3 break-words"
-            >
-              <Link
-                to="/documents/$documentId"
-                params={{ documentId: document.id }}
-                className="self-start max-w-full font-medium hover:text-primary hover:underline"
-              >
-                {document.title}
-              </Link>
-              <span className="text-sm text-muted-foreground">
-                {document.workspace_name} · {document.publisher}
-              </span>
-            </li>
+            <DocumentItem key={document.id} document={document} />
           ))}
         </ul>
       ) : (
-        <div className="py-6 text-center text-muted-foreground">
+        <CenteredMessage>
           <h3 className="font-medium">There are no Documents to read yet</h3>
           <p>Documents published in your Workspaces will appear here</p>
-        </div>
+        </CenteredMessage>
       )}
     </section>
   )

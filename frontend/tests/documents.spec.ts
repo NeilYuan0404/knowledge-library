@@ -56,7 +56,10 @@ test("A User publishes a Document that a colleague in the Workspace opens", asyn
   const item = colleaguePage.getByRole("listitem").filter({ hasText: title })
   await expect(item).toContainText(workspaceName)
   await expect(item).toContainText("Test User")
-  await expect(item).toContainText(/\d{1,2}\/\d{1,2}\/\d{4}/)
+  // Dated as the reader's browser writes dates
+  await expect(item).toContainText(
+    await colleaguePage.evaluate(() => new Date().toLocaleDateString()),
+  )
   await item.getByRole("link", { name: title }).click()
   await expect(
     colleaguePage.getByRole("heading", { name: "Welcome aboard" }),
@@ -280,7 +283,7 @@ test("A Document that fails to load can be tried again, unlike one not found", a
   await page.route(documentApi, (route) => route.abort())
   await page.goto(`/documents/${document.id}`)
   // The load is retried on its own before it is given up
-  await expect(failed).toBeVisible({ timeout: 15_000 })
+  await expect(failed).toBeVisible()
   await expect(page.getByText("Document not found")).toHaveCount(0)
   await page.unroute(documentApi)
   await failed.getByRole("button", { name: "Try again" }).click()
@@ -289,7 +292,7 @@ test("A Document that fails to load can be tried again, unlike one not found", a
 
   await page.route(documentApi, (route) => route.abort())
   await page.goto(`/documents/${document.id}/edit`)
-  await expect(failed).toBeVisible({ timeout: 15_000 })
+  await expect(failed).toBeVisible()
   await page.unroute(documentApi)
   await failed.getByRole("button", { name: "Try again" }).click()
   await expect(page.getByLabel("Title")).toHaveValue(title)

@@ -34,7 +34,6 @@ test("Users that fail to load can be retried", async ({ page }) => {
   await page.goto("/users")
   await expect(page.getByRole("alert")).toContainText(
     "Users could not be loaded",
-    { timeout: 15_000 },
   )
 
   await page.unrouteAll()

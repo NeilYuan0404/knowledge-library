@@ -1,4 +1,5 @@
 import {
+  ConversationsService,
   DocumentsService,
   LoginService,
   UsersService,
@@ -147,4 +148,20 @@ export const uploadDocument = async (
     body: document,
   })
   return uploaded
+}
+
+// Each question starts a Conversation of its own
+export const askQuestions = async (
+  { email, password }: { email: string; password: string },
+  questions: string[],
+) => {
+  const { data: token } = await LoginService.loginAccessToken({
+    body: { username: email, password },
+  })
+  for (const question of questions) {
+    await ConversationsService.startConversation({
+      headers: { Authorization: `Bearer ${token.access_token}` },
+      body: { question },
+    })
+  }
 }

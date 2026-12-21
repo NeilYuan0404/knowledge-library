@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form"
 import { z } from "zod"
 import type { WorkspacePublic } from "@/client"
 import { DocumentsService } from "@/client"
+import { CenteredMessage } from "@/components/Common/CenteredMessage"
 import { LoadFailed } from "@/components/Common/LoadFailed"
 import { PageHeader } from "@/components/Common/PageHeader"
 import {
@@ -53,10 +54,10 @@ function PublishDocument() {
           onRetry={() => workspaces.refetch()}
         />
       ) : !workspaces.data?.data.length ? (
-        <p className="py-12 text-center text-muted-foreground">
+        <CenteredMessage>
           You belong to no Workspace yet, so there is nowhere to publish. An
           Administrator can add you to one.
-        </p>
+        </CenteredMessage>
       ) : (
         <Tabs defaultValue="markdown">
           <TabsList>
@@ -106,7 +107,7 @@ function MarkdownForm({ workspaces }: { workspaces: WorkspacePublic[] }) {
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit((data) => publish.mutate(data))}
-        className="flex max-w-xl flex-col gap-6"
+        className="flex flex-col gap-6"
       >
         <WorkspaceField workspaces={workspaces} />
         <DocumentFields />

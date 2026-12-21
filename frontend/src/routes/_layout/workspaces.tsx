@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
 
 import { UsersService, WorkspacesService } from "@/client"
+import { CenteredMessage } from "@/components/Common/CenteredMessage"
 import { DataTable } from "@/components/Common/DataTable"
 import { LoadFailed } from "@/components/Common/LoadFailed"
 import { PageHeader } from "@/components/Common/PageHeader"
@@ -60,9 +61,9 @@ function WorkspacesTable() {
   }
   if (workspaces.data.length === 0) {
     return (
-      <p className="text-muted-foreground py-12 text-center">
+      <CenteredMessage>
         There are no Workspaces yet. Add one to start organizing the library.
-      </p>
+      </CenteredMessage>
     )
   }
   return <DataTable columns={columns} data={workspaces.data} />

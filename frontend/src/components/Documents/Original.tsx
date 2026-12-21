@@ -2,9 +2,9 @@ import { useMutation } from "@tanstack/react-query"
 import { Download, FileText } from "lucide-react"
 
 import { type DocumentOriginal, DocumentsService } from "@/client"
-import { isNotFound } from "@/components/Documents/useDocument"
 import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
+import { isNotFound } from "@/utils/isNotFound"
 
 function describeSize(bytes: number) {
   if (bytes < 1024) return `${bytes} bytes`

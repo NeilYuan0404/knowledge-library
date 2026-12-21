@@ -1,14 +1,16 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
-import { ArrowLeft, Pencil, SearchX, Trash2 } from "lucide-react"
+import { Pencil, SearchX, Trash2 } from "lucide-react"
 import { useState } from "react"
 
 import { type DocumentPublic, DocumentsService } from "@/client"
+import { BackLink } from "@/components/Common/BackLink"
+import { CenteredMessage } from "@/components/Common/CenteredMessage"
 import { LoadFailed } from "@/components/Common/LoadFailed"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { Markdown } from "@/components/Documents/Markdown"
 import { Original } from "@/components/Documents/Original"
-import { isNotFound, useDocument } from "@/components/Documents/useDocument"
+import { useDocument } from "@/components/Documents/useDocument"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -24,6 +26,7 @@ import { LoadingButton } from "@/components/ui/loading-button"
 import { Skeleton } from "@/components/ui/skeleton"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
+import { isNotFound } from "@/utils/isNotFound"
 
 export const Route = createFileRoute("/_layout/documents/$documentId")({
   component: DocumentPage,
@@ -38,19 +41,13 @@ function DocumentPage() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-8">
-      <Link
-        to="/documents"
-        className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-primary hover:underline"
-      >
-        <ArrowLeft className="size-4" />
-        Documents
-      </Link>
+      <BackLink to="/documents">Documents</BackLink>
       {error && isNotFound(error) ? (
         // The same whether it never existed, was deleted, or is unreadable
-        <p className="py-12 text-center text-muted-foreground">
+        <CenteredMessage>
           Document not found. It may have been deleted, or you can no longer
           read it.
-        </p>
+        </CenteredMessage>
       ) : error && !document ? (
         <LoadFailed
           message="The Document could not be loaded."

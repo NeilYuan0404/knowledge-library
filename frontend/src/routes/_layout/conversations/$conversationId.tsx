@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { AxiosError } from "axios"
 import { FileText } from "lucide-react"
 
 import { type ConversationMessagePublic, ConversationsService } from "@/client"
+import { CenteredMessage } from "@/components/Common/CenteredMessage"
 import { LoadFailed } from "@/components/Common/LoadFailed"
 import { PageHeader } from "@/components/Common/PageHeader"
 import {
@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
+import { isNotFound } from "@/utils/isNotFound"
 
 export const Route = createFileRoute("/_layout/conversations/$conversationId")({
   component: ConversationPage,
@@ -21,9 +22,6 @@ export const Route = createFileRoute("/_layout/conversations/$conversationId")({
     meta: [{ title: "Conversation - Knowledge Library" }],
   }),
 })
-
-const isNotFound = (error: Error) =>
-  error instanceof AxiosError && error.response?.status === 404
 
 function ConversationPage() {
   const { conversationId } = Route.useParams()
@@ -41,8 +39,6 @@ function ConversationPage() {
           path: { conversation_id: conversationId },
         })
       ).data,
-    // Someone else's Conversation answers 404 every time
-    retry: (failureCount, error) => !isNotFound(error) && failureCount < 3,
   })
   const followUp = useMutation({
     mutationFn: (data: QuestionData) =>
@@ -67,9 +63,7 @@ function ConversationPage() {
         }
       />
       {error && isNotFound(error) ? (
-        <p className="py-12 text-center text-muted-foreground">
-          Conversation not found
-        </p>
+        <CenteredMessage>Conversation not found</CenteredMessage>
       ) : conversation ? (
         <>
           <ol className="flex flex-col gap-4">

@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test"
+import { expect, type Page, test } from "@playwright/test"
 import {
+  askQuestions,
   createUser,
   createWorkspace,
   publishDocument,
@@ -11,6 +12,14 @@ import { logInUser, openSignedOutPage } from "./utils/user"
 // A word no other Document in the library contains, so a question matches
 // only the Documents written around it
 const uniqueWord = () => `w${Math.random().toString(36).slice(2)}`
+
+// Home has a Question field too, so wait until it is gone
+const openConversations = async (page: Page) => {
+  await page.getByRole("link", { name: "Conversations" }).click()
+  await expect(
+    page.getByRole("heading", { name: "Your Conversations" }),
+  ).toBeVisible()
+}
 
 test("A User asks a question and follows the citation to its Document", async ({
   browser,
@@ -44,11 +53,7 @@ test("A User asks a question and follows the citation to its Document", async ({
 
   const page = await openSignedOutPage(browser)
   await logInUser(page, user.email, user.password)
-  await page.getByRole("link", { name: "Conversations" }).click()
-  // Home has a Question field too, so wait until it is gone
-  await expect(
-    page.getByRole("heading", { name: "Your Conversations" }),
-  ).toBeVisible()
+  await openConversations(page)
   await page.getByLabel("Question").fill(`How many ${word} days off?`)
   await page.getByRole("button", { name: "Ask" }).click()
 
@@ -110,11 +115,7 @@ test("A User reopens a Conversation, asks a follow-up, and finds a lost Document
 
   const page = await openSignedOutPage(browser)
   await logInUser(page, user.email, user.password)
-  await page.getByRole("link", { name: "Conversations" }).click()
-  // Home has a Question field too, so wait until it is gone
-  await expect(
-    page.getByRole("heading", { name: "Your Conversations" }),
-  ).toBeVisible()
+  await openConversations(page)
   await page.getByLabel("Question").fill(`How many ${word} days off?`)
   await page.getByRole("button", { name: "Ask" }).click()
   await expect(page.getByRole("region", { name: "Answer" })).toBeVisible()
@@ -162,7 +163,7 @@ test("A Conversation that fails to load can be tried again", async ({
   // Shown only once the automatic retries are spent
   await expect(
     page.getByText("The Conversation could not be loaded."),
-  ).toBeVisible({ timeout: 15_000 })
+  ).toBeVisible()
   await page.unroute(conversationApi)
   await page.getByRole("button", { name: "Try again" }).click()
 
@@ -185,7 +186,7 @@ test("A list of Conversations that fails to load leaves asking possible and can 
   // Shown only once the automatic retries are spent
   await expect(
     page.getByText("Your Conversations could not be loaded."),
-  ).toBeVisible({ timeout: 15_000 })
+  ).toBeVisible()
   await expect(page.getByLabel("Question")).toBeVisible()
   await expect(page.getByText("You have not asked anything yet.")).toHaveCount(
     0,
@@ -196,6 +197,40 @@ test("A list of Conversations that fails to load leaves asking possible and can 
   await page.getByRole("button", { name: "Try again" }).click()
   await expect(page.getByRole("link", { name: question })).toBeVisible()
   await expect(page.getByLabel("Question")).toHaveValue("Not asked yet")
+})
+
+test("A User loads Conversations past the first hundred, retrying what fails", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000)
+  const user = { email: randomEmail(), password: randomPassword() }
+  await createUser(user)
+  await askQuestions(
+    user,
+    Array.from({ length: 101 }, (_, index) => `Paged ${index}?`),
+  )
+
+  const page = await openSignedOutPage(browser)
+  await logInUser(page, user.email, user.password)
+  await openConversations(page)
+  const titles = page.getByRole("listitem").getByRole("link", { name: "Paged" })
+  await expect(titles).toHaveCount(100)
+
+  // A later page that fails keeps the Conversations already loaded
+  const conversationsApi = "**/api/v1/conversations/?*"
+  await page.route(conversationsApi, (route) => route.abort())
+  const more = page.getByRole("button", { name: "Show more Conversations" })
+  await more.click()
+  const moreFailed = page
+    .getByRole("alert")
+    .filter({ hasText: "More Conversations could not be loaded." })
+  await expect(moreFailed).toBeVisible()
+  await expect(titles).toHaveCount(100)
+
+  await page.unroute(conversationsApi)
+  await moreFailed.getByRole("button", { name: "Try again" }).click()
+  await expect(titles).toHaveCount(101)
+  await expect(more).toHaveCount(0)
 })
 
 test("An answer is plain text, and New question returns to Conversations", async ({
@@ -213,11 +248,7 @@ test("An answer is plain text, and New question returns to Conversations", async
 
   const page = await openSignedOutPage(browser)
   await logInUser(page, user.email, user.password)
-  await page.getByRole("link", { name: "Conversations" }).click()
-  // Home has a Question field too, so wait until it is gone
-  await expect(
-    page.getByRole("heading", { name: "Your Conversations" }),
-  ).toBeVisible()
+  await openConversations(page)
   await page.getByLabel("Question").fill(`How many ${word} days off?`)
   await page.getByRole("button", { name: "Ask" }).click()
 

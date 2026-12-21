@@ -13,6 +13,7 @@ import { ThemeProvider } from "./components/theme-provider"
 import { Toaster } from "./components/ui/sonner"
 import "./index.css"
 import { routeTree } from "./routeTree.gen"
+import { isNotFound } from "./utils/isNotFound"
 
 client.setConfig({
   baseURL: import.meta.env.VITE_API_URL ?? "",
@@ -46,6 +47,13 @@ const handleForbidden = (error: Error) => {
   }
 }
 const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // Once is enough for a passing failure, before the User is offered a
+      // retry of their own. What is not found stays so.
+      retry: (failureCount, error) => !isNotFound(error) && failureCount < 1,
+    },
+  },
   queryCache: new QueryCache({ onError: handleForbidden }),
   mutationCache: new MutationCache({ onError: handleForbidden }),
 })

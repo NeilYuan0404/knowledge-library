@@ -17,6 +17,5 @@ export function useMyWorkspaces() {
   return useQuery({
     queryKey: ["workspaces", "mine"],
     queryFn: readMyWorkspaces,
-    retry: 1,
   })
 }

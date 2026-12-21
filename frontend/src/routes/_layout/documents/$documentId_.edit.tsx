@@ -1,11 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
-import { ArrowLeft } from "lucide-react"
 import { useForm } from "react-hook-form"
 import type { z } from "zod"
 
 import { type DocumentPublic, DocumentsService } from "@/client"
+import { BackLink } from "@/components/Common/BackLink"
+import { CenteredMessage } from "@/components/Common/CenteredMessage"
 import { LoadFailed } from "@/components/Common/LoadFailed"
 import { PageHeader } from "@/components/Common/PageHeader"
 import {
@@ -13,13 +14,14 @@ import {
   documentFieldsSchema,
 } from "@/components/Documents/DocumentFields"
 import { EditUploadForm } from "@/components/Documents/EditUploadForm"
-import { isNotFound, useDocument } from "@/components/Documents/useDocument"
+import { useDocument } from "@/components/Documents/useDocument"
 import { Button } from "@/components/ui/button"
 import { Form } from "@/components/ui/form"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { Skeleton } from "@/components/ui/skeleton"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
+import { isNotFound } from "@/utils/isNotFound"
 
 export const Route = createFileRoute("/_layout/documents/$documentId_/edit")({
   component: EditDocumentPage,
@@ -34,19 +36,12 @@ function EditDocumentPage() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-8">
-      <Link
-        to="/documents/$documentId"
-        params={{ documentId }}
-        className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-primary hover:underline"
-      >
-        <ArrowLeft className="size-4" />
+      <BackLink to="/documents/$documentId" params={{ documentId }}>
         Back to the Document
-      </Link>
+      </BackLink>
       <PageHeader title="Edit Document" />
       {error && isNotFound(error) ? (
-        <p className="py-12 text-center text-muted-foreground">
-          Document not found
-        </p>
+        <CenteredMessage>Document not found</CenteredMessage>
       ) : error && !document ? (
         <LoadFailed
           message="The Document could not be loaded."
@@ -55,9 +50,9 @@ function EditDocumentPage() {
       ) : !document ? (
         <Skeleton className="h-64 w-full" />
       ) : !document.can_change ? (
-        <p className="py-12 text-center text-muted-foreground">
+        <CenteredMessage>
           Only its publisher or an Administrator can edit this Document.
-        </p>
+        </CenteredMessage>
       ) : document.original ? (
         // An upload is retitled or replaced, never edited in place
         <EditUploadForm document={document} original={document.original} />
@@ -111,7 +106,7 @@ function EditDocumentForm({
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit((data) => change.mutate(data))}
-        className="flex max-w-xl flex-col gap-6"
+        className="flex flex-col gap-6"
       >
         <p className="text-sm text-muted-foreground">
           In <span className="text-foreground">{document.workspace_name}</span>,
