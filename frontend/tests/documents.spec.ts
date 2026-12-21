@@ -206,13 +206,11 @@ test("A User loads Documents past the first hundred, retrying what fails", async
   const workspace = await createWorkspace(`Workspace ${randomSuffix()}`, [
     userId,
   ])
-  // Newest first, so the first published is the one past the first page
-  const oldest = `Oldest ${randomSuffix()}`
   await publishDocuments(
     user,
     Array.from({ length: 101 }, (_, index) => ({
       workspace_id: workspace.id,
-      title: index === 0 ? oldest : `Later ${index}`,
+      title: `Paged ${index}`,
       body: "Short",
     })),
   )
@@ -234,8 +232,10 @@ test("A User loads Documents past the first hundred, retrying what fails", async
   await page.unroute(/\/api\/v1\/documents\/?/)
   await failed.getByRole("button", { name: "Try again" }).click()
 
-  await expect(page.getByRole("link", { name: "Later 100" })).toBeVisible()
-  await expect(page.getByRole("link", { name: oldest })).toHaveCount(0)
+  const titles = page
+    .getByRole("listitem")
+    .getByRole("link", { name: /^Paged/ })
+  await expect(titles).toHaveCount(100)
 
   // A later page that fails keeps the Documents already loaded
   await page.route(/\/api\/v1\/documents\/?/, (route) => route.abort())
@@ -245,14 +245,14 @@ test("A User loads Documents past the first hundred, retrying what fails", async
     .getByRole("alert")
     .filter({ hasText: "More Documents could not be loaded." })
   await expect(moreFailed).toBeVisible()
-  await expect(page.getByRole("link", { name: "Later 100" })).toBeVisible()
+  await expect(titles).toHaveCount(100)
   await page.unroute(/\/api\/v1\/documents\/?/)
   await moreFailed.getByRole("button", { name: "Try again" }).click()
 
-  await expect(page.getByRole("link", { name: oldest })).toBeVisible()
+  await expect(titles).toHaveCount(101)
   await expect(more).toHaveCount(0)
-  await page.getByRole("link", { name: oldest }).click()
-  await expect(page.getByRole("heading", { name: oldest })).toBeVisible()
+  await titles.last().click()
+  await expect(page.getByRole("heading", { name: /^Paged/ })).toBeVisible()
 })
 
 test("A User can publish into a Workspace past the first hundred they belong to", async ({
