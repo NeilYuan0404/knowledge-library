@@ -12,15 +12,21 @@ client.setConfig({
 })
 
 // Accounts only exist because an Administrator created them, so tests create
-// theirs the same way.
+// theirs the same way. One token is enough for a whole file: each extra login
+// holds a database connection while the password is checked.
+let administratorToken: string | undefined
+
 const administratorHeaders = async () => {
-  const { data: token } = await LoginService.loginAccessToken({
-    body: {
-      username: firstAdministrator,
-      password: firstAdministratorPassword,
-    },
-  })
-  return { Authorization: `Bearer ${token.access_token}` }
+  if (!administratorToken) {
+    const { data: token } = await LoginService.loginAccessToken({
+      body: {
+        username: firstAdministrator,
+        password: firstAdministratorPassword,
+      },
+    })
+    administratorToken = token.access_token
+  }
+  return { Authorization: `Bearer ${administratorToken}` }
 }
 
 export const createEmployee = async ({
@@ -56,6 +62,25 @@ export const changeEmployee = async (
     path: { employee_id: employeeId },
     body: change,
   })
+}
+
+// Enough later records to push `keep` past the first API page of 100.
+export const createEmployeesPastFirstPage = async (keep: {
+  email: string
+  password: string
+}) => {
+  const employee = await createEmployee(keep)
+  const extras = 100
+  const padded = []
+  for (let i = 0; i < extras; i++) {
+    padded.push(
+      await createEmployee({
+        email: `pad-${crypto.randomUUID()}@example.com`,
+        password: keep.password,
+      }),
+    )
+  }
+  return { employee, padded }
 }
 
 // Workspaces are an Administrator's to create and fill, so tests do it the

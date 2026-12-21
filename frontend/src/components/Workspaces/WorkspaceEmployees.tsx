@@ -27,6 +27,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
+import { readAllPages } from "@/utils/readAllPages"
 
 interface WorkspaceEmployeesProps {
   workspace: WorkspacePublic
@@ -51,20 +52,25 @@ const WorkspaceEmployees = ({
 
   const inWorkspace = useQuery({
     queryKey: inWorkspaceKey,
-    queryFn: async () =>
-      (
-        await WorkspacesService.readWorkspaceEmployees({
+    queryFn: () =>
+      readAllPages(async (skip, limit) => {
+        const { data: page } = await WorkspacesService.readWorkspaceEmployees({
           path: { workspace_id: workspace.id },
-          query: { skip: 0, limit: 100 },
+          query: { skip, limit },
         })
-      ).data,
+        return page
+      }),
     enabled: open,
   })
   const employees = useQuery({
     queryKey: ["employees"],
-    queryFn: async () =>
-      (await EmployeesService.readEmployees({ query: { skip: 0, limit: 100 } }))
-        .data,
+    queryFn: () =>
+      readAllPages(async (skip, limit) => {
+        const { data: page } = await EmployeesService.readEmployees({
+          query: { skip, limit },
+        })
+        return page
+      }),
     enabled: open,
   })
 

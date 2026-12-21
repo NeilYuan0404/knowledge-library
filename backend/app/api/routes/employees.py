@@ -40,7 +40,7 @@ def read_employees(session: SessionDep, skip: int = 0, limit: int = 100) -> Any:
 
     statement = (
         select(Employee)
-        .order_by(col(Employee.created_at).desc())
+        .order_by(col(Employee.created_at).desc(), col(Employee.id))
         .offset(skip)
         .limit(limit)
     )

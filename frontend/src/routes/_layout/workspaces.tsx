@@ -7,15 +7,17 @@ import { DataTable } from "@/components/Common/DataTable"
 import { Skeleton } from "@/components/ui/skeleton"
 import AddWorkspace from "@/components/Workspaces/AddWorkspace"
 import { columns } from "@/components/Workspaces/columns"
+import { readAllPages } from "@/utils/readAllPages"
 
 function getWorkspacesQueryOptions() {
   return {
-    queryFn: async () =>
-      (
-        await WorkspacesService.readWorkspaces({
-          query: { skip: 0, limit: 100 },
+    queryFn: () =>
+      readAllPages(async (skip, limit) => {
+        const { data: page } = await WorkspacesService.readWorkspaces({
+          query: { skip, limit },
         })
-      ).data,
+        return page
+      }),
     queryKey: ["workspaces"],
   }
 }

@@ -1,6 +1,10 @@
 import { expect, type Page, test } from "@playwright/test"
 import { firstAdministrator, firstAdministratorPassword } from "./config.ts"
-import { changeEmployee, createEmployee } from "./utils/accountsApi"
+import {
+  changeEmployee,
+  createEmployee,
+  createEmployeesPastFirstPage,
+} from "./utils/accountsApi"
 import {
   logInEmployee,
   openPageUntilSignedOut,
@@ -8,6 +12,7 @@ import {
   submitLoginForm,
 } from "./utils/employee"
 import { randomEmail, randomPassword } from "./utils/random"
+import { findRowOnAnyTablePage } from "./utils/table"
 
 test("Employees page is accessible and shows correct title", async ({
   page,
@@ -22,6 +27,27 @@ test("Employees page is accessible and shows correct title", async ({
 test("Add Employee button is visible", async ({ page }) => {
   await page.goto("/employees")
   await expect(page.getByRole("button", { name: "Add Employee" })).toBeVisible()
+})
+
+test("An Administrator can open an Employee past the first 100", async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const email = randomEmail()
+  await createEmployeesPastFirstPage({
+    email,
+    password: randomPassword(),
+  })
+  await page.goto("/employees")
+  await findRowOnAnyTablePage(page, email)
+  await page
+    .getByRole("row")
+    .filter({ hasText: email })
+    .getByRole("button", { name: "Employee actions" })
+    .click()
+  await expect(
+    page.getByRole("menuitem", { name: "Disable Employee" }),
+  ).toBeVisible()
 })
 
 test.describe("Employee management", () => {
@@ -45,8 +71,7 @@ test.describe("Employee management", () => {
 
     await expect(page.getByRole("dialog")).not.toBeVisible()
 
-    const employeeRow = page.getByRole("row").filter({ hasText: email })
-    await expect(employeeRow).toBeVisible()
+    await findRowOnAnyTablePage(page, email)
   })
 
   test("A created Employee can sign in with the initial password", async ({
@@ -91,6 +116,7 @@ test.describe("Employee management", () => {
 
     await expect(page.getByRole("dialog")).not.toBeVisible()
 
+    await findRowOnAnyTablePage(page, email)
     const employeeRow = page.getByRole("row").filter({ hasText: email })
     await expect(employeeRow.getByText("Administrator")).toBeVisible()
   })
@@ -113,6 +139,7 @@ test.describe("Employee management", () => {
     await expect(page.getByText("Employee created successfully")).toBeVisible()
     await expect(page.getByRole("dialog")).not.toBeVisible()
 
+    await findRowOnAnyTablePage(page, email)
     const employeeRow = page.getByRole("row").filter({ hasText: email })
     await employeeRow.getByRole("button").click()
 
@@ -132,6 +159,7 @@ test.describe("Employee management", () => {
     await createEmployee({ email, password: oldPassword })
 
     await page.goto("/employees")
+    await findRowOnAnyTablePage(page, email)
     const employeeRow = page.getByRole("row").filter({ hasText: email })
     await employeeRow.getByRole("button").click()
     await page.getByRole("menuitem", { name: "Edit Employee" }).click()
@@ -154,6 +182,7 @@ test.describe("Employee management", () => {
     await createEmployee({ email, password: randomPassword() })
 
     await page.goto("/employees")
+    await findRowOnAnyTablePage(page, email)
     const employeeRow = page.getByRole("row").filter({ hasText: email })
     await employeeRow.getByRole("button").click()
 
@@ -241,17 +270,8 @@ test.describe("Employees page access control", () => {
   })
 })
 
-// Other workers keep creating Employees, and the table lists the newest
-// first, so after a refetch a row can slip off a 10-row first page.
-const openEmployeesShowingFiftyRows = async (page: Page) => {
-  await page.goto("/employees")
-  // The list fits on one page until other workers add Employees, and the
-  // rows-per-page control stays available either way.
-  await page.getByRole("combobox", { name: "Rows per page" }).click()
-  await page.getByRole("option", { name: "50", exact: true }).click()
-}
-
 const openActions = async (page: Page, email: string) => {
+  await findRowOnAnyTablePage(page, email)
   await page
     .getByRole("row")
     .filter({ hasText: email })
@@ -264,7 +284,8 @@ test.describe("Disabling, re-enabling, appointing and dismissing", () => {
     const email = randomEmail()
     const password = randomPassword()
     await createEmployee({ email, password })
-    await openEmployeesShowingFiftyRows(page)
+    await page.goto("/employees")
+    await findRowOnAnyTablePage(page, email)
     const row = page.getByRole("row").filter({ hasText: email })
 
     await openActions(page, email)
@@ -291,7 +312,8 @@ test.describe("Disabling, re-enabling, appointing and dismissing", () => {
   }) => {
     const email = randomEmail()
     await createEmployee({ email, password: randomPassword() })
-    await openEmployeesShowingFiftyRows(page)
+    await page.goto("/employees")
+    await findRowOnAnyTablePage(page, email)
     const row = page.getByRole("row").filter({ hasText: email })
 
     await openActions(page, email)
@@ -329,7 +351,7 @@ test.describe("Disabling, re-enabling, appointing and dismissing", () => {
         },
       })
     })
-    await openEmployeesShowingFiftyRows(page)
+    await page.goto("/employees")
 
     await openActions(page, email)
     await page.getByRole("menuitem", { name: "Disable Employee" }).click()
@@ -347,6 +369,7 @@ test.describe("Disabling, re-enabling, appointing and dismissing", () => {
     const page = await openSignedOutPage(browser)
     await logInEmployee(page, email, password)
     await page.goto("/employees")
+    await findRowOnAnyTablePage(page, email)
 
     const ownRow = page.getByRole("row").filter({ hasText: email })
     await expect(ownRow.getByText("You")).toBeVisible()
@@ -393,12 +416,17 @@ test.describe("Dismissed Administrator", () => {
     const other = randomEmail()
     await createEmployee({ email: other, password: randomPassword() })
     await logInEmployee(page, email, password)
-    await openEmployeesShowingFiftyRows(page)
+    await page.goto("/employees")
+    await findRowOnAnyTablePage(page, other)
 
     await changeEmployee(administrator.id, { is_administrator: false })
 
     // An action from the page they still have open is refused...
-    await openActions(page, other)
+    await page
+      .getByRole("row")
+      .filter({ hasText: other })
+      .getByRole("button", { name: "Employee actions" })
+      .click()
     await page.getByRole("menuitem", { name: "Disable Employee" }).click()
     await expect(
       page.getByText("The Employee doesn't have enough privileges"),
