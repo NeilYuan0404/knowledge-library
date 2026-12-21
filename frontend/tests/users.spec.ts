@@ -281,7 +281,8 @@ test("A change to a User leaves the Administrator on the page of the list they w
   await page.getByRole("menuitem", { name: "Disable User" }).click()
   await expect(page.getByText("User disabled")).toBeVisible()
   await expect(showing).not.toHaveText(before)
-  await expect(showing).toContainText(before.split(" of ")[0])
+  // Only where the page starts: other tests add Users too, which can fill it
+  await expect(showing).toContainText(`${before.split(" to ")[0]} to `)
 })
 
 const listedUser = (name: string) => ({
