@@ -138,3 +138,87 @@ test("A User reopens a Conversation, asks a follow-up, and finds a lost Document
     page.getByText("It may have been deleted, or you can no longer read it."),
   ).toBeVisible()
 })
+
+test("A Conversation that fails to load can be tried again", async ({
+  page,
+}) => {
+  await page.goto("/conversations")
+  await page.getByLabel("Question").fill("Will this load again?")
+  await page.getByRole("button", { name: "Ask" }).click()
+  await expect(page.getByRole("region", { name: "Answer" })).toBeVisible()
+
+  const conversationApi = "**/api/v1/conversations/*"
+  await page.route(conversationApi, (route) => route.abort())
+  await page.reload()
+
+  // Shown only once the automatic retries are spent
+  await expect(
+    page.getByText("The Conversation could not be loaded."),
+  ).toBeVisible({ timeout: 15_000 })
+  await page.unroute(conversationApi)
+  await page.getByRole("button", { name: "Try again" }).click()
+
+  await expect(page.getByRole("region", { name: "Answer" })).toBeVisible()
+})
+
+test("A list of Conversations that fails to load leaves asking possible and can be tried again", async ({
+  page,
+}) => {
+  const question = `Is ${uniqueWord()} listed?`
+  await page.goto("/conversations")
+  await page.getByLabel("Question").fill(question)
+  await page.getByRole("button", { name: "Ask" }).click()
+  await expect(page.getByRole("region", { name: "Answer" })).toBeVisible()
+
+  const conversationsApi = "**/api/v1/conversations/?*"
+  await page.route(conversationsApi, (route) => route.abort())
+  await page.goto("/conversations")
+
+  // Shown only once the automatic retries are spent
+  await expect(
+    page.getByText("Your Conversations could not be loaded."),
+  ).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByLabel("Question")).toBeVisible()
+  await expect(page.getByText("You have not asked anything yet.")).toHaveCount(
+    0,
+  )
+
+  await page.unroute(conversationsApi)
+  await page.getByLabel("Question").fill("Not asked yet")
+  await page.getByRole("button", { name: "Try again" }).click()
+  await expect(page.getByRole("link", { name: question })).toBeVisible()
+  await expect(page.getByLabel("Question")).toHaveValue("Not asked yet")
+})
+
+test("An answer is plain text, and New question returns to Conversations", async ({
+  browser,
+}) => {
+  const user = { email: randomEmail(), password: randomPassword() }
+  const { id: userId } = await createUser(user)
+  const workspace = await createWorkspace(`Workspace ${uniqueWord()}`, [userId])
+  const word = uniqueWord()
+  await publishDocument(user, {
+    workspace_id: workspace.id,
+    title: "Holidays",
+    body: `Everyone gets **${word}** days off, <b>paid</b>.`,
+  })
+
+  const page = await openSignedOutPage(browser)
+  await logInUser(page, user.email, user.password)
+  await page.getByRole("link", { name: "Conversations" }).click()
+  await page.getByLabel("Question").fill(`How many ${word} days off?`)
+  await page.getByRole("button", { name: "Ask" }).click()
+
+  await expect(
+    page.getByRole("heading", { name: `How many ${word} days off?` }),
+  ).toBeVisible()
+  await expect(page.getByRole("region", { name: "Answer" })).toContainText(
+    `Everyone gets **${word}** days off, <b>paid</b>.`,
+  )
+
+  await page.getByRole("link", { name: "New question" }).click()
+  await expect(page).toHaveURL("/conversations")
+  await expect(
+    page.getByRole("heading", { name: "Ask a question" }),
+  ).toBeVisible()
+})
