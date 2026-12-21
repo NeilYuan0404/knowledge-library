@@ -7,8 +7,8 @@ from sqlmodel import Session, delete
 from app.core.config import settings
 from app.core.db import engine, init_db
 from app.main import app
-from app.models import Document, Employee, Workspace
-from tests.utils.employee import authentication_token_from_email
+from app.models import Document, User, Workspace
+from tests.utils.user import authentication_token_from_email
 from tests.utils.utils import get_administrator_token_headers
 
 
@@ -21,7 +21,7 @@ def db() -> Generator[Session]:
         # memberships go with either side through ON DELETE CASCADE
         session.execute(delete(Document))
         session.execute(delete(Workspace))
-        session.execute(delete(Employee))
+        session.execute(delete(User))
         session.commit()
 
 

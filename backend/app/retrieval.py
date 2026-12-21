@@ -21,7 +21,7 @@ from sqlmodel import Session, col
 
 from app import documents, indexing
 from app.embeddings import EmbeddingFailed, EmbeddingProvider
-from app.models import Document, DocumentChunk, Employee
+from app.models import Document, DocumentChunk, User
 
 
 @dataclass(frozen=True)
@@ -47,7 +47,7 @@ def embed_question(question: str, *, embedder: EmbeddingProvider) -> list[float]
 def retrieve(
     session: Session,
     *,
-    reader: Employee,
+    reader: User,
     question_embedding: Sequence[float],
     embedder: EmbeddingProvider,
     min_similarity: float,

@@ -2,10 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Full Stack FastAPI Project</title>
-    <link rel="icon" type="image/x-icon" href="/assets/images/favicon.png" />
+    <title>Knowledge Library</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg" />
+    <script>
+      // Before the first paint, so a page load never flashes the other theme.
+      // ThemeProvider owns the theme from there; keep its key and default.
+      const theme = localStorage.getItem("vite-ui-theme") || "dark"
+      const systemTheme = matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light"
+      document.documentElement.classList.add(
+        theme === "system" ? systemTheme : theme,
+      )
+    </script>
   </head>
   <body>
     <div id="root"></div>

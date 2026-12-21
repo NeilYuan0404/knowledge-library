@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from app import documents, employees
+from app import documents, users
 from app.api.errors import REFUSALS, refused
 
 
@@ -13,33 +13,33 @@ from app.api.errors import REFUSALS, refused
     ("refusal", "status_code", "detail"),
     [
         (
-            employees.EmployeeNotFound(),
+            users.UserNotFound(),
             404,
-            "The Employee with this id does not exist in the system",
+            "The User with this id does not exist in the system",
         ),
         (
-            employees.AdministratorCannotDismissThemself(),
+            users.AdministratorCannotDismissThemself(),
             400,
             "An Administrator cannot dismiss themself",
         ),
         (
-            employees.AdministratorCannotDisableThemself(),
+            users.AdministratorCannotDisableThemself(),
             400,
             "An Administrator cannot disable themself",
         ),
         (
-            employees.LastAdministrator(),
+            users.LastAdministrator(),
             400,
             "The last Administrator cannot be dismissed or disabled",
         ),
         # 401 rather than 403: the sender's session is over, so the UI signs out
-        (employees.SenderDisabled(), 401, "Inactive Employee"),
+        (users.SenderDisabled(), 401, "Inactive User"),
         (
-            employees.SenderNotAdministrator(),
+            users.SenderNotAdministrator(),
             403,
-            "The Employee doesn't have enough privileges",
+            "The User doesn't have enough privileges",
         ),
-        (employees.EmailTaken(), 409, "Employee with this email already exists"),
+        (users.EmailTaken(), 409, "User with this email already exists"),
         # 400 rather than 403, which would send an Administrator off their page
         (
             documents.NotInWorkspace(),

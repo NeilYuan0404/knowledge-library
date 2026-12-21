@@ -15,26 +15,26 @@ from app.models import (
     DocumentOriginal,
     DocumentPublic,
     DocumentUpdate,
-    Employee,
-    EmployeeCreate,
+    User,
+    UserCreate,
     Workspace,
     WorkspaceMembership,
 )
-from tests.utils.employee import (
-    add_employee,
-    create_random_employee,
+from tests.utils.uploads import DOCM, DOCX, LEGACY_DOC, PDF, XLSX
+from tests.utils.user import (
+    add_user,
+    create_random_user,
     first_administrator,
 )
-from tests.utils.uploads import DOCM, DOCX, LEGACY_DOC, PDF, XLSX
 from tests.utils.utils import random_email, random_lower_string
 
 
-def make_workspace(db: Session, *employees: Employee) -> Workspace:
+def make_workspace(db: Session, *users: User) -> Workspace:
     workspace = Workspace(name=f"Workspace {random_lower_string()}")
     db.add(workspace)
     db.flush()
-    for employee in employees:
-        db.add(WorkspaceMembership(workspace_id=workspace.id, employee_id=employee.id))
+    for user in users:
+        db.add(WorkspaceMembership(workspace_id=workspace.id, user_id=user.id))
     db.commit()
     db.refresh(workspace)
     return workspace
@@ -49,8 +49,8 @@ def markdown(workspace: Workspace, title: str = "Onboarding") -> DocumentCreate:
 def test_published_document_is_readable_at_once_by_everyone_in_the_workspace(
     db: Session,
 ) -> None:
-    publisher = create_random_employee(db)
-    colleague = create_random_employee(db)
+    publisher = create_random_user(db)
+    colleague = create_random_user(db)
     workspace = make_workspace(db, publisher, colleague)
 
     published = documents.publish_document(
@@ -65,9 +65,9 @@ def test_published_document_is_readable_at_once_by_everyone_in_the_workspace(
 
 
 def test_publisher_is_named_by_their_name_when_they_have_one(db: Session) -> None:
-    publisher = add_employee(
+    publisher = add_user(
         db,
-        EmployeeCreate(
+        UserCreate(
             email=random_email(),
             password=random_lower_string(),
             full_name="Ada Lovelace",
@@ -82,11 +82,11 @@ def test_publisher_is_named_by_their_name_when_they_have_one(db: Session) -> Non
     assert published.publisher == "Ada Lovelace"
 
 
-def test_employee_outside_the_workspace_cannot_read_it_as_if_it_does_not_exist(
+def test_user_outside_the_workspace_cannot_read_it_as_if_it_does_not_exist(
     db: Session,
 ) -> None:
-    publisher = create_random_employee(db)
-    outsider = create_random_employee(db)
+    publisher = create_random_user(db)
+    outsider = create_random_user(db)
     workspace = make_workspace(db, publisher)
     published = documents.publish_document(
         db, publisher=publisher, document_in=markdown(workspace)
@@ -99,7 +99,7 @@ def test_employee_outside_the_workspace_cannot_read_it_as_if_it_does_not_exist(
 def test_administrator_reads_any_document_without_belonging_to_its_workspace(
     db: Session,
 ) -> None:
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     workspace = make_workspace(db, publisher)
     published = documents.publish_document(
         db, publisher=publisher, document_in=markdown(workspace)
@@ -114,8 +114,8 @@ def test_administrator_reads_any_document_without_belonging_to_its_workspace(
 def test_publishing_into_a_workspace_one_does_not_belong_to_is_refused(
     db: Session,
 ) -> None:
-    outsider = create_random_employee(db)
-    workspace = make_workspace(db, create_random_employee(db))
+    outsider = create_random_user(db)
+    workspace = make_workspace(db, create_random_user(db))
 
     with pytest.raises(documents.NotInWorkspace):
         documents.publish_document(
@@ -124,7 +124,7 @@ def test_publishing_into_a_workspace_one_does_not_belong_to_is_refused(
 
 
 def test_administrator_too_publishes_only_where_they_belong(db: Session) -> None:
-    workspace = make_workspace(db, create_random_employee(db))
+    workspace = make_workspace(db, create_random_user(db))
 
     with pytest.raises(documents.NotInWorkspace):
         documents.publish_document(
@@ -135,8 +135,8 @@ def test_administrator_too_publishes_only_where_they_belong(db: Session) -> None
 def test_removing_the_publisher_leaves_the_document_for_others_but_not_for_them(
     db: Session,
 ) -> None:
-    publisher = create_random_employee(db)
-    colleague = create_random_employee(db)
+    publisher = create_random_user(db)
+    colleague = create_random_user(db)
     workspace = make_workspace(db, publisher, colleague)
     published = documents.publish_document(
         db, publisher=publisher, document_in=markdown(workspace)
@@ -145,7 +145,7 @@ def test_removing_the_publisher_leaves_the_document_for_others_but_not_for_them(
     db.exec(
         delete(WorkspaceMembership).where(
             col(WorkspaceMembership.workspace_id) == workspace.id,
-            col(WorkspaceMembership.employee_id) == publisher.id,
+            col(WorkspaceMembership.user_id) == publisher.id,
         )
     )
     db.commit()
@@ -155,12 +155,12 @@ def test_removing_the_publisher_leaves_the_document_for_others_but_not_for_them(
         documents.read_document(db, reader=publisher, document_id=published.id)
 
 
-def test_employee_lists_only_documents_of_their_workspaces_and_titles_may_repeat(
+def test_user_lists_only_documents_of_their_workspaces_and_titles_may_repeat(
     db: Session,
 ) -> None:
-    reader = create_random_employee(db)
+    reader = create_random_user(db)
     mine = make_workspace(db, reader)
-    others = make_workspace(db, create_random_employee(db))
+    others = make_workspace(db, create_random_user(db))
     first = documents.publish_document(
         db, publisher=reader, document_in=markdown(mine, title="Same title")
     )
@@ -180,16 +180,16 @@ def test_employee_lists_only_documents_of_their_workspaces_and_titles_may_repeat
     assert {first.id, second.id, hidden.id} <= listed_ids
 
 
-def first_administrator_in(db: Session, workspace: Workspace) -> Employee:
+def first_administrator_in(db: Session, workspace: Workspace) -> User:
     administrator = first_administrator(db)
-    db.add(WorkspaceMembership(workspace_id=workspace.id, employee_id=administrator.id))
+    db.add(WorkspaceMembership(workspace_id=workspace.id, user_id=administrator.id))
     db.commit()
     return administrator
 
 
 def test_publisher_changes_the_title_and_markdown_in_place(db: Session) -> None:
-    publisher = create_random_employee(db)
-    colleague = create_random_employee(db)
+    publisher = create_random_user(db)
+    colleague = create_random_user(db)
     workspace = make_workspace(db, publisher, colleague)
     published = documents.publish_document(
         db, publisher=publisher, document_in=markdown(workspace)
@@ -215,7 +215,7 @@ def test_publisher_changes_the_title_and_markdown_in_place(db: Session) -> None:
 
 
 def test_publisher_changes_only_what_they_send(db: Session) -> None:
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     workspace = make_workspace(db, publisher)
     published = documents.publish_document(
         db, publisher=publisher, document_in=markdown(workspace)
@@ -232,8 +232,8 @@ def test_publisher_changes_only_what_they_send(db: Session) -> None:
 
 
 def test_publisher_deletes_their_document(db: Session) -> None:
-    publisher = create_random_employee(db)
-    colleague = create_random_employee(db)
+    publisher = create_random_user(db)
+    colleague = create_random_user(db)
     workspace = make_workspace(db, publisher, colleague)
     published = documents.publish_document(
         db, publisher=publisher, document_in=markdown(workspace)
@@ -246,11 +246,11 @@ def test_publisher_deletes_their_document(db: Session) -> None:
     assert documents.list_documents(db, reader=colleague).count == 0
 
 
-def test_another_employee_in_the_workspace_cannot_change_or_delete_it(
+def test_another_user_in_the_workspace_cannot_change_or_delete_it(
     db: Session,
 ) -> None:
-    publisher = create_random_employee(db)
-    colleague = create_random_employee(db)
+    publisher = create_random_user(db)
+    colleague = create_random_user(db)
     workspace = make_workspace(db, publisher, colleague)
     published = documents.publish_document(
         db, publisher=publisher, document_in=markdown(workspace)
@@ -274,7 +274,7 @@ def test_another_employee_in_the_workspace_cannot_change_or_delete_it(
 def test_publisher_removed_from_the_workspace_cannot_change_or_delete_it_until_they_rejoin(
     db: Session,
 ) -> None:
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     workspace = make_workspace(db, publisher)
     published = documents.publish_document(
         db, publisher=publisher, document_in=markdown(workspace)
@@ -291,7 +291,7 @@ def test_publisher_removed_from_the_workspace_cannot_change_or_delete_it_until_t
     with pytest.raises(documents.DocumentNotFound):
         documents.delete_document(db, deleter=publisher, document_id=published.id)
 
-    db.add(WorkspaceMembership(workspace_id=workspace.id, employee_id=publisher.id))
+    db.add(WorkspaceMembership(workspace_id=workspace.id, user_id=publisher.id))
     db.commit()
     read = documents.read_document(db, reader=publisher, document_id=published.id)
     assert read.title == "Onboarding"
@@ -302,15 +302,15 @@ def test_publisher_removed_from_the_workspace_cannot_change_or_delete_it_until_t
 def test_administrator_changes_any_document_and_is_named_beside_the_publisher(
     db: Session,
 ) -> None:
-    publisher = create_random_employee(db)
-    colleague = create_random_employee(db)
+    publisher = create_random_user(db)
+    colleague = create_random_user(db)
     workspace = make_workspace(db, publisher, colleague)
     published = documents.publish_document(
         db, publisher=publisher, document_in=markdown(workspace)
     )
-    administrator = add_employee(
+    administrator = add_user(
         db,
-        EmployeeCreate(
+        UserCreate(
             email=random_email(),
             password=random_lower_string(),
             full_name="Grace Hopper",
@@ -364,7 +364,7 @@ def test_administrator_changing_their_own_document_is_only_its_publisher(
 def test_administrator_deletes_any_document_without_belonging_to_its_workspace(
     db: Session,
 ) -> None:
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     workspace = make_workspace(db, publisher)
     published = documents.publish_document(
         db, publisher=publisher, document_in=markdown(workspace)
@@ -395,18 +395,18 @@ def test_changing_or_deleting_a_missing_document_is_not_found(db: Session) -> No
         documents.delete_document(db, deleter=administrator, document_id=uuid.uuid4())
 
 
-def remove_from(db: Session, workspace: Workspace, employee: Employee) -> None:
+def remove_from(db: Session, workspace: Workspace, user: User) -> None:
     db.exec(
         delete(WorkspaceMembership).where(
             col(WorkspaceMembership.workspace_id) == workspace.id,
-            col(WorkspaceMembership.employee_id) == employee.id,
+            col(WorkspaceMembership.user_id) == user.id,
         )
     )
     db.commit()
 
 
 def test_administrator_sending_no_change_is_not_named(db: Session) -> None:
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     workspace = make_workspace(db, publisher)
     published = documents.publish_document(
         db, publisher=publisher, document_in=markdown(workspace)
@@ -425,7 +425,7 @@ def test_administrator_sending_no_change_is_not_named(db: Session) -> None:
 
 def upload(
     db: Session,
-    publisher: Employee,
+    publisher: User,
     workspace: Workspace,
     filename: str = "report.pdf",
     content: bytes = PDF,
@@ -444,8 +444,8 @@ def upload(
 def test_uploaded_pdf_opens_for_a_colleague_exactly_as_it_was_uploaded(
     db: Session,
 ) -> None:
-    publisher = create_random_employee(db)
-    colleague = create_random_employee(db)
+    publisher = create_random_user(db)
+    colleague = create_random_user(db)
     workspace = make_workspace(db, publisher, colleague)
 
     uploaded = upload(db, publisher, workspace, filename="Q3 report.pdf")
@@ -464,7 +464,7 @@ def test_uploaded_pdf_opens_for_a_colleague_exactly_as_it_was_uploaded(
 
 
 def test_uploaded_docx_opens_as_a_word_document(db: Session) -> None:
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     workspace = make_workspace(db, publisher)
 
     uploaded = upload(db, publisher, workspace, filename="Handbook.DOCX", content=DOCX)
@@ -495,7 +495,7 @@ def test_uploaded_docx_opens_as_a_word_document(db: Session) -> None:
 def test_upload_in_any_other_format_is_refused_and_nothing_is_published(
     db: Session, filename: str, content: bytes
 ) -> None:
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     workspace = make_workspace(db, publisher)
 
     with pytest.raises(documents.UnsupportedFormat):
@@ -508,7 +508,7 @@ def test_upload_over_the_limit_is_refused_naming_the_limit(
     db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(settings, "DOCUMENT_UPLOAD_MAX_BYTES", 8 * 1024)
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     workspace = make_workspace(db, publisher)
 
     with pytest.raises(documents.UploadTooLarge) as refusal:
@@ -522,7 +522,7 @@ def test_upload_exactly_at_the_limit_is_published(
     db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(settings, "DOCUMENT_UPLOAD_MAX_BYTES", 8 * 1024)
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     workspace = make_workspace(db, publisher)
     content = PDF + b"\0" * (8 * 1024 - len(PDF))
 
@@ -541,9 +541,9 @@ def test_the_limit_is_25_mb_unless_configured() -> None:
 def test_original_opens_only_for_those_who_can_read_the_document(
     db: Session,
 ) -> None:
-    publisher = create_random_employee(db)
-    colleague = create_random_employee(db)
-    outsider = create_random_employee(db)
+    publisher = create_random_user(db)
+    colleague = create_random_user(db)
+    outsider = create_random_user(db)
     workspace = make_workspace(db, publisher, colleague)
     uploaded = upload(db, publisher, workspace)
 
@@ -559,7 +559,7 @@ def test_original_opens_only_for_those_who_can_read_the_document(
     db.exec(
         delete(WorkspaceMembership).where(
             col(WorkspaceMembership.workspace_id) == workspace.id,
-            col(WorkspaceMembership.employee_id) == publisher.id,
+            col(WorkspaceMembership.user_id) == publisher.id,
         )
     )
     db.commit()
@@ -571,8 +571,8 @@ def test_original_opens_only_for_those_who_can_read_the_document(
 def test_uploading_into_a_workspace_one_does_not_belong_to_is_refused(
     db: Session,
 ) -> None:
-    outsider = create_random_employee(db)
-    workspace = make_workspace(db, create_random_employee(db))
+    outsider = create_random_user(db)
+    workspace = make_workspace(db, create_random_user(db))
 
     for publisher in (outsider, first_administrator(db)):
         with pytest.raises(documents.NotInWorkspace):
@@ -580,7 +580,7 @@ def test_uploading_into_a_workspace_one_does_not_belong_to_is_refused(
 
 
 def test_markdown_document_has_no_original_to_open(db: Session) -> None:
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     workspace = make_workspace(db, publisher)
     published = documents.publish_document(
         db, publisher=publisher, document_in=markdown(workspace)
@@ -599,7 +599,7 @@ def test_missing_document_has_no_original(db: Session) -> None:
 
 
 def test_listing_and_reading_do_not_return_the_uploaded_bytes(db: Session) -> None:
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     workspace = make_workspace(db, publisher)
     uploaded = upload(db, publisher, workspace)
 
@@ -621,7 +621,7 @@ def test_listing_and_reading_do_not_return_the_uploaded_bytes(db: Session) -> No
 
 
 def test_an_upload_cannot_be_edited_into_markdown(db: Session) -> None:
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     workspace = make_workspace(db, publisher)
     uploaded = upload(db, publisher, workspace)
 
@@ -639,7 +639,7 @@ def test_an_upload_cannot_be_edited_into_markdown(db: Session) -> None:
 
 
 def test_deleting_an_upload_deletes_its_original(db: Session) -> None:
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     workspace = make_workspace(db, publisher)
     uploaded = upload(db, publisher, workspace)
 
@@ -653,7 +653,7 @@ def test_deleting_an_upload_deletes_its_original(db: Session) -> None:
 
 def replace(
     db: Session,
-    replacer: Employee,
+    replacer: User,
     document_id: uuid.UUID,
     filename: str = "Handbook.docx",
     content: bytes = DOCX,
@@ -672,8 +672,8 @@ def replace(
 def test_publisher_replaces_a_pdf_with_a_docx_and_readers_get_only_the_new_one(
     db: Session,
 ) -> None:
-    publisher = create_random_employee(db)
-    colleague = create_random_employee(db)
+    publisher = create_random_user(db)
+    colleague = create_random_user(db)
     workspace = make_workspace(db, publisher, colleague)
     uploaded = upload(db, publisher, workspace)
 
@@ -698,7 +698,7 @@ def test_publisher_replaces_a_pdf_with_a_docx_and_readers_get_only_the_new_one(
 
 
 def test_replacing_an_upload_can_retitle_it_in_the_same_change(db: Session) -> None:
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     workspace = make_workspace(db, publisher)
     uploaded = upload(db, publisher, workspace)
 
@@ -715,7 +715,7 @@ def test_replacing_an_upload_can_retitle_it_in_the_same_change(db: Session) -> N
 
 
 def test_a_refused_replacement_does_not_retitle_the_upload(db: Session) -> None:
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     workspace = make_workspace(db, publisher)
     uploaded = upload(db, publisher, workspace)
 
@@ -737,7 +737,7 @@ def test_a_refused_replacement_does_not_retitle_the_upload(db: Session) -> None:
 
 
 def test_a_markdown_document_cannot_be_replaced_with_a_file(db: Session) -> None:
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     workspace = make_workspace(db, publisher)
     published = documents.publish_document(
         db, publisher=publisher, document_in=markdown(workspace)
@@ -753,7 +753,7 @@ def test_a_markdown_document_cannot_be_replaced_with_a_file(db: Session) -> None
 def test_administrator_replaces_any_upload_and_is_named_beside_the_publisher(
     db: Session,
 ) -> None:
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     workspace = make_workspace(db, publisher)
     uploaded = upload(db, publisher, workspace)
     administrator = first_administrator(db)
@@ -787,7 +787,7 @@ def test_a_refused_replacement_leaves_the_existing_upload_untouched(
     refusal: type[Exception],
 ) -> None:
     monkeypatch.setattr(settings, "DOCUMENT_UPLOAD_MAX_BYTES", 8 * 1024)
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     workspace = make_workspace(db, publisher)
     uploaded = upload(db, publisher, workspace)
 
@@ -803,9 +803,9 @@ def test_a_refused_replacement_leaves_the_existing_upload_untouched(
 def test_only_the_publisher_who_can_read_it_or_an_administrator_replaces_an_upload(
     db: Session,
 ) -> None:
-    publisher = create_random_employee(db)
-    colleague = create_random_employee(db)
-    outsider = create_random_employee(db)
+    publisher = create_random_user(db)
+    colleague = create_random_user(db)
+    outsider = create_random_user(db)
     workspace = make_workspace(db, publisher, colleague)
     uploaded = upload(db, publisher, workspace)
 
@@ -823,7 +823,7 @@ def test_only_the_publisher_who_can_read_it_or_an_administrator_replaces_an_uplo
     assert original.content == PDF
 
     # Back in the Workspace, it is theirs to replace again
-    db.add(WorkspaceMembership(workspace_id=workspace.id, employee_id=publisher.id))
+    db.add(WorkspaceMembership(workspace_id=workspace.id, user_id=publisher.id))
     db.commit()
     replaced = replace(db, publisher, uploaded.id)
     assert replaced.original is not None
@@ -831,7 +831,7 @@ def test_only_the_publisher_who_can_read_it_or_an_administrator_replaces_an_uplo
 
 
 def test_publisher_retitles_an_upload_without_uploading_again(db: Session) -> None:
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     workspace = make_workspace(db, publisher)
     uploaded = upload(db, publisher, workspace)
 

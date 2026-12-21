@@ -20,7 +20,7 @@ from app.models import DocumentChunk
 from tests.api.routes.test_documents import (
     DOCUMENTS,
     publish,
-    signed_in_employee,
+    signed_in_user,
     workspace_with,
 )
 from tests.utils.uploads import ENCRYPTED_DOCX, HANDBOOK_PDF_TEXT, sample
@@ -49,7 +49,7 @@ def chunks_of(db: Session, document_id: str) -> list[DocumentChunk]:
 def test_publishing_editing_and_deleting_keep_the_chunks_in_step(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id)
 
     r = publish(client, publisher, workspace_id)
@@ -90,7 +90,7 @@ def provider_down() -> Generator[None]:
 def test_markdown_that_cannot_be_indexed_is_refused_and_changes_nothing(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id)
     document_id = publish(client, publisher, workspace_id).json()["id"]
 
@@ -130,7 +130,7 @@ def upload_sample(
 def test_uploading_and_replacing_keep_the_chunks_in_step_with_the_file(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id)
 
     r = upload_sample(client, publisher, workspace_id, "handbook.pdf")
@@ -156,8 +156,8 @@ def test_uploading_and_replacing_keep_the_chunks_in_step_with_the_file(
 def test_an_upload_with_no_text_is_published_opened_and_shown_unsearchable(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
-    colleague_id, colleague = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
+    colleague_id, colleague = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id, colleague_id)
 
     r = upload_sample(client, publisher, workspace_id, "scan.pdf")
@@ -173,7 +173,7 @@ def test_an_upload_with_no_text_is_published_opened_and_shown_unsearchable(
 
 
 def test_markdown_is_shown_searchable(client: TestClient, db: Session) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     r = publish(client, publisher, workspace_with(client, publisher_id))
 
     assert r.json()["searchable"] is True
@@ -190,7 +190,7 @@ def test_markdown_is_shown_searchable(client: TestClient, db: Session) -> None:
 def test_an_unreadable_upload_or_replacement_is_refused_telling_why(
     client: TestClient, db: Session, filename: str, content: bytes, detail: str
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id)
     document_id = upload_sample(client, publisher, workspace_id, "handbook.pdf").json()[
         "id"
@@ -218,7 +218,7 @@ def test_an_unreadable_upload_or_replacement_is_refused_telling_why(
 def test_an_upload_that_cannot_be_indexed_is_refused_and_publishes_nothing(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id)
 
     with provider_down():

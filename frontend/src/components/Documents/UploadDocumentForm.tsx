@@ -37,7 +37,7 @@ export const ACCEPTED_FILES =
 type FormInput = z.input<typeof formSchema>
 type FormData = z.output<typeof formSchema>
 
-/** Publish a PDF or .docx, as it is, under a title of the Employee's choosing. */
+/** Publish a PDF or .docx, as it is, under a title of the User's choosing. */
 export function UploadDocumentForm({
   workspaces,
 }: {

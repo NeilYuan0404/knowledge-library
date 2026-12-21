@@ -8,17 +8,17 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, delete, func, select
 
 from app.api.deps import (
-    CurrentEmployee,
+    CurrentUser,
     SessionDep,
     get_current_active_administrator,
 )
 from app.models import (
     DOCUMENT_WORKSPACE_FK,
     WORKSPACE_NAME_INDEX,
-    Employee,
-    EmployeePublic,
-    EmployeesPublic,
     Message,
+    User,
+    UserPublic,
+    UsersPublic,
     Workspace,
     WorkspaceCreate,
     WorkspaceMembership,
@@ -37,11 +37,11 @@ def _get_workspace(session: Session, workspace_id: uuid.UUID) -> Workspace:
     return workspace
 
 
-def _get_employee(session: Session, employee_id: uuid.UUID) -> Employee:
-    employee = session.get(Employee, employee_id)
-    if not employee:
-        raise HTTPException(status_code=404, detail="Employee not found")
-    return employee
+def _get_user(session: Session, user_id: uuid.UUID) -> User:
+    user = session.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return user
 
 
 def _save_workspace(session: Session, workspace: Workspace) -> Workspace:
@@ -109,14 +109,14 @@ def read_workspaces(
 @router.get("/mine", response_model=WorkspacesPublic)
 def read_my_workspaces(
     session: SessionDep,
-    current_employee: CurrentEmployee,
+    current_user: CurrentUser,
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=100),
 ) -> Any:
     """
-    List the Workspaces the current Employee belongs to.
+    List the Workspaces the current User belongs to.
     """
-    mine = col(WorkspaceMembership.employee_id) == current_employee.id
+    mine = col(WorkspaceMembership.user_id) == current_user.id
     count = session.exec(
         select(func.count()).select_from(WorkspaceMembership).where(mine)
     ).one()
@@ -136,21 +136,21 @@ def read_my_workspaces(
 
 @router.get("/{workspace_id}", response_model=WorkspacePublic)
 def read_workspace(
-    session: SessionDep, workspace_id: uuid.UUID, current_employee: CurrentEmployee
+    session: SessionDep, workspace_id: uuid.UUID, current_user: CurrentUser
 ) -> Any:
     """
-    Get a Workspace the current Employee belongs to, or any as an Administrator.
+    Get a Workspace the current User belongs to, or any as an Administrator.
     """
-    if current_employee.is_administrator:
+    if current_user.is_administrator:
         return _get_workspace(session, workspace_id)
-    # Membership is part of the query, so a Workspace the Employee does not
+    # Membership is part of the query, so a Workspace the User does not
     # belong to looks the same as one that does not exist.
     workspace = session.exec(
         select(Workspace)
         .join(WorkspaceMembership)
         .where(
             col(Workspace.id) == workspace_id,
-            col(WorkspaceMembership.employee_id) == current_employee.id,
+            col(WorkspaceMembership.user_id) == current_user.id,
         )
     ).first()
     if not workspace:
@@ -210,87 +210,87 @@ def delete_workspace(session: SessionDep, workspace_id: uuid.UUID) -> Any:
 
 
 @router.get(
-    "/{workspace_id}/employees",
+    "/{workspace_id}/users",
     dependencies=[Depends(get_current_active_administrator)],
-    response_model=EmployeesPublic,
+    response_model=UsersPublic,
 )
-def read_workspace_employees(
+def read_workspace_users(
     session: SessionDep,
     workspace_id: uuid.UUID,
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=100),
 ) -> Any:
     """
-    List the Employees who belong to a Workspace.
+    List the Users who belong to a Workspace.
     """
     _get_workspace(session, workspace_id)
     in_workspace = col(WorkspaceMembership.workspace_id) == workspace_id
     count = session.exec(
         select(func.count()).select_from(WorkspaceMembership).where(in_workspace)
     ).one()
-    employees = session.exec(
-        select(Employee)
+    users = session.exec(
+        select(User)
         .join(WorkspaceMembership)
         .where(in_workspace)
-        .order_by(col(Employee.email))
+        .order_by(col(User.email))
         .offset(skip)
         .limit(limit)
     ).all()
-    return EmployeesPublic(
-        data=[EmployeePublic.model_validate(employee) for employee in employees],
+    return UsersPublic(
+        data=[UserPublic.model_validate(user) for user in users],
         count=count,
     )
 
 
 @router.put(
-    "/{workspace_id}/employees/{employee_id}",
+    "/{workspace_id}/users/{user_id}",
     dependencies=[Depends(get_current_active_administrator)],
     response_model=Message,
 )
-def add_employee_to_workspace(
-    session: SessionDep, workspace_id: uuid.UUID, employee_id: uuid.UUID
+def add_user_to_workspace(
+    session: SessionDep, workspace_id: uuid.UUID, user_id: uuid.UUID
 ) -> Any:
     """
-    Add an Employee to a Workspace. Adding them again changes nothing.
+    Add a User to a Workspace. Adding them again changes nothing.
     """
     _get_workspace(session, workspace_id)
-    _get_employee(session, employee_id)
+    _get_user(session, user_id)
     statement = (
         insert(WorkspaceMembership)
-        .values(workspace_id=workspace_id, employee_id=employee_id)
+        .values(workspace_id=workspace_id, user_id=user_id)
         .on_conflict_do_nothing()
     )
     try:
         session.exec(statement)
         session.commit()
     except IntegrityError as e:
-        # The Workspace or the Employee was deleted after it was looked up
+        # The Workspace or the User was deleted after it was looked up
         session.rollback()
         if not isinstance(e.orig, ForeignKeyViolation):
             raise
         _get_workspace(session, workspace_id)
-        _get_employee(session, employee_id)
+        _get_user(session, user_id)
         raise
-    return Message(message="Employee added to the Workspace")
+    return Message(message="User added to the Workspace")
 
 
 @router.delete(
-    "/{workspace_id}/employees/{employee_id}",
+    "/{workspace_id}/users/{user_id}",
     dependencies=[Depends(get_current_active_administrator)],
     response_model=Message,
 )
-def remove_employee_from_workspace(
-    session: SessionDep, workspace_id: uuid.UUID, employee_id: uuid.UUID
+def remove_user_from_workspace(
+    session: SessionDep, workspace_id: uuid.UUID, user_id: uuid.UUID
 ) -> Any:
     """
-    Remove an Employee from a Workspace. Removing one not in it changes nothing.
+    Remove a User from a Workspace. Removing one not in it changes nothing.
     """
     _get_workspace(session, workspace_id)
     session.exec(
         delete(WorkspaceMembership).where(
             col(WorkspaceMembership.workspace_id) == workspace_id,
-            col(WorkspaceMembership.employee_id) == employee_id,
+            col(WorkspaceMembership.user_id) == user_id,
         )
     )
     session.commit()
-    return Message(message="Employee removed from the Workspace")
+    return Message(message="User removed from the Workspace")

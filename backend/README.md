@@ -1,4 +1,4 @@
-# FastAPI Project - Backend
+# Knowledge Library - Backend
 
 ## Requirements
 
@@ -92,11 +92,11 @@ When the tests run, they generate `htmlcov/index.html`. Open it in your browser 
 
 ## Accounts and Sessions
 
-The only way in is an account an Administrator created. The first Administrator is created by `scripts/prestart.sh` from `FIRST_SUPERUSER` and `FIRST_SUPERUSER_PASSWORD`. There is no self-registration, no password recovery by email, and no way to delete an account. An Employee who forgets their password asks an Administrator to set a new one.
+The only way in is an account an Administrator created. The first Administrator is created by `scripts/prestart.sh` from `FIRST_SUPERUSER` and `FIRST_SUPERUSER_PASSWORD`. There is no self-registration, no password recovery by email, and no way to delete an account. A User who forgets their password asks an Administrator to set a new one.
 
 Nothing is emailed when an account is created, so the Administrator passes the initial password on themself. Emails are stored in lowercase, and letter case does not matter at sign-in.
 
-A session lasts 8 days from sign-in and is not extended by activity; after that the Employee signs in again. To change the lifetime, set `ACCESS_TOKEN_EXPIRE_MINUTES` in the backend's environment (the default is `11520`). With Docker Compose, also add the variable to the `backend` service in `compose.yml`.
+A session lasts 8 days from sign-in and is not extended by activity; after that the User signs in again. To change the lifetime, set `ACCESS_TOKEN_EXPIRE_MINUTES` in the backend's environment (the default is `11520`). With Docker Compose, also add the variable to the `backend` service in `compose.yml`.
 
 The session is a signed token kept in the browser's local storage, so it survives page reloads. Signing out removes it from that browser. The server keeps no list of sessions: a token copied elsewhere stays valid until it expires, and setting a new password does not end sessions that are already open.
 
@@ -121,7 +121,7 @@ $ uv run python -m app.index_documents
 
 ## Conversations
 
-An Employee asks a question in a Conversation, and the answer is drawn only from the Documents they can read at that moment; an Administrator's from every Document. The question is embedded like the chunks (see [Document Indexing](#document-indexing)), and the chunks most alike it are retrieved from the Documents the asker can read: who can read what is part of the retrieval query, so nothing else is ever loaded or sent to the model. Only chunks of Documents indexed with the current chunking and embedding model are compared with the question, since the others may be vectors of another size.
+A User asks a question in a Conversation, and the answer is drawn only from the Documents they can read at that moment; an Administrator's from every Document. The question is embedded like the chunks (see [Document Indexing](#document-indexing)), and the chunks most alike it are retrieved from the Documents the asker can read: who can read what is part of the retrieval query, so nothing else is ever loaded or sent to the model. Only chunks of Documents indexed with the current chunking and embedding model are compared with the question, since the others may be vectors of another size.
 
 All answers go through `app/llm.py` (see [Document Indexing](#document-indexing) for choosing the provider). A provider sets explicit timeouts, keeps its instructions apart from the question and the Documents' text, and cites the sources it used by their index; an answer can cite only Documents that were retrieved for it. OpenAI is asked for JSON of a fixed form and not to store the request; a call that times out or meets a rate limit or a server error is tried once more after a pause. Each citation keeps the Document's id and its title at the time, so earlier answers stay as they were after a Document is retitled, deleted, or can no longer be read.
 
@@ -133,7 +133,7 @@ $ uv run python -m app.similarity_report "How many days of holiday do I get?" "W
 
 with questions the Documents answer and questions they do not. It prints, for each question, the similarity of the five chunks most alike it, and their Documents' titles, whoever can read them, never their text. Choose a threshold below the best match of every answered question and above the best match of every one to refuse. With Docker Compose, the variables are already passed to the `backend` service in `compose.yml`.
 
-An Employee can come back to any of their Conversations and ask a follow-up (`POST /conversations/{id}/questions`). It is retrieved for together with the earlier questions, and the model is sent the earlier questions and answers too, so a question such as "and for part-timers?" finds what it refers to. Only the latest `ANSWER_MAX_TURNS` turns are used (the default is `6`), and never a turn whose answer was given from a Document the Employee cannot read right now, a deleted one included: that answer may quote the Document. That covers every Document retrieved for the answer, kept with it, and not only those it cites, since the model may restate one it left uncited. Nor is any turn after it, which was answered with it and may restate it. Such turns still show, with its citations, when the Conversation is opened.
+A User can come back to any of their Conversations and ask a follow-up (`POST /conversations/{id}/questions`). It is retrieved for together with the earlier questions, and the model is sent the earlier questions and answers too, so a question such as "and for part-timers?" finds what it refers to. Only the latest `ANSWER_MAX_TURNS` turns are used (the default is `6`), and never a turn whose answer was given from a Document the User cannot read right now, a deleted one included: that answer may quote the Document. That covers every Document retrieved for the answer, kept with it, and not only those it cites, since the model may restate one it left uncited. Nor is any turn after it, which was answered with it and may restate it. Such turns still show, with its citations, when the Conversation is opened.
 
 If a provider fails, the request answers `503` and nothing is kept. A Conversation is its owner's alone: anyone else, an Administrator included, gets `404` as if it did not exist.
 
@@ -146,7 +146,7 @@ Make sure you create a revision of your models and upgrade the database with tha
 * After changing a model (for example, adding a column), create a revision:
 
 ```console
-$ uv run alembic revision --autogenerate -m "Add column last_name to Employee model"
+$ uv run alembic revision --autogenerate -m "Add column last_name to User model"
 ```
 
 * Commit to the git repository the files generated in the alembic directory.

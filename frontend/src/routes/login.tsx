@@ -5,6 +5,7 @@ import { z } from "zod"
 
 import type { Body_login_login_access_token as AccessToken } from "@/client"
 import { AuthLayout } from "@/components/Common/AuthLayout"
+import { Wordmark } from "@/components/Common/Wordmark"
 import {
   Form,
   FormControl,
@@ -71,7 +72,10 @@ function Login() {
           className="flex flex-col gap-6"
         >
           <div className="flex flex-col items-center gap-2 text-center">
-            <h1 className="text-2xl font-bold">Login to your account</h1>
+            <Wordmark className="text-primary" />
+            <h1 className="text-2xl font-bold tracking-tight">
+              Log in to Knowledge Library
+            </h1>
           </div>
 
           <div className="grid gap-4">
@@ -84,7 +88,7 @@ function Login() {
                   <FormControl>
                     <Input
                       data-testid="email-input"
-                      placeholder="employee@example.com"
+                      placeholder="user@example.com"
                       type="email"
                       {...field}
                     />

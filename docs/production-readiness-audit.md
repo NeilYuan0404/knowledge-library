@@ -46,8 +46,8 @@ This repo’s backend today is mostly **sync** FastAPI + SQLAlchemy `Session`. A
 
 #### 5. Security & authorization boundaries
 
-- Queries for resource IDs in path/body include the acting Employee / Organization scope in `.where(...)` (no IDOR).
-- High-cost endpoints (LLM, export, SMS, file generation) have rate limiting by Employee or IP when introduced.
+- Queries for resource IDs in path/body include the acting User / Organization scope in `.where(...)` (no IDOR).
+- High-cost endpoints (LLM, export, SMS, file generation) have rate limiting by User or IP when introduced.
 - JWT uses an explicit `algorithms` list; access tokens are short-lived with a clear refresh story; reviewers know signed tokens cannot be unilaterally revoked before expiry without separate storage.
 
 ### P0 · RAG / knowledge library

@@ -2,7 +2,7 @@
 
 import { type Client, formDataBodySerializer, type Options as Options2, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { conversationsAskFollowUpData, conversationsAskFollowUpErrors, conversationsAskFollowUpResponses, conversationsReadConversationData, conversationsReadConversationErrors, conversationsReadConversationResponses, conversationsReadConversationsData, conversationsReadConversationsErrors, conversationsReadConversationsResponses, conversationsStartConversationData, conversationsStartConversationErrors, conversationsStartConversationResponses, documentsChangeDocumentData, documentsChangeDocumentErrors, documentsChangeDocumentResponses, documentsDeleteDocumentData, documentsDeleteDocumentErrors, documentsDeleteDocumentResponses, documentsOpenOriginalData, documentsOpenOriginalErrors, documentsOpenOriginalResponses, documentsPublishDocumentData, documentsPublishDocumentErrors, documentsPublishDocumentResponses, documentsReadDocumentData, documentsReadDocumentErrors, documentsReadDocumentResponses, documentsReadDocumentsData, documentsReadDocumentsErrors, documentsReadDocumentsResponses, documentsReplaceOriginalData, documentsReplaceOriginalErrors, documentsReplaceOriginalResponses, documentsUploadDocumentData, documentsUploadDocumentErrors, documentsUploadDocumentResponses, employeesCreateEmployeeData, employeesCreateEmployeeErrors, employeesCreateEmployeeResponses, employeesReadEmployeeByIdData, employeesReadEmployeeByIdErrors, employeesReadEmployeeByIdResponses, employeesReadEmployeeMeData, employeesReadEmployeeMeResponses, employeesReadEmployeesData, employeesReadEmployeesErrors, employeesReadEmployeesResponses, employeesUpdateEmployeeData, employeesUpdateEmployeeErrors, employeesUpdateEmployeeMeData, employeesUpdateEmployeeMeErrors, employeesUpdateEmployeeMeResponses, employeesUpdateEmployeeResponses, employeesUpdatePasswordMeData, employeesUpdatePasswordMeErrors, employeesUpdatePasswordMeResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses, workspacesAddEmployeeToWorkspaceData, workspacesAddEmployeeToWorkspaceErrors, workspacesAddEmployeeToWorkspaceResponses, workspacesCreateWorkspaceData, workspacesCreateWorkspaceErrors, workspacesCreateWorkspaceResponses, workspacesDeleteWorkspaceData, workspacesDeleteWorkspaceErrors, workspacesDeleteWorkspaceResponses, workspacesReadMyWorkspacesData, workspacesReadMyWorkspacesErrors, workspacesReadMyWorkspacesResponses, workspacesReadWorkspaceData, workspacesReadWorkspaceEmployeesData, workspacesReadWorkspaceEmployeesErrors, workspacesReadWorkspaceEmployeesResponses, workspacesReadWorkspaceErrors, workspacesReadWorkspaceResponses, workspacesReadWorkspacesData, workspacesReadWorkspacesErrors, workspacesReadWorkspacesResponses, workspacesRemoveEmployeeFromWorkspaceData, workspacesRemoveEmployeeFromWorkspaceErrors, workspacesRemoveEmployeeFromWorkspaceResponses, workspacesRenameWorkspaceData, workspacesRenameWorkspaceErrors, workspacesRenameWorkspaceResponses } from './types.gen';
+import type { conversationsAskFollowUpData, conversationsAskFollowUpErrors, conversationsAskFollowUpResponses, conversationsReadConversationData, conversationsReadConversationErrors, conversationsReadConversationResponses, conversationsReadConversationsData, conversationsReadConversationsErrors, conversationsReadConversationsResponses, conversationsStartConversationData, conversationsStartConversationErrors, conversationsStartConversationResponses, documentsChangeDocumentData, documentsChangeDocumentErrors, documentsChangeDocumentResponses, documentsDeleteDocumentData, documentsDeleteDocumentErrors, documentsDeleteDocumentResponses, documentsOpenOriginalData, documentsOpenOriginalErrors, documentsOpenOriginalResponses, documentsPublishDocumentData, documentsPublishDocumentErrors, documentsPublishDocumentResponses, documentsReadDocumentData, documentsReadDocumentErrors, documentsReadDocumentResponses, documentsReadDocumentsData, documentsReadDocumentsErrors, documentsReadDocumentsResponses, documentsReplaceOriginalData, documentsReplaceOriginalErrors, documentsReplaceOriginalResponses, documentsUploadDocumentData, documentsUploadDocumentErrors, documentsUploadDocumentResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, usersCreateUserData, usersCreateUserErrors, usersCreateUserResponses, usersReadUserByIdData, usersReadUserByIdErrors, usersReadUserByIdResponses, usersReadUserMeData, usersReadUserMeResponses, usersReadUsersData, usersReadUsersErrors, usersReadUsersResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserData, usersUpdateUserErrors, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, usersUpdateUserResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses, workspacesAddUserToWorkspaceData, workspacesAddUserToWorkspaceErrors, workspacesAddUserToWorkspaceResponses, workspacesCreateWorkspaceData, workspacesCreateWorkspaceErrors, workspacesCreateWorkspaceResponses, workspacesDeleteWorkspaceData, workspacesDeleteWorkspaceErrors, workspacesDeleteWorkspaceResponses, workspacesReadMyWorkspacesData, workspacesReadMyWorkspacesErrors, workspacesReadMyWorkspacesResponses, workspacesReadWorkspaceData, workspacesReadWorkspaceErrors, workspacesReadWorkspaceResponses, workspacesReadWorkspacesData, workspacesReadWorkspacesErrors, workspacesReadWorkspacesResponses, workspacesReadWorkspaceUsersData, workspacesReadWorkspaceUsersErrors, workspacesReadWorkspaceUsersResponses, workspacesRemoveUserFromWorkspaceData, workspacesRemoveUserFromWorkspaceErrors, workspacesRemoveUserFromWorkspaceResponses, workspacesRenameWorkspaceData, workspacesRenameWorkspaceErrors, workspacesRenameWorkspaceResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -52,31 +52,31 @@ export class LoginService {
     }
 }
 
-export class EmployeesService {
+export class UsersService {
     /**
-     * Read Employees
+     * Read Users
      *
-     * Retrieve Employees.
+     * Retrieve Users.
      */
-    public static readEmployees<ThrowOnError extends boolean = true>(options?: Options<employeesReadEmployeesData, ThrowOnError>) {
-        return (options?.client ?? client).get<employeesReadEmployeesResponses, employeesReadEmployeesErrors, ThrowOnError>({
+    public static readUsers<ThrowOnError extends boolean = true>(options?: Options<usersReadUsersData, ThrowOnError>) {
+        return (options?.client ?? client).get<usersReadUsersResponses, usersReadUsersErrors, ThrowOnError>({
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
-            url: '/api/v1/employees/',
+            url: '/api/v1/users/',
             ...options
         });
     }
     
     /**
-     * Create Employee
+     * Create User
      *
-     * Create new Employee.
+     * Create new User.
      */
-    public static createEmployee<ThrowOnError extends boolean = true>(options: Options<employeesCreateEmployeeData, ThrowOnError>) {
-        return (options.client ?? client).post<employeesCreateEmployeeResponses, employeesCreateEmployeeErrors, ThrowOnError>({
+    public static createUser<ThrowOnError extends boolean = true>(options: Options<usersCreateUserData, ThrowOnError>) {
+        return (options.client ?? client).post<usersCreateUserResponses, usersCreateUserErrors, ThrowOnError>({
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
-            url: '/api/v1/employees/',
+            url: '/api/v1/users/',
             ...options,
             headers: {
                 'Content-Type': 'application/json',
@@ -86,29 +86,29 @@ export class EmployeesService {
     }
     
     /**
-     * Read Employee Me
+     * Read User Me
      *
-     * Get current Employee.
+     * Get current User.
      */
-    public static readEmployeeMe<ThrowOnError extends boolean = true>(options?: Options<employeesReadEmployeeMeData, ThrowOnError>) {
-        return (options?.client ?? client).get<employeesReadEmployeeMeResponses, unknown, ThrowOnError>({
+    public static readUserMe<ThrowOnError extends boolean = true>(options?: Options<usersReadUserMeData, ThrowOnError>) {
+        return (options?.client ?? client).get<usersReadUserMeResponses, unknown, ThrowOnError>({
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
-            url: '/api/v1/employees/me',
+            url: '/api/v1/users/me',
             ...options
         });
     }
     
     /**
-     * Update Employee Me
+     * Update User Me
      *
-     * Update own Employee.
+     * Update own User.
      */
-    public static updateEmployeeMe<ThrowOnError extends boolean = true>(options: Options<employeesUpdateEmployeeMeData, ThrowOnError>) {
-        return (options.client ?? client).patch<employeesUpdateEmployeeMeResponses, employeesUpdateEmployeeMeErrors, ThrowOnError>({
+    public static updateUserMe<ThrowOnError extends boolean = true>(options: Options<usersUpdateUserMeData, ThrowOnError>) {
+        return (options.client ?? client).patch<usersUpdateUserMeResponses, usersUpdateUserMeErrors, ThrowOnError>({
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
-            url: '/api/v1/employees/me',
+            url: '/api/v1/users/me',
             ...options,
             headers: {
                 'Content-Type': 'application/json',
@@ -122,11 +122,11 @@ export class EmployeesService {
      *
      * Update own password.
      */
-    public static updatePasswordMe<ThrowOnError extends boolean = true>(options: Options<employeesUpdatePasswordMeData, ThrowOnError>) {
-        return (options.client ?? client).patch<employeesUpdatePasswordMeResponses, employeesUpdatePasswordMeErrors, ThrowOnError>({
+    public static updatePasswordMe<ThrowOnError extends boolean = true>(options: Options<usersUpdatePasswordMeData, ThrowOnError>) {
+        return (options.client ?? client).patch<usersUpdatePasswordMeResponses, usersUpdatePasswordMeErrors, ThrowOnError>({
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
-            url: '/api/v1/employees/me/password',
+            url: '/api/v1/users/me/password',
             ...options,
             headers: {
                 'Content-Type': 'application/json',
@@ -136,29 +136,29 @@ export class EmployeesService {
     }
     
     /**
-     * Read Employee By Id
+     * Read User By Id
      *
-     * Get a specific Employee by id.
+     * Get a specific User by id.
      */
-    public static readEmployeeById<ThrowOnError extends boolean = true>(options: Options<employeesReadEmployeeByIdData, ThrowOnError>) {
-        return (options.client ?? client).get<employeesReadEmployeeByIdResponses, employeesReadEmployeeByIdErrors, ThrowOnError>({
+    public static readUserById<ThrowOnError extends boolean = true>(options: Options<usersReadUserByIdData, ThrowOnError>) {
+        return (options.client ?? client).get<usersReadUserByIdResponses, usersReadUserByIdErrors, ThrowOnError>({
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
-            url: '/api/v1/employees/{employee_id}',
+            url: '/api/v1/users/{user_id}',
             ...options
         });
     }
     
     /**
-     * Update Employee
+     * Update User
      *
-     * Update an Employee.
+     * Update a User.
      */
-    public static updateEmployee<ThrowOnError extends boolean = true>(options: Options<employeesUpdateEmployeeData, ThrowOnError>) {
-        return (options.client ?? client).patch<employeesUpdateEmployeeResponses, employeesUpdateEmployeeErrors, ThrowOnError>({
+    public static updateUser<ThrowOnError extends boolean = true>(options: Options<usersUpdateUserData, ThrowOnError>) {
+        return (options.client ?? client).patch<usersUpdateUserResponses, usersUpdateUserErrors, ThrowOnError>({
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
-            url: '/api/v1/employees/{employee_id}',
+            url: '/api/v1/users/{user_id}',
             ...options,
             headers: {
                 'Content-Type': 'application/json',
@@ -231,7 +231,7 @@ export class WorkspacesService {
     /**
      * Read My Workspaces
      *
-     * List the Workspaces the current Employee belongs to.
+     * List the Workspaces the current User belongs to.
      */
     public static readMyWorkspaces<ThrowOnError extends boolean = true>(options?: Options<workspacesReadMyWorkspacesData, ThrowOnError>) {
         return (options?.client ?? client).get<workspacesReadMyWorkspacesResponses, workspacesReadMyWorkspacesErrors, ThrowOnError>({
@@ -260,7 +260,7 @@ export class WorkspacesService {
     /**
      * Read Workspace
      *
-     * Get a Workspace the current Employee belongs to, or any as an Administrator.
+     * Get a Workspace the current User belongs to, or any as an Administrator.
      */
     public static readWorkspace<ThrowOnError extends boolean = true>(options: Options<workspacesReadWorkspaceData, ThrowOnError>) {
         return (options.client ?? client).get<workspacesReadWorkspaceResponses, workspacesReadWorkspaceErrors, ThrowOnError>({
@@ -290,43 +290,43 @@ export class WorkspacesService {
     }
     
     /**
-     * Read Workspace Employees
+     * Read Workspace Users
      *
-     * List the Employees who belong to a Workspace.
+     * List the Users who belong to a Workspace.
      */
-    public static readWorkspaceEmployees<ThrowOnError extends boolean = true>(options: Options<workspacesReadWorkspaceEmployeesData, ThrowOnError>) {
-        return (options.client ?? client).get<workspacesReadWorkspaceEmployeesResponses, workspacesReadWorkspaceEmployeesErrors, ThrowOnError>({
+    public static readWorkspaceUsers<ThrowOnError extends boolean = true>(options: Options<workspacesReadWorkspaceUsersData, ThrowOnError>) {
+        return (options.client ?? client).get<workspacesReadWorkspaceUsersResponses, workspacesReadWorkspaceUsersErrors, ThrowOnError>({
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
-            url: '/api/v1/workspaces/{workspace_id}/employees',
+            url: '/api/v1/workspaces/{workspace_id}/users',
             ...options
         });
     }
     
     /**
-     * Remove Employee From Workspace
+     * Remove User From Workspace
      *
-     * Remove an Employee from a Workspace. Removing one not in it changes nothing.
+     * Remove a User from a Workspace. Removing one not in it changes nothing.
      */
-    public static removeEmployeeFromWorkspace<ThrowOnError extends boolean = true>(options: Options<workspacesRemoveEmployeeFromWorkspaceData, ThrowOnError>) {
-        return (options.client ?? client).delete<workspacesRemoveEmployeeFromWorkspaceResponses, workspacesRemoveEmployeeFromWorkspaceErrors, ThrowOnError>({
+    public static removeUserFromWorkspace<ThrowOnError extends boolean = true>(options: Options<workspacesRemoveUserFromWorkspaceData, ThrowOnError>) {
+        return (options.client ?? client).delete<workspacesRemoveUserFromWorkspaceResponses, workspacesRemoveUserFromWorkspaceErrors, ThrowOnError>({
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
-            url: '/api/v1/workspaces/{workspace_id}/employees/{employee_id}',
+            url: '/api/v1/workspaces/{workspace_id}/users/{user_id}',
             ...options
         });
     }
     
     /**
-     * Add Employee To Workspace
+     * Add User To Workspace
      *
-     * Add an Employee to a Workspace. Adding them again changes nothing.
+     * Add a User to a Workspace. Adding them again changes nothing.
      */
-    public static addEmployeeToWorkspace<ThrowOnError extends boolean = true>(options: Options<workspacesAddEmployeeToWorkspaceData, ThrowOnError>) {
-        return (options.client ?? client).put<workspacesAddEmployeeToWorkspaceResponses, workspacesAddEmployeeToWorkspaceErrors, ThrowOnError>({
+    public static addUserToWorkspace<ThrowOnError extends boolean = true>(options: Options<workspacesAddUserToWorkspaceData, ThrowOnError>) {
+        return (options.client ?? client).put<workspacesAddUserToWorkspaceResponses, workspacesAddUserToWorkspaceErrors, ThrowOnError>({
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
-            url: '/api/v1/workspaces/{workspace_id}/employees/{employee_id}',
+            url: '/api/v1/workspaces/{workspace_id}/users/{user_id}',
             ...options
         });
     }
@@ -336,7 +336,7 @@ export class DocumentsService {
     /**
      * Read Documents
      *
-     * List the Documents the current Employee can read, newest first.
+     * List the Documents the current User can read, newest first.
      */
     public static readDocuments<ThrowOnError extends boolean = true>(options?: Options<documentsReadDocumentsData, ThrowOnError>) {
         return (options?.client ?? client).get<documentsReadDocumentsResponses, documentsReadDocumentsErrors, ThrowOnError>({
@@ -350,7 +350,7 @@ export class DocumentsService {
     /**
      * Publish Document
      *
-     * Publish Markdown into a Workspace the current Employee belongs to. It is
+     * Publish Markdown into a Workspace the current User belongs to. It is
      * indexed for Conversations at once; if it cannot be, it is not published.
      */
     public static publishDocument<ThrowOnError extends boolean = true>(options: Options<documentsPublishDocumentData, ThrowOnError>) {
@@ -369,7 +369,7 @@ export class DocumentsService {
     /**
      * Upload Document
      *
-     * Publish an uploaded PDF or .docx into a Workspace the current Employee
+     * Publish an uploaded PDF or .docx into a Workspace the current User
      * belongs to, under a title of their choosing. Its text is indexed for
      * Conversations at once; a file with no text, such as a scanned PDF, is
      * published but not searchable. A file whose text cannot be read, or that
@@ -407,7 +407,7 @@ export class DocumentsService {
     /**
      * Read Document
      *
-     * Get a Document the current Employee can read.
+     * Get a Document the current User can read.
      */
     public static readDocument<ThrowOnError extends boolean = true>(options: Options<documentsReadDocumentData, ThrowOnError>) {
         return (options.client ?? client).get<documentsReadDocumentResponses, documentsReadDocumentErrors, ThrowOnError>({
@@ -442,7 +442,7 @@ export class DocumentsService {
     /**
      * Open Original
      *
-     * Download the file an uploaded Document the current Employee can read was
+     * Download the file an uploaded Document the current User can read was
      * published from, under its original name.
      */
     public static openOriginal<ThrowOnError extends boolean = true>(options: Options<documentsOpenOriginalData, ThrowOnError>) {
@@ -482,7 +482,7 @@ export class ConversationsService {
     /**
      * Read Conversations
      *
-     * List the current Employee's own Conversations, newest first.
+     * List the current User's own Conversations, newest first.
      */
     public static readConversations<ThrowOnError extends boolean = true>(options?: Options<conversationsReadConversationsData, ThrowOnError>) {
         return (options?.client ?? client).get<conversationsReadConversationsResponses, conversationsReadConversationsErrors, ThrowOnError>({
@@ -497,7 +497,7 @@ export class ConversationsService {
      * Start Conversation
      *
      * Start a Conversation with a question, answered only from the Documents
-     * the current Employee can read, each Document used cited. When none of
+     * the current User can read, each Document used cited. When none of
      * them supports the question, the answer says so. If the answer cannot be
      * made, nothing is kept.
      */
@@ -517,7 +517,7 @@ export class ConversationsService {
     /**
      * Read Conversation
      *
-     * Get one of the current Employee's own Conversations; anyone else's is
+     * Get one of the current User's own Conversations; anyone else's is
      * not found.
      */
     public static readConversation<ThrowOnError extends boolean = true>(options: Options<conversationsReadConversationData, ThrowOnError>) {
@@ -532,7 +532,7 @@ export class ConversationsService {
     /**
      * Ask Follow Up
      *
-     * Ask another question in one of the current Employee's own Conversations,
+     * Ask another question in one of the current User's own Conversations,
      * answered in the light of its earlier turns, except those citing a
      * Document they can no longer read. Anyone else's is not found. If the
      * answer cannot be made, nothing is kept.

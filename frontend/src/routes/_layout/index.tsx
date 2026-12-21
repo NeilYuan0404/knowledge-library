@@ -9,11 +9,11 @@ import useAuth from "@/hooks/useAuth"
 import { useMyWorkspaces } from "@/hooks/useMyWorkspaces"
 
 export const Route = createFileRoute("/_layout/")({
-  component: Dashboard,
+  component: Home,
   head: () => ({
     meta: [
       {
-        title: "Dashboard - Knowledge Library",
+        title: "Home - Knowledge Library",
       },
     ],
   }),
@@ -115,18 +115,15 @@ function RecentDocuments() {
   )
 }
 
-function Dashboard() {
-  const { employee: currentEmployee } = useAuth()
+function Home() {
+  const { user: currentUser } = useAuth()
 
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl truncate max-w-sm">
-          Hi, {currentEmployee?.full_name || currentEmployee?.email} 👋
+          Hi, {currentUser?.full_name || currentUser?.email}
         </h1>
-        <p className="text-muted-foreground">
-          Welcome back, nice to see you again!!!
-        </p>
       </div>
       <MyWorkspaces />
       <RecentDocuments />

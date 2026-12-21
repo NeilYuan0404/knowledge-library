@@ -20,17 +20,17 @@ from app.models import (
     DocumentPublic,
     DocumentUpdate,
     DocumentUpload,
-    Employee,
+    User,
     Workspace,
 )
 from tests.test_documents import make_workspace
-from tests.utils.employee import create_random_employee
 from tests.utils.uploads import (
     DOCX_WITHOUT_XML,
     ENCRYPTED_DOCX,
     HANDBOOK_PDF_TEXT,
     sample,
 )
+from tests.utils.user import create_random_user
 
 PROVIDER = FakeEmbeddingProvider(dimensions=8)
 
@@ -64,7 +64,7 @@ def markdown(workspace: Workspace, body: str) -> DocumentCreate:
 def test_publishing_markdown_stores_its_chunks_embedded_and_tagged(
     db: Session,
 ) -> None:
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     workspace = make_workspace(db, publisher)
     body = "# Holidays\n\nAsk your manager.\n\n" + "More detail. " * 300
 
@@ -88,7 +88,7 @@ def test_publishing_markdown_stores_its_chunks_embedded_and_tagged(
 
 
 def published(db: Session, body: str = "Ask your manager.") -> DocumentPublic:
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     return documents.publish_document(
         db,
         publisher=publisher,
@@ -97,10 +97,8 @@ def published(db: Session, body: str = "Ask your manager.") -> DocumentPublic:
     )
 
 
-def publisher_of(db: Session, document: DocumentPublic) -> Employee:
-    return db.exec(
-        select(Employee).where(col(Employee.email) == document.publisher)
-    ).one()
+def publisher_of(db: Session, document: DocumentPublic) -> User:
+    return db.exec(select(User).where(col(User.email) == document.publisher)).one()
 
 
 def test_editing_the_markdown_replaces_every_chunk(db: Session) -> None:
@@ -169,7 +167,7 @@ class ShortChangingProvider(FakeEmbeddingProvider):
 def test_markdown_that_cannot_be_indexed_is_not_published(
     db: Session, provider: EmbeddingProvider
 ) -> None:
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     workspace = make_workspace(db, publisher)
 
     with pytest.raises(documents.IndexingFailed):
@@ -212,7 +210,7 @@ def test_markdown_edit_that_cannot_be_indexed_changes_nothing(
 
 
 def test_a_refused_publish_or_edit_embeds_nothing(db: Session) -> None:
-    outsider = create_random_employee(db)
+    outsider = create_random_user(db)
     document = published(db)
     provider = CountingProvider()
 
@@ -250,7 +248,7 @@ def test_deleting_a_document_deletes_its_chunks(db: Session) -> None:
 
 def published_before_indexing(db: Session, body: str) -> Document:
     """A Markdown Document as it was stored before Documents were indexed."""
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     document = Document(
         workspace_id=make_workspace(db, publisher).id,
         publisher_id=publisher.id,
@@ -265,7 +263,7 @@ def published_before_indexing(db: Session, body: str) -> Document:
 
 def uploaded_before_indexing(db: Session, filename: str, content: bytes) -> Document:
     """An uploaded Document as it was stored before uploads were indexed."""
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     document = Document(
         workspace_id=make_workspace(db, publisher).id,
         publisher_id=publisher.id,
@@ -314,10 +312,8 @@ def test_indexing_pending_documents_indexes_those_never_indexed_once(
     assert indexing.index_pending(db, embedder=PROVIDER).indexed == []
 
 
-def publisher_of_id(db: Session, document: Document) -> Employee:
-    return db.exec(
-        select(Employee).where(col(Employee.id) == document.publisher_id)
-    ).one()
+def publisher_of_id(db: Session, document: Document) -> User:
+    return db.exec(select(User).where(col(User.id) == document.publisher_id)).one()
 
 
 def test_changing_the_embedding_model_indexes_every_document_again(
@@ -380,7 +376,7 @@ def uploaded(
     *,
     embedder: EmbeddingProvider = PROVIDER,
 ) -> DocumentPublic:
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     return documents.upload_document(
         db,
         publisher=publisher,
@@ -471,7 +467,7 @@ def test_a_pdf_page_that_cannot_be_read_does_not_cost_the_other_pages(
 def test_an_upload_whose_text_cannot_be_read_is_refused_and_embeds_nothing(
     db: Session, filename: str, content: bytes, refusal: type[Exception]
 ) -> None:
-    publisher = create_random_employee(db)
+    publisher = create_random_user(db)
     provider = CountingProvider()
 
     with pytest.raises(refusal):
@@ -546,7 +542,7 @@ def test_a_replacement_that_cannot_be_indexed_changes_nothing(
 def test_a_refused_replacement_embeds_nothing(db: Session) -> None:
     document = uploaded(db, "handbook.pdf", sample("handbook.pdf"))
     markdown_document = published(db)
-    outsider = create_random_employee(db)
+    outsider = create_random_user(db)
     provider = CountingProvider()
 
     with pytest.raises(documents.DocumentNotFound):

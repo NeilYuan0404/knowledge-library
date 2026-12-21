@@ -1,7 +1,7 @@
 import {
   DocumentsService,
-  EmployeesService,
   LoginService,
+  UsersService,
   WorkspacesService,
 } from "../../src/client"
 import { client } from "../../src/client/client.gen"
@@ -29,7 +29,7 @@ const administratorHeaders = async () => {
   return { Authorization: `Bearer ${administratorToken}` }
 }
 
-export const createEmployee = async ({
+export const createUser = async ({
   email,
   password,
   is_active = true,
@@ -40,12 +40,12 @@ export const createEmployee = async ({
   is_active?: boolean
   is_administrator?: boolean
 }) => {
-  const response = await EmployeesService.createEmployee({
+  const response = await UsersService.createUser({
     headers: await administratorHeaders(),
     body: {
       email,
       password,
-      full_name: "Test Employee",
+      full_name: "Test User",
       is_active,
       is_administrator,
     },
@@ -53,48 +53,48 @@ export const createEmployee = async ({
   return response.data
 }
 
-export const changeEmployee = async (
-  employeeId: string,
+export const changeUser = async (
+  userId: string,
   change: { is_active?: boolean; is_administrator?: boolean },
 ) => {
-  await EmployeesService.updateEmployee({
+  await UsersService.updateUser({
     headers: await administratorHeaders(),
-    path: { employee_id: employeeId },
+    path: { user_id: userId },
     body: change,
   })
 }
 
 // Enough later records to push `keep` past the first API page of 100.
-export const createEmployeesPastFirstPage = async (keep: {
+export const createUsersPastFirstPage = async (keep: {
   email: string
   password: string
 }) => {
-  const employee = await createEmployee(keep)
+  const user = await createUser(keep)
   const extras = 100
   const padded = []
   for (let i = 0; i < extras; i++) {
     padded.push(
-      await createEmployee({
+      await createUser({
         email: `pad-${crypto.randomUUID()}@example.com`,
         password: keep.password,
       }),
     )
   }
-  return { employee, padded }
+  return { user, padded }
 }
 
 // Workspaces are an Administrator's to create and fill, so tests do it the
 // same way.
-export const createWorkspace = async (name: string, employeeIds: string[]) => {
+export const createWorkspace = async (name: string, userIds: string[]) => {
   const headers = await administratorHeaders()
   const { data: workspace } = await WorkspacesService.createWorkspace({
     headers,
     body: { name },
   })
-  for (const employeeId of employeeIds) {
-    await WorkspacesService.addEmployeeToWorkspace({
+  for (const userId of userIds) {
+    await WorkspacesService.addUserToWorkspace({
       headers,
-      path: { workspace_id: workspace.id, employee_id: employeeId },
+      path: { workspace_id: workspace.id, user_id: userId },
     })
   }
   return workspace
@@ -102,16 +102,16 @@ export const createWorkspace = async (name: string, employeeIds: string[]) => {
 
 export const removeFromWorkspace = async (
   workspaceId: string,
-  employeeId: string,
+  userId: string,
 ) => {
-  await WorkspacesService.removeEmployeeFromWorkspace({
+  await WorkspacesService.removeUserFromWorkspace({
     headers: await administratorHeaders(),
-    path: { workspace_id: workspaceId, employee_id: employeeId },
+    path: { workspace_id: workspaceId, user_id: userId },
   })
 }
 
-// A Document is published by an Employee who belongs to its Workspace, so
-// tests sign in as that Employee to publish it.
+// A Document is published by a User who belongs to its Workspace, so
+// tests sign in as that User to publish it.
 export const publishDocument = async (
   { email, password }: { email: string; password: string },
   document: { workspace_id: string; title: string; body: string },

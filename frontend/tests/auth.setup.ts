@@ -1,6 +1,6 @@
 import { test as setup } from "@playwright/test"
 import { firstAdministrator, firstAdministratorPassword } from "./config.ts"
-import { submitLoginForm } from "./utils/employee.ts"
+import { submitLoginForm } from "./utils/user.ts"
 
 const authFile = "playwright/.auth/administrator.json"
 

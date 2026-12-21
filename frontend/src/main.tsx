@@ -19,10 +19,10 @@ client.setConfig({
   auth: () => localStorage.getItem("access_token") || "",
 })
 
-// A 401 means the session is over (signed out, invalid, or the Employee was
+// A 401 means the session is over (signed out, invalid, or the User was
 // disabled). Every API call, including route guards that bypass React Query,
 // returns to sign-in; the full page load also drops every cached query.
-// The dashboard fires several of these calls together, and React Query retries
+// Home fires several of these calls together, and React Query retries
 // each one. Assigning location on every 401 aborts the sign-in load already
 // in flight and leaves a blank document, so navigate once.
 let returningToSignIn = false
@@ -37,11 +37,11 @@ client.instance.interceptors.response.use(undefined, (error) => {
   return Promise.reject(error)
 })
 
-// A 403 means the Employee is still signed in but is no longer (or never was)
+// A 403 means the User is still signed in but is no longer (or never was)
 // an Administrator: refresh who they are and leave the Administrator pages.
 const handleForbidden = (error: Error) => {
   if (error instanceof AxiosError && error.response?.status === 403) {
-    queryClient.invalidateQueries({ queryKey: ["currentEmployee"] })
+    queryClient.invalidateQueries({ queryKey: ["currentUser"] })
     router.navigate({ to: "/" })
   }
 }
