@@ -4,6 +4,7 @@ import {
   createUser,
   createWorkspace,
   publishDocument,
+  publishDocuments,
   uploadDocument,
 } from "./utils/accountsApi"
 import { randomEmail, randomPassword } from "./utils/random"
@@ -52,10 +53,11 @@ test("A User publishes a Document that a colleague in the Workspace opens", asyn
   await colleaguePage
     .getByRole("link", { name: "Documents", exact: true })
     .click()
-  const row = colleaguePage.getByRole("row").filter({ hasText: title })
-  await expect(row).toContainText(workspaceName)
-  await expect(row).toContainText("Test User")
-  await row.getByRole("link", { name: title }).click()
+  const item = colleaguePage.getByRole("listitem").filter({ hasText: title })
+  await expect(item).toContainText(workspaceName)
+  await expect(item).toContainText("Test User")
+  await expect(item).toContainText(/\d{1,2}\/\d{1,2}\/\d{4}/)
+  await item.getByRole("link", { name: title }).click()
   await expect(
     colleaguePage.getByRole("heading", { name: "Welcome aboard" }),
   ).toBeVisible()
@@ -195,6 +197,64 @@ test("A failed load is not an empty library", async ({ browser }) => {
   await expect(publishPage.getByText("nowhere to publish")).toBeVisible()
 })
 
+test("A User loads Documents past the first hundred, retrying what fails", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000)
+  const user = { email: randomEmail(), password: randomPassword() }
+  const { id: userId } = await createUser(user)
+  const workspace = await createWorkspace(`Workspace ${randomSuffix()}`, [
+    userId,
+  ])
+  // Newest first, so the first published is the one past the first page
+  const oldest = `Oldest ${randomSuffix()}`
+  await publishDocuments(
+    user,
+    Array.from({ length: 101 }, (_, index) => ({
+      workspace_id: workspace.id,
+      title: index === 0 ? oldest : `Later ${index}`,
+      body: "Short",
+    })),
+  )
+
+  const page = await openSignedOutPage(browser)
+  await logInUser(page, user.email, user.password)
+  await page.route(/\/api\/v1\/documents\/?/, (route) => route.abort())
+  await page.goto("/documents")
+  const failed = page
+    .getByRole("alert")
+    .filter({ hasText: "Documents could not be loaded." })
+  await expect(failed).toBeVisible()
+  await expect(
+    page.getByRole("link", { name: "Publish Document" }),
+  ).toBeVisible()
+  await expect(
+    page.getByText("There are no Documents to read yet"),
+  ).toHaveCount(0)
+  await page.unroute(/\/api\/v1\/documents\/?/)
+  await failed.getByRole("button", { name: "Try again" }).click()
+
+  await expect(page.getByRole("link", { name: "Later 100" })).toBeVisible()
+  await expect(page.getByRole("link", { name: oldest })).toHaveCount(0)
+
+  // A later page that fails keeps the Documents already loaded
+  await page.route(/\/api\/v1\/documents\/?/, (route) => route.abort())
+  const more = page.getByRole("button", { name: "Show more Documents" })
+  await more.click()
+  const moreFailed = page
+    .getByRole("alert")
+    .filter({ hasText: "More Documents could not be loaded." })
+  await expect(moreFailed).toBeVisible()
+  await expect(page.getByRole("link", { name: "Later 100" })).toBeVisible()
+  await page.unroute(/\/api\/v1\/documents\/?/)
+  await moreFailed.getByRole("button", { name: "Try again" }).click()
+
+  await expect(page.getByRole("link", { name: oldest })).toBeVisible()
+  await expect(more).toHaveCount(0)
+  await page.getByRole("link", { name: oldest }).click()
+  await expect(page.getByRole("heading", { name: oldest })).toBeVisible()
+})
+
 test("A User can publish into a Workspace past the first hundred they belong to", async ({
   browser,
 }) => {
@@ -332,9 +392,9 @@ test("A User uploads a PDF that a colleague in the Workspace opens as it was", a
   await colleaguePage
     .getByRole("link", { name: "Documents", exact: true })
     .click()
-  const row = colleaguePage.getByRole("row").filter({ hasText: title })
-  await expect(row).toContainText(workspaceName)
-  await row.getByRole("link", { name: title }).click()
+  const item = colleaguePage.getByRole("listitem").filter({ hasText: title })
+  await expect(item).toContainText(workspaceName)
+  await item.getByRole("link", { name: title }).click()
 
   const downloading = colleaguePage.waitForEvent("download")
   await colleaguePage.getByRole("button", { name: "Download original" }).click()
