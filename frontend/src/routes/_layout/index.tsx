@@ -1,11 +1,10 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { FileText, FolderKanban } from "lucide-react"
 
 import { DocumentsService } from "@/client"
 import { LoadFailed } from "@/components/Common/LoadFailed"
+import { AskQuestion } from "@/components/Conversations/AskQuestion"
 import { Skeleton } from "@/components/ui/skeleton"
-import useAuth from "@/hooks/useAuth"
 import { useMyWorkspaces } from "@/hooks/useMyWorkspaces"
 
 export const Route = createFileRoute("/_layout/")({
@@ -23,29 +22,27 @@ function MyWorkspaces() {
   const { data, isPending, isError, refetch } = useMyWorkspaces()
 
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">Your Workspaces</h2>
+    <section aria-labelledby="your-workspaces" className="flex flex-col gap-3">
+      <h2 id="your-workspaces" className="text-xl font-semibold tracking-tight">
+        Your Workspaces
+      </h2>
       {isPending ? (
-        <Skeleton className="h-10 w-64" />
+        <Skeleton className="h-24 w-full" />
       ) : isError && !data ? (
         <LoadFailed
           message="Your Workspaces could not be loaded."
           onRetry={() => refetch()}
         />
       ) : data?.data.length ? (
-        <ul className="flex flex-wrap gap-2">
+        <ul className="divide-y rounded-lg border bg-card">
           {data.data.map((workspace) => (
-            <li
-              key={workspace.id}
-              className="flex items-center gap-2 rounded-md border px-3 py-2"
-            >
-              <FolderKanban className="size-4 text-muted-foreground" />
+            <li key={workspace.id} className="px-4 py-3 break-words">
               {workspace.name}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-muted-foreground">
+        <p className="py-6 text-center text-muted-foreground">
           You belong to no Workspace yet. An Administrator can add you to one.
         </p>
       )}
@@ -62,71 +59,67 @@ function RecentDocuments() {
     retry: 1,
   })
 
-  if (isPending) return <Skeleton className="h-24 w-full" />
-  if (isError && !data) {
-    return (
-      <LoadFailed
-        message="Documents could not be loaded."
-        onRetry={() => refetch()}
-      />
-    )
-  }
-  if (!data?.data.length) {
-    return (
-      <div className="flex flex-col items-center justify-center text-center py-12">
-        <div className="rounded-full bg-muted p-4 mb-4">
-          <FileText className="size-8 text-muted-foreground" />
-        </div>
-        <h2 className="text-lg font-semibold">
-          There are no Documents to read yet
-        </h2>
-        <p className="text-muted-foreground">
-          Documents published in your Workspaces will appear here
-        </p>
-      </div>
-    )
-  }
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-lg font-semibold">Recent Documents</h2>
-        <Link to="/documents" className="text-sm hover:underline">
+    <section aria-labelledby="recent-documents" className="flex flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2
+          id="recent-documents"
+          className="text-xl font-semibold tracking-tight"
+        >
+          Recent Documents
+        </h2>
+        <Link
+          to="/documents"
+          className="shrink-0 text-sm text-primary hover:underline"
+        >
           All Documents
         </Link>
       </div>
-      <ul className="flex flex-col divide-y rounded-md border">
-        {data.data.map((document) => (
-          <li key={document.id} className="flex items-center gap-3 px-3 py-2">
-            <FileText className="size-4 shrink-0 text-muted-foreground" />
-            <Link
-              to="/documents/$documentId"
-              params={{ documentId: document.id }}
-              className="truncate font-medium hover:underline"
+      {isPending ? (
+        <Skeleton className="h-40 w-full" />
+      ) : isError && !data ? (
+        <LoadFailed
+          message="Documents could not be loaded."
+          onRetry={() => refetch()}
+        />
+      ) : data?.data.length ? (
+        <ul className="divide-y rounded-lg border bg-card">
+          {data.data.map((document) => (
+            <li
+              key={document.id}
+              className="flex flex-col px-4 py-3 break-words"
             >
-              {document.title}
-            </Link>
-            <span className="ml-auto shrink-0 text-sm text-muted-foreground">
-              {document.workspace_name} · {document.publisher}
-            </span>
-          </li>
-        ))}
-      </ul>
+              <Link
+                to="/documents/$documentId"
+                params={{ documentId: document.id }}
+                className="self-start max-w-full font-medium hover:text-primary hover:underline"
+              >
+                {document.title}
+              </Link>
+              <span className="text-sm text-muted-foreground">
+                {document.workspace_name} · {document.publisher}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="py-6 text-center text-muted-foreground">
+          <h3 className="font-medium">There are no Documents to read yet</h3>
+          <p>Documents published in your Workspaces will appear here</p>
+        </div>
+      )}
     </section>
   )
 }
 
 function Home() {
-  const { user: currentUser } = useAuth()
-
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl truncate max-w-sm">
-          Hi, {currentUser?.full_name || currentUser?.email}
-        </h1>
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12">
+      <div className="flex min-w-0 flex-col gap-8">
+        <AskQuestion />
+        <RecentDocuments />
       </div>
       <MyWorkspaces />
-      <RecentDocuments />
     </div>
   )
 }
