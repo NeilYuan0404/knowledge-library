@@ -58,7 +58,7 @@ export function DocumentFields() {
             <FormLabel>
               Markdown <span className="text-destructive">*</span>
             </FormLabel>
-            <Tabs defaultValue="write">
+            <Tabs defaultValue="write" className="min-w-0">
               <TabsList>
                 <TabsTrigger value="write">Write</TabsTrigger>
                 <TabsTrigger value="preview">Preview</TabsTrigger>
@@ -73,7 +73,7 @@ export function DocumentFields() {
                 </FormControl>
               </TabsContent>
               <TabsContent value="preview">
-                <div className="min-h-80 rounded-md border p-4">
+                <div className="min-h-80 rounded-md border bg-card p-4">
                   {body ? (
                     <Markdown>{body}</Markdown>
                   ) : (

@@ -49,11 +49,11 @@ export function Original({
   })
 
   return (
-    <div className="flex flex-col gap-3 rounded-md border p-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-center gap-3">
+    <div className="flex flex-col gap-3 rounded-lg border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 items-center gap-3">
         <FileText className="size-8 shrink-0 text-muted-foreground" />
-        <div className="flex flex-col">
-          <span className="font-medium break-all">{original.filename}</span>
+        <div className="flex min-w-0 flex-col">
+          <span className="font-medium break-words">{original.filename}</span>
           <span className="text-sm text-muted-foreground">
             {describeSize(original.size)}
           </span>
