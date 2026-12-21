@@ -35,8 +35,8 @@ const AddWorkspace = () => {
       onOpenChange={setIsOpen}
       trigger={
         <DialogTrigger asChild>
-          <Button className="my-4">
-            <Plus className="mr-2" />
+          <Button>
+            <Plus />
             Add Workspace
           </Button>
         </DialogTrigger>

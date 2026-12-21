@@ -27,6 +27,21 @@ test("Add User button is visible", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Add User" })).toBeVisible()
 })
 
+test("Users that fail to load can be retried", async ({ page }) => {
+  await page.route("**/api/v1/users/?*", (route) =>
+    route.fulfill({ status: 500, json: {} }),
+  )
+  await page.goto("/users")
+  await expect(page.getByRole("alert")).toContainText(
+    "Users could not be loaded",
+    { timeout: 15_000 },
+  )
+
+  await page.unrouteAll()
+  await page.getByRole("button", { name: "Try again" }).click()
+  await findRowOnAnyTablePage(page, firstAdministrator)
+})
+
 test("An Administrator can open a User past the first 100", async ({
   page,
 }) => {

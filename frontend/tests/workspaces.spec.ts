@@ -122,3 +122,54 @@ test("A User who is not an Administrator cannot open the Workspaces page", async
   await userPage.goto("/workspaces")
   await userPage.waitForURL("/")
 })
+
+test("Workspaces that fail to load can be retried", async ({ page }) => {
+  const name = randomWorkspaceName()
+  await createWorkspace(name, [])
+  await page.route("**/api/v1/workspaces/?*", (route) =>
+    route.fulfill({ status: 500, json: {} }),
+  )
+  await page.goto("/workspaces")
+  await expect(page.getByRole("alert")).toContainText(
+    "Workspaces could not be loaded",
+    { timeout: 15_000 },
+  )
+  await expect(page.getByText("There are no Workspaces yet")).toBeHidden()
+
+  await page.unrouteAll()
+  await page.getByRole("button", { name: "Try again" }).click()
+  await findRowOnAnyTablePage(page, name)
+})
+
+test("Workspace members that fail to load are not mistaken for none", async ({
+  page,
+}) => {
+  const email = randomEmail()
+  const { id } = await createUser({ email, password: randomPassword() })
+  const name = randomWorkspaceName()
+  await createWorkspace(name, [id])
+  await page.route(/\/api\/v1\/workspaces\/[^/]+\/users/, (route) =>
+    route.fulfill({ status: 500, json: {} }),
+  )
+  await page.goto("/workspaces")
+  await findRowOnAnyTablePage(page, name)
+  await page
+    .getByRole("row")
+    .filter({ hasText: name })
+    .getByRole("button", { name: "Workspace actions" })
+    .click()
+  await page.getByRole("menuitem", { name: "Manage Users" }).click()
+
+  const dialog = page.getByRole("dialog")
+  await expect(dialog.getByRole("alert")).toContainText(
+    "The Users in this Workspace could not be loaded",
+    { timeout: 15_000 },
+  )
+  await expect(dialog.getByText("No User belongs")).toBeHidden()
+
+  await page.unrouteAll()
+  await dialog.getByRole("button", { name: "Try again" }).click()
+  await expect(
+    dialog.getByRole("listitem").filter({ hasText: email }),
+  ).toBeVisible()
+})
