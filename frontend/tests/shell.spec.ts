@@ -183,3 +183,29 @@ test("The library opens in the dark theme, whatever the system prefers", async (
   await page.getByRole("menuitem", { name: "System" }).click()
   await expect(page.locator("html")).toHaveClass("light")
 })
+
+test("An unknown page leads back Home", async ({ page }) => {
+  await page.goto("/no-such-page")
+  await expect(
+    page.getByText("The page you are looking for was not found."),
+  ).toBeVisible()
+
+  await page.getByRole("link", { name: "Go Back" }).click()
+  await expect(page).toHaveURL("/")
+  await expect(topBar(page)).toBeVisible()
+})
+
+test("An unexpected error leads back Home", async ({ page }) => {
+  await page.route("**/api/v1/users/me", (route) =>
+    route.fulfill({ status: 500, json: {} }),
+  )
+  await page.goto("/users")
+  await expect(
+    page.getByText("Something went wrong. Please try again."),
+  ).toBeVisible()
+
+  await page.unrouteAll()
+  await page.getByRole("link", { name: "Go Home" }).click()
+  await expect(page).toHaveURL("/")
+  await expect(topBar(page)).toBeVisible()
+})

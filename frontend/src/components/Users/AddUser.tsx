@@ -91,8 +91,8 @@ const AddUser = () => {
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button className="my-4">
-          <Plus className="mr-2" />
+        <Button>
+          <Plus />
           Add User
         </Button>
       </DialogTrigger>

@@ -7,6 +7,7 @@ import {
   type WorkspacePublic,
   WorkspacesService,
 } from "@/client"
+import { LoadFailed } from "@/components/Common/LoadFailed"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -98,7 +99,7 @@ const WorkspaceUsers = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="grid-cols-1 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Users in {workspace.name}</DialogTitle>
           <DialogDescription>
@@ -139,12 +140,17 @@ const WorkspaceUsers = ({
             <Skeleton className="h-8 w-full" />
             <Skeleton className="h-8 w-full" />
           </div>
-        ) : inWorkspace.data?.data.length ? (
-          <ul className="flex flex-col divide-y max-h-80 overflow-y-auto">
+        ) : !inWorkspace.data ? (
+          <LoadFailed
+            message="The Users in this Workspace could not be loaded."
+            onRetry={() => inWorkspace.refetch()}
+          />
+        ) : inWorkspace.data.data.length ? (
+          <ul className="max-h-80 divide-y overflow-y-auto rounded-lg border bg-card">
             {inWorkspace.data.data.map((user) => (
               <li
                 key={user.id}
-                className="flex items-center justify-between gap-2 py-2"
+                className="flex items-center justify-between gap-2 px-4 py-2"
               >
                 <span className="truncate">{userLabel(user)}</span>
                 <Button
@@ -161,7 +167,7 @@ const WorkspaceUsers = ({
             ))}
           </ul>
         ) : (
-          <p className="text-muted-foreground text-sm py-2">
+          <p className="py-4 text-center text-muted-foreground">
             No User belongs to this Workspace yet.
           </p>
         )}
