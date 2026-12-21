@@ -42,7 +42,7 @@ You can also configure these environment variables as needed:
 * `SMTP_USER`: The SMTP server user.
 * `EMAILS_FROM_EMAIL`: The email account used to send emails.
 * `SENTRY_DSN`: The DSN for Sentry.
-* `DOCUMENT_UPLOAD_MAX_BYTES`: The largest file an Employee can upload as a Document, in bytes. The default is 26214400 (25 MB).
+* `DOCUMENT_UPLOAD_MAX_BYTES`: The largest file a User can upload as a Document, in bytes. The default is 26214400 (25 MB).
 * `OPENAI_EMBEDDING_MODEL`, `OPENAI_ANSWER_MODEL`, `OPENAI_ANSWER_MAX_TOKENS`, `OPENAI_TIMEOUT_SECONDS` and `OPENAI_BASE_URL`: Which OpenAI models to use, and how; see [Document Indexing](./backend/README.md#document-indexing).
 * `EMBEDDING_DIMENSIONS`: The size of the vectors Documents are embedded as. The default is 1536; see [Document Indexing](./backend/README.md#document-indexing).
 * `ANSWER_MIN_SIMILARITY`: How alike a Document chunk must be to a question for an answer to use it. The default is 0.3; see [Conversations](./backend/README.md#conversations).

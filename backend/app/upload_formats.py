@@ -1,5 +1,5 @@
 """
-The file formats an Employee can upload as a Document, and how each is
+The file formats a User can upload as a Document, and how each is
 recognized.
 
 A file is accepted only when its name and its content agree on one of these
@@ -38,7 +38,7 @@ class PasswordProtected(UnreadableFile):
 
 @dataclass(frozen=True)
 class UploadFormat:
-    # How the format is named to the Employee
+    # How the format is named to the User
     name: str
     extension: str
     content_type: str

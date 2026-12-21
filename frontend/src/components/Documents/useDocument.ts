@@ -6,7 +6,7 @@ import { DocumentsService } from "@/client"
 export const isNotFound = (error: Error) =>
   error instanceof AxiosError && error.response?.status === 404
 
-/** A Document as the current Employee may read it. */
+/** A Document as the current User may read it. */
 export function useDocument(documentId: string) {
   return useQuery({
     queryKey: ["documents", documentId],

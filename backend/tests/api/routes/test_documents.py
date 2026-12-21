@@ -12,13 +12,13 @@ from httpx2 import Response
 from sqlmodel import Session
 
 from app.core.config import settings
-from app.models import EmployeeCreate
-from tests.utils.employee import (
-    add_employee,
-    create_random_employee,
-    employee_authentication_headers,
-)
+from app.models import UserCreate
 from tests.utils.uploads import DOCX, LEGACY_DOC, PDF
+from tests.utils.user import (
+    add_user,
+    create_random_user,
+    user_authentication_headers,
+)
 from tests.utils.utils import (
     get_administrator_token_headers,
     random_email,
@@ -29,21 +29,17 @@ DOCUMENTS = f"{settings.API_V1_STR}/documents"
 WORKSPACES = f"{settings.API_V1_STR}/workspaces"
 
 
-def signed_in_employee(
+def signed_in_user(
     client: TestClient, db: Session, full_name: str | None = None
 ) -> tuple[str, dict[str, str]]:
-    """Add an Employee and sign them in, returning their id and headers."""
+    """Add a User and sign them in, returning their id and headers."""
     email, password = random_email(), random_lower_string()
-    employee = add_employee(
-        db, EmployeeCreate(email=email, password=password, full_name=full_name)
-    )
-    headers = employee_authentication_headers(
-        client=client, email=email, password=password
-    )
-    return str(employee.id), headers
+    user = add_user(db, UserCreate(email=email, password=password, full_name=full_name))
+    headers = user_authentication_headers(client=client, email=email, password=password)
+    return str(user.id), headers
 
 
-def workspace_with(client: TestClient, *employee_ids: str) -> str:
+def workspace_with(client: TestClient, *user_ids: str) -> str:
     administrator = get_administrator_token_headers(client)
     r = client.post(
         f"{WORKSPACES}/",
@@ -52,9 +48,9 @@ def workspace_with(client: TestClient, *employee_ids: str) -> str:
     )
     assert r.status_code == 200
     workspace_id: str = r.json()["id"]
-    for employee_id in employee_ids:
+    for user_id in user_ids:
         r = client.put(
-            f"{WORKSPACES}/{workspace_id}/employees/{employee_id}",
+            f"{WORKSPACES}/{workspace_id}/users/{user_id}",
             headers=administrator,
         )
         assert r.status_code == 200
@@ -71,11 +67,11 @@ def publish(
     )
 
 
-def test_employee_publishes_and_a_colleague_lists_and_opens_it(
+def test_user_publishes_and_a_colleague_lists_and_opens_it(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
-    colleague_id, colleague = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
+    colleague_id, colleague = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id, colleague_id)
 
     r = publish(client, publisher, workspace_id, title="  Guide ")
@@ -101,8 +97,8 @@ def test_employee_publishes_and_a_colleague_lists_and_opens_it(
 def test_publishing_outside_ones_workspaces_is_refused(
     client: TestClient, db: Session, administrator_token_headers: dict[str, str]
 ) -> None:
-    workspace_id = workspace_with(client, str(create_random_employee(db).id))
-    _, outsider = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, str(create_random_user(db).id))
+    _, outsider = signed_in_user(client, db)
 
     for headers in (outsider, administrator_token_headers):
         r = publish(client, headers, workspace_id)
@@ -119,7 +115,7 @@ def test_publishing_outside_ones_workspaces_is_refused(
 def test_publishing_an_overlong_title_or_markdown_is_invalid(
     client: TestClient, db: Session, title: str, body: str
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id)
 
     r = client.post(
@@ -134,7 +130,7 @@ def test_publishing_an_overlong_title_or_markdown_is_invalid(
 def test_a_document_at_the_title_and_markdown_limits_is_published(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     title, body = "T" * 255, "m" * 100_000
 
     r = client.post(
@@ -151,7 +147,7 @@ def test_a_document_at_the_title_and_markdown_limits_is_published(
 
 
 def test_publishing_without_a_title_is_invalid(client: TestClient, db: Session) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id)
 
     r = publish(client, publisher, workspace_id, title="   ")
@@ -161,8 +157,8 @@ def test_publishing_without_a_title_is_invalid(client: TestClient, db: Session) 
 def test_opening_an_unreadable_document_is_not_found_like_a_missing_one(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
-    _, outsider = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
+    _, outsider = signed_in_user(client, db)
     document = publish(client, publisher, workspace_with(client, publisher_id)).json()
 
     unreadable = client.get(f"{DOCUMENTS}/{document['id']}", headers=outsider)
@@ -175,7 +171,7 @@ def test_opening_an_unreadable_document_is_not_found_like_a_missing_one(
 def test_administrator_opens_any_document(
     client: TestClient, db: Session, administrator_token_headers: dict[str, str]
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     document = publish(client, publisher, workspace_with(client, publisher_id)).json()
 
     r = client.get(f"{DOCUMENTS}/{document['id']}", headers=administrator_token_headers)
@@ -185,7 +181,7 @@ def test_administrator_opens_any_document(
 def test_a_document_cannot_be_moved_to_another_workspace(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id)
     document = publish(client, publisher, workspace_id).json()
 
@@ -202,7 +198,7 @@ def test_a_document_cannot_be_moved_to_another_workspace(
 def test_workspace_containing_a_document_cannot_be_deleted(
     client: TestClient, db: Session, administrator_token_headers: dict[str, str]
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id)
     publish(client, publisher, workspace_id)
 
@@ -220,11 +216,11 @@ def test_workspace_containing_a_document_cannot_be_deleted(
 def test_publisher_is_shown_by_name_or_by_email_when_they_have_none(
     client: TestClient, db: Session
 ) -> None:
-    named_id, named = signed_in_employee(client, db, full_name="Grace Hopper")
-    unnamed_id, unnamed = signed_in_employee(client, db)
+    named_id, named = signed_in_user(client, db, full_name="Grace Hopper")
+    unnamed_id, unnamed = signed_in_user(client, db)
     workspace_id = workspace_with(client, named_id, unnamed_id)
     unnamed_email = client.get(
-        f"{settings.API_V1_STR}/employees/me", headers=unnamed
+        f"{settings.API_V1_STR}/users/me", headers=unnamed
     ).json()["email"]
 
     by_named = publish(client, named, workspace_id).json()
@@ -242,7 +238,7 @@ def test_publisher_is_shown_by_name_or_by_email_when_they_have_none(
 def test_administrator_lists_documents_of_workspaces_they_do_not_belong_to(
     client: TestClient, db: Session, administrator_token_headers: dict[str, str]
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     document = publish(client, publisher, workspace_with(client, publisher_id)).json()
 
     r = client.get(f"{DOCUMENTS}/", headers=administrator_token_headers)
@@ -253,13 +249,13 @@ def test_administrator_lists_documents_of_workspaces_they_do_not_belong_to(
 def test_publisher_removed_from_the_workspace_can_no_longer_read_it(
     client: TestClient, db: Session, administrator_token_headers: dict[str, str]
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
-    colleague_id, colleague = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
+    colleague_id, colleague = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id, colleague_id)
     document = publish(client, publisher, workspace_id).json()
 
     r = client.delete(
-        f"{WORKSPACES}/{workspace_id}/employees/{publisher_id}",
+        f"{WORKSPACES}/{workspace_id}/users/{publisher_id}",
         headers=administrator_token_headers,
     )
     assert r.status_code == 200
@@ -283,8 +279,8 @@ NOT_PUBLISHER = (
 def test_publisher_changes_and_deletes_their_document(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
-    colleague_id, colleague = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
+    colleague_id, colleague = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id, colleague_id)
     document = publish(client, publisher, workspace_id).json()
     assert document["can_change"] is True
@@ -311,7 +307,7 @@ def test_publisher_changes_and_deletes_their_document(
 def test_changing_to_an_overlong_title_or_markdown_is_invalid(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     document = publish(client, publisher, workspace_with(client, publisher_id)).json()
 
     for change in ({"title": "x" * 256}, {"body": "x" * 100_001}):
@@ -326,7 +322,7 @@ def test_changing_to_an_overlong_title_or_markdown_is_invalid(
 def test_changing_to_an_empty_title_or_markdown_is_invalid(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     document = publish(client, publisher, workspace_with(client, publisher_id)).json()
 
     for change in ({"title": "  "}, {"body": ""}):
@@ -336,11 +332,11 @@ def test_changing_to_an_empty_title_or_markdown_is_invalid(
         assert r.status_code == 422
 
 
-def test_another_employee_in_the_workspace_cannot_change_or_delete_it(
+def test_another_user_in_the_workspace_cannot_change_or_delete_it(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
-    colleague_id, colleague = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
+    colleague_id, colleague = signed_in_user(client, db)
     document = publish(
         client, publisher, workspace_with(client, publisher_id, colleague_id)
     ).json()
@@ -356,11 +352,11 @@ def test_another_employee_in_the_workspace_cannot_change_or_delete_it(
     assert r.json()["title"] == "Guide"
 
 
-def test_employee_outside_the_workspace_changes_nothing_as_if_it_does_not_exist(
+def test_user_outside_the_workspace_changes_nothing_as_if_it_does_not_exist(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
-    _, outsider = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
+    _, outsider = signed_in_user(client, db)
     document = publish(client, publisher, workspace_with(client, publisher_id)).json()
 
     changed = client.patch(
@@ -375,10 +371,10 @@ def test_employee_outside_the_workspace_changes_nothing_as_if_it_does_not_exist(
 def test_publisher_removed_from_the_workspace_regains_their_document_on_rejoining(
     client: TestClient, db: Session, administrator_token_headers: dict[str, str]
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id)
     document = publish(client, publisher, workspace_id).json()
-    membership = f"{WORKSPACES}/{workspace_id}/employees/{publisher_id}"
+    membership = f"{WORKSPACES}/{workspace_id}/users/{publisher_id}"
 
     r = client.delete(membership, headers=administrator_token_headers)
     assert r.status_code == 200
@@ -404,10 +400,10 @@ def test_publisher_removed_from_the_workspace_regains_their_document_on_rejoinin
 def test_administrator_changes_and_deletes_any_document_and_is_named_by_the_change(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db, full_name="Ada Lovelace")
-    _, administrator = signed_in_employee(client, db, full_name="Grace Hopper")
+    publisher_id, publisher = signed_in_user(client, db, full_name="Ada Lovelace")
+    _, administrator = signed_in_user(client, db, full_name="Grace Hopper")
     r = client.patch(
-        f"{settings.API_V1_STR}/employees/{_id_of(client, administrator)}",
+        f"{settings.API_V1_STR}/users/{_id_of(client, administrator)}",
         headers=get_administrator_token_headers(client),
         json={"is_administrator": True},
     )
@@ -435,7 +431,7 @@ def test_administrator_changes_and_deletes_any_document_and_is_named_by_the_chan
 
 
 def _id_of(client: TestClient, headers: dict[str, str]) -> str:
-    me: str = client.get(f"{settings.API_V1_STR}/employees/me", headers=headers).json()[
+    me: str = client.get(f"{settings.API_V1_STR}/users/me", headers=headers).json()[
         "id"
     ]
     return me
@@ -468,11 +464,11 @@ def upload(
         ),
     ],
 )
-def test_employee_uploads_and_a_colleague_opens_the_original(
+def test_user_uploads_and_a_colleague_opens_the_original(
     client: TestClient, db: Session, filename: str, content: bytes, content_type: str
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
-    colleague_id, colleague = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
+    colleague_id, colleague = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id, colleague_id)
 
     r = upload(
@@ -514,7 +510,7 @@ def test_employee_uploads_and_a_colleague_opens_the_original(
 def test_uploading_another_format_is_refused_naming_the_supported_ones(
     client: TestClient, db: Session, filename: str, content: bytes
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id)
 
     r = upload(client, publisher, workspace_id, filename=filename, content=content)
@@ -528,7 +524,7 @@ def test_uploading_over_the_limit_is_refused_stating_it(
     client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(settings, "DOCUMENT_UPLOAD_MAX_BYTES", 1024 * 1024)
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id)
 
     r = upload(client, publisher, workspace_id, content=PDF + b"\0" * 1024 * 1024)
@@ -540,8 +536,8 @@ def test_uploading_over_the_limit_is_refused_stating_it(
 def test_uploading_outside_ones_workspaces_is_refused(
     client: TestClient, db: Session, administrator_token_headers: dict[str, str]
 ) -> None:
-    workspace_id = workspace_with(client, str(create_random_employee(db).id))
-    _, outsider = signed_in_employee(client, db)
+    workspace_id = workspace_with(client, str(create_random_user(db).id))
+    _, outsider = signed_in_user(client, db)
 
     for headers in (outsider, administrator_token_headers):
         r = upload(client, headers, workspace_id)
@@ -562,7 +558,7 @@ def test_uploading_outside_ones_workspaces_is_refused(
 def test_uploading_with_an_invalid_title_or_workspace_is_invalid(
     client: TestClient, db: Session, form: dict[str, str]
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id)
 
     r = client.post(
@@ -577,7 +573,7 @@ def test_uploading_with_an_invalid_title_or_workspace_is_invalid(
 
 
 def test_uploading_without_a_file_is_invalid(client: TestClient, db: Session) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id)
 
     r = client.post(
@@ -592,8 +588,8 @@ def test_uploading_without_a_file_is_invalid(client: TestClient, db: Session) ->
 def test_original_requested_directly_is_hidden_from_those_who_cannot_read_it(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
-    _, outsider = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
+    _, outsider = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id)
     document_id = upload(client, publisher, workspace_id).json()["id"]
     original = f"{DOCUMENTS}/{document_id}/original"
@@ -607,7 +603,7 @@ def test_original_requested_directly_is_hidden_from_those_who_cannot_read_it(
 
 
 def test_markdown_document_has_no_original(client: TestClient, db: Session) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     document = publish(client, publisher, workspace_with(client, publisher_id)).json()
     assert document["original"] is None
 
@@ -619,7 +615,7 @@ def test_markdown_document_has_no_original(client: TestClient, db: Session) -> N
 def test_editing_an_uploads_markdown_is_refused(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     document_id = upload(
         client, publisher, workspace_with(client, publisher_id)
     ).json()["id"]
@@ -651,8 +647,8 @@ def replace(
 def test_publisher_retitles_replaces_and_deletes_their_upload(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
-    colleague_id, colleague = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
+    colleague_id, colleague = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id, colleague_id)
     document = upload(client, publisher, workspace_id).json()
     url = f"{DOCUMENTS}/{document['id']}"
@@ -685,7 +681,7 @@ def test_publisher_retitles_replaces_and_deletes_their_upload(
 def test_replacing_and_retitling_an_upload_is_one_change(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     document = upload(client, publisher, workspace_with(client, publisher_id)).json()
 
     r = replace(client, publisher, document["id"], title="Annual report")
@@ -700,7 +696,7 @@ def test_replacing_and_retitling_an_upload_is_one_change(
 def test_a_refused_replacement_does_not_retitle_the_upload(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     document = upload(client, publisher, workspace_with(client, publisher_id)).json()
 
     r = replace(
@@ -723,7 +719,7 @@ def test_a_refused_replacement_does_not_retitle_the_upload(
 def test_administrator_replaces_any_upload_and_is_named_by_the_change(
     client: TestClient, db: Session, administrator_token_headers: dict[str, str]
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     document = upload(client, publisher, workspace_with(client, publisher_id)).json()
 
     r = replace(client, administrator_token_headers, document["id"])
@@ -738,7 +734,7 @@ def test_replacing_with_another_format_or_too_large_a_file_is_refused_and_keeps_
     client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(settings, "DOCUMENT_UPLOAD_MAX_BYTES", 1024 * 1024)
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     document_id = upload(
         client, publisher, workspace_with(client, publisher_id)
     ).json()["id"]
@@ -757,9 +753,9 @@ def test_replacing_with_another_format_or_too_large_a_file_is_refused_and_keeps_
 def test_only_its_publisher_or_an_administrator_replaces_an_upload(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
-    colleague_id, colleague = signed_in_employee(client, db)
-    _, outsider = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
+    colleague_id, colleague = signed_in_user(client, db)
+    _, outsider = signed_in_user(client, db)
     document_id = upload(
         client, publisher, workspace_with(client, publisher_id, colleague_id)
     ).json()["id"]
@@ -779,7 +775,7 @@ def test_only_its_publisher_or_an_administrator_replaces_an_upload(
 def test_replacing_markdown_with_a_file_or_without_one_is_refused(
     client: TestClient, db: Session
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id)
     markdown_id = publish(client, publisher, workspace_id).json()["id"]
     upload_id = upload(client, publisher, workspace_id).json()["id"]
@@ -796,19 +792,19 @@ def test_replacing_markdown_with_a_file_or_without_one_is_refused(
 def test_upload_permissions_match_those_of_markdown(
     client: TestClient, db: Session, administrator_token_headers: dict[str, str]
 ) -> None:
-    publisher_id, publisher = signed_in_employee(client, db)
-    colleague_id, colleague = signed_in_employee(client, db)
+    publisher_id, publisher = signed_in_user(client, db)
+    colleague_id, colleague = signed_in_user(client, db)
     workspace_id = workspace_with(client, publisher_id, colleague_id)
     document_id = upload(client, publisher, workspace_id).json()["id"]
     url = f"{DOCUMENTS}/{document_id}"
 
-    # Another Employee in the Workspace neither retitles nor deletes it
+    # Another User in the Workspace neither retitles nor deletes it
     assert client.patch(url, headers=colleague, json={"title": "X"}).status_code == 400
     assert client.delete(url, headers=colleague).status_code == 400
 
     # Removed from the Workspace, the publisher can do nothing with it
     r = client.delete(
-        f"{WORKSPACES}/{workspace_id}/employees/{publisher_id}",
+        f"{WORKSPACES}/{workspace_id}/users/{publisher_id}",
         headers=administrator_token_headers,
     )
     assert r.status_code == 200

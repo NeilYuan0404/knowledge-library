@@ -42,12 +42,12 @@ def normalize_email(email: str) -> str:
 NormalizedEmail = Annotated[EmailStr, AfterValidator(normalize_email)]
 
 
-# The unique index on Employee.email, which decides whether an email is taken
-EMPLOYEE_EMAIL_INDEX = "ix_employee_email"
+# The unique index on User.email, which decides whether an email is taken
+USER_EMAIL_INDEX = "ix_user_email"
 
 
 # Shared properties
-class EmployeeBase(SQLModel):
+class UserBase(SQLModel):
     email: NormalizedEmail = Field(unique=True, index=True, max_length=255)
     is_active: bool = True
     is_administrator: bool = False
@@ -55,12 +55,12 @@ class EmployeeBase(SQLModel):
 
 
 # Properties to receive via API on creation
-class EmployeeCreate(EmployeeBase):
+class UserCreate(UserBase):
     password: str = Field(min_length=8, max_length=128)
 
 
 # Properties to receive via API on update, all are optional
-class EmployeeUpdate(SQLModel):
+class UserUpdate(SQLModel):
     email: NormalizedEmail | None = Field(default=None, max_length=255)
     is_active: bool | None = None
     is_administrator: bool | None = None
@@ -68,7 +68,7 @@ class EmployeeUpdate(SQLModel):
     password: str | None = Field(default=None, min_length=8, max_length=128)
 
 
-class EmployeeUpdateMe(SQLModel):
+class UserUpdateMe(SQLModel):
     full_name: str | None = Field(default=None, max_length=255)
     email: NormalizedEmail | None = Field(default=None, max_length=255)
 
@@ -79,20 +79,20 @@ class UpdatePassword(SQLModel):
 
 
 # Database model, database table inferred from class name
-class Employee(EmployeeBase, table=True):
+class User(UserBase, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     hashed_password: str
     created_at: datetime | None = Field(default_factory=get_datetime_utc)
 
 
 # Properties to return via API, id is always required
-class EmployeePublic(EmployeeBase):
+class UserPublic(UserBase):
     id: uuid.UUID
     created_at: datetime | None = None
 
 
-class EmployeesPublic(SQLModel):
-    data: list[EmployeePublic]
+class UsersPublic(SQLModel):
+    data: list[UserPublic]
     count: int
 
 
@@ -141,13 +141,13 @@ class WorkspacesPublic(SQLModel):
 
 
 class WorkspaceMembership(SQLModel, table=True):
-    """An Employee belonging to a Workspace; deleting either ends it."""
+    """A User belonging to a Workspace; deleting either ends it."""
 
     workspace_id: uuid.UUID = Field(
         foreign_key="workspace.id", primary_key=True, ondelete="CASCADE"
     )
-    employee_id: uuid.UUID = Field(
-        foreign_key="employee.id", primary_key=True, ondelete="CASCADE", index=True
+    user_id: uuid.UUID = Field(
+        foreign_key="user.id", primary_key=True, ondelete="CASCADE", index=True
     )
 
 
@@ -184,7 +184,7 @@ DOCUMENT_WORKSPACE_FK = "document_workspace_id_fkey"
 
 class Document(SQLModel, table=True):
     """
-    Markdown, or an uploaded file, that one Employee published into one
+    Markdown, or an uploaded file, that one User published into one
     Workspace they belonged to. It stays in that Workspace: nothing moves it,
     and the Workspace cannot be deleted while it is there.
     """
@@ -200,10 +200,10 @@ class Document(SQLModel, table=True):
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     workspace_id: uuid.UUID = Field(index=True)
-    publisher_id: uuid.UUID = Field(foreign_key="employee.id", index=True)
-    # The last Administrator who changed another Employee's Document
+    publisher_id: uuid.UUID = Field(foreign_key="user.id", index=True)
+    # The last Administrator who changed another User's Document
     changed_by_administrator_id: uuid.UUID | None = Field(
-        default=None, foreign_key="employee.id"
+        default=None, foreign_key="user.id"
     )
     title: str = Field(max_length=255)
     # The Markdown; None when the Document is an upload instead
@@ -288,7 +288,7 @@ class DocumentPublic(DocumentSummary):
     # found in it, such as in a scanned PDF; None until it is first indexed
     searchable: bool | None
     # Named like the publisher; None until an Administrator changes the
-    # Document of another Employee
+    # Document of another User
     changed_by_administrator: str | None
     # Whether the reader may change or delete it
     can_change: bool
@@ -323,12 +323,10 @@ MessageRole = Literal["question", "answer"]
 
 
 class Conversation(SQLModel, table=True):
-    """A private session of one Employee's questions and their answers."""
+    """A private session of one User's questions and their answers."""
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    employee_id: uuid.UUID = Field(
-        foreign_key="employee.id", ondelete="CASCADE", index=True
-    )
+    user_id: uuid.UUID = Field(foreign_key="user.id", ondelete="CASCADE", index=True)
     # The first question, shortened to fit, for a list to show
     title: str = Field(max_length=CONVERSATION_TITLE_LENGTH)
     created_at: datetime | None = Field(

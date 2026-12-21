@@ -1,23 +1,23 @@
 import { expect, test } from "@playwright/test"
 import {
-  createEmployee,
-  createEmployeesPastFirstPage,
+  createUser,
+  createUsersPastFirstPage,
   createWorkspace,
 } from "./utils/accountsApi"
-import { logInEmployee, openSignedOutPage } from "./utils/employee"
 import { randomEmail, randomPassword } from "./utils/random"
 import { findRowOnAnyTablePage } from "./utils/table"
+import { logInUser, openSignedOutPage } from "./utils/user"
 
 const randomWorkspaceName = () =>
   `Workspace ${Math.random().toString(36).substring(7)}`
 
-test("An Administrator creates a Workspace and adds an Employee to it", async ({
+test("An Administrator creates a Workspace and adds a User to it", async ({
   page,
   browser,
 }) => {
   const email = randomEmail()
   const password = randomPassword()
-  await createEmployee({ email, password })
+  await createUser({ email, password })
   const name = randomWorkspaceName()
 
   await page.goto("/workspaces")
@@ -29,22 +29,22 @@ test("An Administrator creates a Workspace and adds an Employee to it", async ({
   await findRowOnAnyTablePage(page, name)
   const row = page.getByRole("row").filter({ hasText: name })
   await row.getByRole("button", { name: "Workspace actions" }).click()
-  await page.getByRole("menuitem", { name: "Manage Employees" }).click()
+  await page.getByRole("menuitem", { name: "Manage Users" }).click()
 
   const dialog = page.getByRole("dialog")
-  await dialog.getByRole("combobox", { name: "Employee" }).click()
+  await dialog.getByRole("combobox", { name: "User" }).click()
   await page.getByRole("option", { name: email }).click()
   await dialog.getByRole("button", { name: "Add" }).click()
-  await expect(page.getByText("Employee added to the Workspace")).toBeVisible()
+  await expect(page.getByText("User added to the Workspace")).toBeVisible()
   await expect(
     dialog.getByRole("listitem").filter({ hasText: email }),
   ).toBeVisible()
 
-  // The Employee now sees the Workspace they belong to
-  const employeePage = await openSignedOutPage(browser)
-  await logInEmployee(employeePage, email, password)
+  // The User now sees the Workspace they belong to
+  const userPage = await openSignedOutPage(browser)
+  await logInUser(userPage, email, password)
   await expect(
-    employeePage.getByRole("listitem").filter({ hasText: name }),
+    userPage.getByRole("listitem").filter({ hasText: name }),
   ).toBeVisible()
 })
 
@@ -67,28 +67,28 @@ test("An Administrator can remove a Workspace member past the first 100", async 
   test.setTimeout(180_000)
   const email = randomEmail()
   const outsider = randomEmail()
-  await createEmployee({ email: outsider, password: randomPassword() })
-  const { employee, padded } = await createEmployeesPastFirstPage({
+  await createUser({ email: outsider, password: randomPassword() })
+  const { user, padded } = await createUsersPastFirstPage({
     email,
     password: randomPassword(),
   })
   const name = randomWorkspaceName()
   await createWorkspace(name, [
-    employee.id,
-    ...padded.map((paddedEmployee) => paddedEmployee.id),
+    user.id,
+    ...padded.map((paddedUser) => paddedUser.id),
   ])
 
   await page.goto("/workspaces")
   await findRowOnAnyTablePage(page, name)
   const row = page.getByRole("row").filter({ hasText: name })
   await row.getByRole("button", { name: "Workspace actions" }).click()
-  await page.getByRole("menuitem", { name: "Manage Employees" }).click()
+  await page.getByRole("menuitem", { name: "Manage Users" }).click()
 
   const dialog = page.getByRole("dialog")
   await expect(
     dialog.getByRole("button", { name: `Remove ${email}` }),
   ).toBeVisible()
-  await dialog.getByRole("combobox", { name: "Employee" }).click()
+  await dialog.getByRole("combobox", { name: "User" }).click()
   await expect(page.getByRole("option", { name: outsider })).toBeVisible()
 })
 
@@ -107,18 +107,18 @@ test("A Workspace name already in use is refused with a clear message", async ({
   ).toBeVisible()
 })
 
-test("An Employee who is not an Administrator cannot open the Workspaces page", async ({
+test("A User who is not an Administrator cannot open the Workspaces page", async ({
   browser,
 }) => {
   const email = randomEmail()
   const password = randomPassword()
-  await createEmployee({ email, password })
+  await createUser({ email, password })
 
-  const employeePage = await openSignedOutPage(browser)
-  await logInEmployee(employeePage, email, password)
+  const userPage = await openSignedOutPage(browser)
+  await logInUser(userPage, email, password)
   await expect(
-    employeePage.getByText("You belong to no Workspace yet"),
+    userPage.getByText("You belong to no Workspace yet"),
   ).toBeVisible()
-  await employeePage.goto("/workspaces")
-  await employeePage.waitForURL("/")
+  await userPage.goto("/workspaces")
+  await userPage.waitForURL("/")
 })

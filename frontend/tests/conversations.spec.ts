@@ -1,39 +1,37 @@
 import { expect, test } from "@playwright/test"
 import {
-  createEmployee,
+  createUser,
   createWorkspace,
   publishDocument,
   removeFromWorkspace,
 } from "./utils/accountsApi"
-import { logInEmployee, openSignedOutPage } from "./utils/employee"
 import { randomEmail, randomPassword } from "./utils/random"
+import { logInUser, openSignedOutPage } from "./utils/user"
 
 // A word no other Document in the library contains, so a question matches
 // only the Documents written around it
 const uniqueWord = () => `w${Math.random().toString(36).slice(2)}`
 
-test("An Employee asks a question and follows the citation to its Document", async ({
+test("A User asks a question and follows the citation to its Document", async ({
   browser,
 }) => {
-  const employee = { email: randomEmail(), password: randomPassword() }
+  const user = { email: randomEmail(), password: randomPassword() }
   const outsider = { email: randomEmail(), password: randomPassword() }
-  const { id: employeeId } = await createEmployee(employee)
-  const { id: outsiderId } = await createEmployee(outsider)
-  const readable = await createWorkspace(`Workspace ${uniqueWord()}`, [
-    employeeId,
-  ])
+  const { id: userId } = await createUser(user)
+  const { id: outsiderId } = await createUser(outsider)
+  const readable = await createWorkspace(`Workspace ${uniqueWord()}`, [userId])
   const sealed = await createWorkspace(`Workspace ${uniqueWord()}`, [
     outsiderId,
   ])
   const word = uniqueWord()
-  // Three Documents of one title: two the Employee can read, of which only
+  // Three Documents of one title: two the User can read, of which only
   // the first answers, and a better match they cannot read
-  await publishDocument(employee, {
+  await publishDocument(user, {
     workspace_id: readable.id,
     title: "Holidays",
     body: `Everyone gets ${word} days off.`,
   })
-  await publishDocument(employee, {
+  await publishDocument(user, {
     workspace_id: readable.id,
     title: "Holidays",
     body: "Public holidays follow the national calendar.",
@@ -45,7 +43,7 @@ test("An Employee asks a question and follows the citation to its Document", asy
   })
 
   const page = await openSignedOutPage(browser)
-  await logInEmployee(page, employee.email, employee.password)
+  await logInUser(page, user.email, user.password)
   await page.getByRole("link", { name: "Conversations" }).click()
   await page.getByLabel("Question").fill(`How many ${word} days off?`)
   await page.getByRole("button", { name: "Ask" }).click()
@@ -85,37 +83,35 @@ test("Someone else's Conversation is not found", async ({ browser, page }) => {
   const conversationUrl = page.url()
 
   const other = { email: randomEmail(), password: randomPassword() }
-  await createEmployee(other)
+  await createUser(other)
   const otherPage = await openSignedOutPage(browser)
-  await logInEmployee(otherPage, other.email, other.password)
+  await logInUser(otherPage, other.email, other.password)
   await otherPage.goto(conversationUrl)
 
   await expect(otherPage.getByText("Conversation not found")).toBeVisible()
 })
 
-test("An Employee reopens a Conversation, asks a follow-up, and finds a lost Document unavailable", async ({
+test("A User reopens a Conversation, asks a follow-up, and finds a lost Document unavailable", async ({
   browser,
 }) => {
-  const employee = { email: randomEmail(), password: randomPassword() }
-  const { id: employeeId } = await createEmployee(employee)
-  const workspace = await createWorkspace(`Workspace ${uniqueWord()}`, [
-    employeeId,
-  ])
+  const user = { email: randomEmail(), password: randomPassword() }
+  const { id: userId } = await createUser(user)
+  const workspace = await createWorkspace(`Workspace ${uniqueWord()}`, [userId])
   const word = uniqueWord()
-  await publishDocument(employee, {
+  await publishDocument(user, {
     workspace_id: workspace.id,
     title: "Holidays",
     body: `Everyone gets ${word} days off.`,
   })
 
   const page = await openSignedOutPage(browser)
-  await logInEmployee(page, employee.email, employee.password)
+  await logInUser(page, user.email, user.password)
   await page.getByRole("link", { name: "Conversations" }).click()
   await page.getByLabel("Question").fill(`How many ${word} days off?`)
   await page.getByRole("button", { name: "Ask" }).click()
   await expect(page.getByRole("region", { name: "Answer" })).toBeVisible()
 
-  // Away and back, through the list of the Employee's own Conversations
+  // Away and back, through the list of the User's own Conversations
   await page.getByRole("link", { name: "Documents" }).click()
   await page.getByRole("link", { name: "Conversations" }).click()
   await page.getByRole("link", { name: `How many ${word} days off?` }).click()
@@ -132,7 +128,7 @@ test("An Employee reopens a Conversation, asks a follow-up, and finds a lost Doc
   await expect(page.getByLabel("Follow-up question")).toHaveValue("")
 
   // Once the Document cannot be read, the answers and cited title stay
-  await removeFromWorkspace(workspace.id, employeeId)
+  await removeFromWorkspace(workspace.id, userId)
   await page.reload()
   await expect(answers).toHaveCount(2)
   await expect(answers.first()).toContainText(`Everyone gets ${word} days off.`)

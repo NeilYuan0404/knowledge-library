@@ -25,7 +25,7 @@ Review every diff for subtle bugs, security risks, and maintainability issues:
 
 ## 3. Automated Testing
 
-- **Test behavior through the interface of the module that owns it**, not through internal helpers or ORM implementation details. Rules that a domain module owns (such as Employee administration in `backend/app/employees.py`) are tested by calling that module against Postgres; HTTP tests cover how its outcomes map to status codes, and E2E flows cover what the user sees.
+- **Test behavior through the interface of the module that owns it**, not through internal helpers or ORM implementation details. Rules that a domain module owns (such as User administration in `backend/app/users.py`) are tested by calling that module against Postgres; HTTP tests cover how its outcomes map to status codes, and E2E flows cover what the user sees.
 - **Cover negative and boundary cases:** invalid inputs, wrong credentials, unauthorized roles, disabled accounts, and empty states.
 
 ## 4. Interactive Browser Verification & Visual Acceptance
@@ -64,7 +64,7 @@ Full procedure and report template: [`docs/production-readiness-audit.md`](docs/
    Every HTTP/LLM/Redis client sets explicit connect/read timeouts (no infinite defaults). Reuse a lifespan-scoped shared client / pool; do not create-and-destroy a client per request. Retries use exponential backoff with jitter and cover only idempotent calls / transient failures (`Timeout`, 429/502/503).
 
 5. **Security & authorization boundaries** _(human-check)_
-   Resource IDs in path/body must be scoped in the query (`WHERE` includes the acting Employee / Organization). High-cost endpoints (LLM, export, SMS) need rate limiting by Employee or IP when introduced. JWT: explicit `algorithms`; short-lived access tokens with a clear refresh story; know that signed tokens cannot be revoked unilaterally before expiry without separate storage.
+   Resource IDs in path/body must be scoped in the query (`WHERE` includes the acting User / Organization). High-cost endpoints (LLM, export, SMS) need rate limiting by User or IP when introduced. JWT: explicit `algorithms`; short-lived access tokens with a clear refresh story; know that signed tokens cannot be revoked unilaterally before expiry without separate storage.
 
 ### P0 · RAG / knowledge library
 

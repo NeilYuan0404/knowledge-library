@@ -2,7 +2,7 @@ import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { Suspense } from "react"
 
-import { EmployeesService, WorkspacesService } from "@/client"
+import { UsersService, WorkspacesService } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
 import { Skeleton } from "@/components/ui/skeleton"
 import AddWorkspace from "@/components/Workspaces/AddWorkspace"
@@ -25,8 +25,8 @@ function getWorkspacesQueryOptions() {
 export const Route = createFileRoute("/_layout/workspaces")({
   component: Workspaces,
   beforeLoad: async () => {
-    const { data: employee } = await EmployeesService.readEmployeeMe()
-    if (!employee.is_administrator) {
+    const { data: user } = await UsersService.readUserMe()
+    if (!user.is_administrator) {
       throw redirect({
         to: "/",
       })
@@ -60,7 +60,7 @@ function Workspaces() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Workspaces</h1>
           <p className="text-muted-foreground">
-            Manage Workspaces and which Employees belong to each
+            Manage Workspaces and which Users belong to each
           </p>
         </div>
         <AddWorkspace />

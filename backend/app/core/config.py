@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     FASTAPI_ENV: Literal["development"] | None = None
 
     PROJECT_NAME: str
-    # The largest file an Employee can upload as a Document: 25 MB
+    # The largest file a User can upload as a Document: 25 MB
     DOCUMENT_UPLOAD_MAX_BYTES: int = Field(default=25 * 1024 * 1024, gt=0)
     # Which models embed Documents and answer questions: OpenAI's, or the
     # offline fakes that development and tests use, which understand nothing.
@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     # what it costs
     OPENAI_ANSWER_MAX_TOKENS: int = Field(default=4000, gt=0)
     # How long a call to OpenAI may take before it is given up on; it is
-    # tried twice at most, while an Employee waits
+    # tried twice at most, while a User waits
     OPENAI_TIMEOUT_SECONDS: float = Field(default=30, gt=0)
     # The size of the vectors Document chunks are embedded as, at most 1536
     # for OpenAI's text-embedding-3-small; changing the size, or the model,

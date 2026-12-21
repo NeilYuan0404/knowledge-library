@@ -1,29 +1,29 @@
 import { readFileSync } from "node:fs"
 import { type Download, expect, test } from "@playwright/test"
 import {
-  createEmployee,
+  createUser,
   createWorkspace,
   publishDocument,
   uploadDocument,
 } from "./utils/accountsApi"
-import { logInEmployee, openSignedOutPage } from "./utils/employee"
 import { randomEmail, randomPassword } from "./utils/random"
+import { logInUser, openSignedOutPage } from "./utils/user"
 
 const randomSuffix = () => Math.random().toString(36).substring(7)
 
-test("An Employee publishes a Document that a colleague in the Workspace opens", async ({
+test("A User publishes a Document that a colleague in the Workspace opens", async ({
   browser,
 }) => {
   const publisher = { email: randomEmail(), password: randomPassword() }
   const colleague = { email: randomEmail(), password: randomPassword() }
-  const { id: publisherId } = await createEmployee(publisher)
-  const { id: colleagueId } = await createEmployee(colleague)
+  const { id: publisherId } = await createUser(publisher)
+  const { id: colleagueId } = await createUser(colleague)
   const workspaceName = `Workspace ${randomSuffix()}`
   await createWorkspace(workspaceName, [publisherId, colleagueId])
   const title = `Onboarding ${randomSuffix()}`
 
   const page = await openSignedOutPage(browser)
-  await logInEmployee(page, publisher.email, publisher.password)
+  await logInUser(page, publisher.email, publisher.password)
   await page.getByRole("link", { name: "Documents", exact: true }).click()
   await page.getByRole("link", { name: "Publish Document" }).click()
 
@@ -42,19 +42,19 @@ test("An Employee publishes a Document that a colleague in the Workspace opens",
     page.getByRole("heading", { name: "Welcome aboard" }),
   ).toBeVisible()
   await expect(page.getByRole("heading", { name: title })).toBeVisible()
-  await expect(page.getByText("Published by Test Employee")).toBeVisible()
+  await expect(page.getByText("Published by Test User")).toBeVisible()
   await expect(page.locator("strong", { hasText: "this" })).toBeVisible()
   await expect(page.locator("article script, article img")).toHaveCount(0)
   expect(await page.evaluate(() => "pwned" in window)).toBe(false)
 
   const colleaguePage = await openSignedOutPage(browser)
-  await logInEmployee(colleaguePage, colleague.email, colleague.password)
+  await logInUser(colleaguePage, colleague.email, colleague.password)
   await colleaguePage
     .getByRole("link", { name: "Documents", exact: true })
     .click()
   const row = colleaguePage.getByRole("row").filter({ hasText: title })
   await expect(row).toContainText(workspaceName)
-  await expect(row).toContainText("Test Employee")
+  await expect(row).toContainText("Test User")
   await row.getByRole("link", { name: title }).click()
   await expect(
     colleaguePage.getByRole("heading", { name: "Welcome aboard" }),
@@ -66,12 +66,12 @@ test("A Document from a Workspace one does not belong to cannot be opened", asyn
 }) => {
   const publisher = { email: randomEmail(), password: randomPassword() }
   const outsider = { email: randomEmail(), password: randomPassword() }
-  const { id: publisherId } = await createEmployee(publisher)
-  await createEmployee(outsider)
+  const { id: publisherId } = await createUser(publisher)
+  await createUser(outsider)
   await createWorkspace(`Workspace ${randomSuffix()}`, [publisherId])
 
   const page = await openSignedOutPage(browser)
-  await logInEmployee(page, publisher.email, publisher.password)
+  await logInUser(page, publisher.email, publisher.password)
   await page.goto("/documents/new")
   await page.getByRole("combobox", { name: "Workspace" }).click()
   await page.getByRole("option").first().click()
@@ -82,7 +82,7 @@ test("A Document from a Workspace one does not belong to cannot be opened", asyn
   const documentUrl = new URL(page.url()).pathname
 
   const outsiderPage = await openSignedOutPage(browser)
-  await logInEmployee(outsiderPage, outsider.email, outsider.password)
+  await logInUser(outsiderPage, outsider.email, outsider.password)
   await outsiderPage.goto(documentUrl)
   await expect(outsiderPage.getByText("Document not found")).toBeVisible()
   await expect(outsiderPage.getByText("Only for us")).toHaveCount(0)
@@ -93,8 +93,8 @@ test("The publisher edits a Document in place; a colleague may not", async ({
 }) => {
   const publisher = { email: randomEmail(), password: randomPassword() }
   const colleague = { email: randomEmail(), password: randomPassword() }
-  const { id: publisherId } = await createEmployee(publisher)
-  const { id: colleagueId } = await createEmployee(colleague)
+  const { id: publisherId } = await createUser(publisher)
+  const { id: colleagueId } = await createUser(colleague)
   const workspace = await createWorkspace(`Workspace ${randomSuffix()}`, [
     publisherId,
     colleagueId,
@@ -107,7 +107,7 @@ test("The publisher edits a Document in place; a colleague may not", async ({
   })
 
   const page = await openSignedOutPage(browser)
-  await logInEmployee(page, publisher.email, publisher.password)
+  await logInUser(page, publisher.email, publisher.password)
   await page.goto(`/documents/${document.id}`)
   await page.getByRole("link", { name: "Edit" }).click()
 
@@ -130,7 +130,7 @@ test("The publisher edits a Document in place; a colleague may not", async ({
 
   // A colleague reads the change but is offered neither edit nor delete
   const colleaguePage = await openSignedOutPage(browser)
-  await logInEmployee(colleaguePage, colleague.email, colleague.password)
+  await logInUser(colleaguePage, colleague.email, colleague.password)
   await colleaguePage.goto(`/documents/${document.id}`)
   await expect(
     colleaguePage.getByRole("heading", { name: "Final version" }),
@@ -148,13 +148,13 @@ test("The publisher edits a Document in place; a colleague may not", async ({
 })
 
 test("A failed load is not an empty library", async ({ browser }) => {
-  const employee = { email: randomEmail(), password: randomPassword() }
-  await createEmployee(employee)
+  const user = { email: randomEmail(), password: randomPassword() }
+  await createUser(user)
 
   const page = await openSignedOutPage(browser)
   await page.route(/\/api\/v1\/workspaces\/mine/, (route) => route.abort())
   await page.route(/\/api\/v1\/documents\/?/, (route) => route.abort())
-  await logInEmployee(page, employee.email, employee.password)
+  await logInUser(page, user.email, user.password)
 
   const workspaces = page
     .getByRole("alert")
@@ -183,7 +183,7 @@ test("A failed load is not an empty library", async ({ browser }) => {
   await publishPage.route(/\/api\/v1\/workspaces\/mine/, (route) =>
     route.abort(),
   )
-  await logInEmployee(publishPage, employee.email, employee.password)
+  await logInUser(publishPage, user.email, user.password)
   await publishPage.goto("/documents/new")
   const publish = publishPage
     .getByRole("alert")
@@ -195,24 +195,24 @@ test("A failed load is not an empty library", async ({ browser }) => {
   await expect(publishPage.getByText("nowhere to publish")).toBeVisible()
 })
 
-test("An Employee can publish into a Workspace past the first hundred they belong to", async ({
+test("A User can publish into a Workspace past the first hundred they belong to", async ({
   browser,
 }) => {
   test.setTimeout(180_000)
-  const employee = { email: randomEmail(), password: randomPassword() }
-  const { id: employeeId } = await createEmployee(employee)
+  const user = { email: randomEmail(), password: randomPassword() }
+  const { id: userId } = await createUser(user)
   const suffix = randomSuffix()
   const names = Array.from(
     { length: 101 },
     (_, index) => `Paged ${suffix} ${String(index).padStart(3, "0")}`,
   )
   for (const name of names) {
-    await createWorkspace(name, [employeeId])
+    await createWorkspace(name, [userId])
   }
   const lastName = names[100]
 
   const page = await openSignedOutPage(browser)
-  await logInEmployee(page, employee.email, employee.password)
+  await logInUser(page, user.email, user.password)
   await expect(page.getByText(lastName)).toBeVisible()
   await page.goto("/documents/new")
   await page.getByRole("combobox", { name: "Workspace" }).click()
@@ -227,11 +227,11 @@ test("An Employee can publish into a Workspace past the first hundred they belon
   await expect(page.getByText(lastName)).toBeVisible()
 })
 
-test("An Administrator edits another Employee's Document and is named, then deletes it after confirming", async ({
+test("An Administrator edits another User's Document and is named, then deletes it after confirming", async ({
   page,
 }) => {
   const publisher = { email: randomEmail(), password: randomPassword() }
-  const { id: publisherId } = await createEmployee(publisher)
+  const { id: publisherId } = await createUser(publisher)
   // The Administrator does not belong to this Workspace
   const workspace = await createWorkspace(`Workspace ${randomSuffix()}`, [
     publisherId,
@@ -251,7 +251,7 @@ test("An Administrator edits another Employee's Document and is named, then dele
   await expect(
     page.getByRole("heading", { name: "Corrected policy" }),
   ).toBeVisible()
-  await expect(page.getByText("Published by Test Employee")).toBeVisible()
+  await expect(page.getByText("Published by Test User")).toBeVisible()
   await expect(page.getByText("Changed by Administrator")).toBeVisible()
 
   // Deleting asks first; cancelling keeps the Document
@@ -283,19 +283,19 @@ const readDownload = async (download: Download) => {
   return Buffer.concat(chunks)
 }
 
-test("An Employee uploads a PDF that a colleague in the Workspace opens as it was", async ({
+test("A User uploads a PDF that a colleague in the Workspace opens as it was", async ({
   browser,
 }) => {
   const publisher = { email: randomEmail(), password: randomPassword() }
   const colleague = { email: randomEmail(), password: randomPassword() }
-  const { id: publisherId } = await createEmployee(publisher)
-  const { id: colleagueId } = await createEmployee(colleague)
+  const { id: publisherId } = await createUser(publisher)
+  const { id: colleagueId } = await createUser(colleague)
   const workspaceName = `Workspace ${randomSuffix()}`
   await createWorkspace(workspaceName, [publisherId, colleagueId])
   const title = `Annual report ${randomSuffix()}`
 
   const page = await openSignedOutPage(browser)
-  await logInEmployee(page, publisher.email, publisher.password)
+  await logInUser(page, publisher.email, publisher.password)
   await page.goto("/documents/new")
   await page.getByRole("tab", { name: "Upload PDF or .docx" }).click()
   await page.getByRole("combobox", { name: "Workspace" }).click()
@@ -323,12 +323,12 @@ test("An Employee uploads a PDF that a colleague in the Workspace opens as it wa
 
   await expect(page.getByRole("heading", { name: title })).toBeVisible()
   await expect(page.getByText("Annual report 2026.pdf")).toBeVisible()
-  await expect(page.getByText("Published by Test Employee")).toBeVisible()
+  await expect(page.getByText("Published by Test User")).toBeVisible()
   await expect(page.getByText("Not searchable")).toHaveCount(0)
   await expect(page.getByRole("button", { name: "Delete" })).toBeVisible()
 
   const colleaguePage = await openSignedOutPage(browser)
-  await logInEmployee(colleaguePage, colleague.email, colleague.password)
+  await logInUser(colleaguePage, colleague.email, colleague.password)
   await colleaguePage
     .getByRole("link", { name: "Documents", exact: true })
     .click()
@@ -348,8 +348,8 @@ test("The publisher retitles and replaces an upload; a colleague gets only the n
 }) => {
   const publisher = { email: randomEmail(), password: randomPassword() }
   const colleague = { email: randomEmail(), password: randomPassword() }
-  const { id: publisherId } = await createEmployee(publisher)
-  const { id: colleagueId } = await createEmployee(colleague)
+  const { id: publisherId } = await createUser(publisher)
+  const { id: colleagueId } = await createUser(colleague)
   const workspace = await createWorkspace(`Workspace ${randomSuffix()}`, [
     publisherId,
     colleagueId,
@@ -363,7 +363,7 @@ test("The publisher retitles and replaces an upload; a colleague gets only the n
   const title = `Report 2026 ${randomSuffix()}`
 
   const page = await openSignedOutPage(browser)
-  await logInEmployee(page, publisher.email, publisher.password)
+  await logInUser(page, publisher.email, publisher.password)
   await page.goto(`/documents/${document.id}`)
   await page.getByRole("link", { name: "Edit" }).click()
   // Its content is replaced, never edited here
@@ -395,7 +395,7 @@ test("The publisher retitles and replaces an upload; a colleague gets only the n
   await expect(page.getByText("Not searchable")).toBeVisible()
 
   const colleaguePage = await openSignedOutPage(browser)
-  await logInEmployee(colleaguePage, colleague.email, colleague.password)
+  await logInUser(colleaguePage, colleague.email, colleague.password)
   await colleaguePage.goto(`/documents/${document.id}`)
   await expect(
     colleaguePage.getByRole("heading", { name: title }),

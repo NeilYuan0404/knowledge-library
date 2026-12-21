@@ -12,8 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as LayoutRouteImport } from './routes/_layout'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
-import { Route as LayoutEmployeesRouteImport } from './routes/_layout/employees'
 import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
+import { Route as LayoutUsersRouteImport } from './routes/_layout/users'
 import { Route as LayoutWorkspacesRouteImport } from './routes/_layout/workspaces'
 import { Route as LayoutConversationsIndexRouteImport } from './routes/_layout/conversations/index'
 import { Route as LayoutConversationsConversationIdRouteImport } from './routes/_layout/conversations/$conversationId'
@@ -36,14 +36,14 @@ const LayoutIndexRoute = LayoutIndexRouteImport.update({
   path: '/',
   getParentRoute: () => LayoutRoute,
 } as any)
-const LayoutEmployeesRoute = LayoutEmployeesRouteImport.update({
-  id: '/employees',
-  path: '/employees',
-  getParentRoute: () => LayoutRoute,
-} as any)
 const LayoutSettingsRoute = LayoutSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutUsersRoute = LayoutUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
   getParentRoute: () => LayoutRoute,
 } as any)
 const LayoutWorkspacesRoute = LayoutWorkspacesRouteImport.update({
@@ -89,8 +89,8 @@ const LayoutDocumentsDocumentIdEditRoute =
 export interface FileRoutesByFullPath {
   '/': typeof LayoutIndexRoute
   '/login': typeof LoginRoute
-  '/employees': typeof LayoutEmployeesRoute
   '/settings': typeof LayoutSettingsRoute
+  '/users': typeof LayoutUsersRoute
   '/workspaces': typeof LayoutWorkspacesRoute
   '/conversations/$conversationId': typeof LayoutConversationsConversationIdRoute
   '/documents/$documentId': typeof LayoutDocumentsDocumentIdRoute
@@ -101,8 +101,8 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
-  '/employees': typeof LayoutEmployeesRoute
   '/settings': typeof LayoutSettingsRoute
+  '/users': typeof LayoutUsersRoute
   '/workspaces': typeof LayoutWorkspacesRoute
   '/': typeof LayoutIndexRoute
   '/conversations/$conversationId': typeof LayoutConversationsConversationIdRoute
@@ -116,8 +116,8 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_layout': typeof LayoutRouteWithChildren
   '/login': typeof LoginRoute
-  '/_layout/employees': typeof LayoutEmployeesRoute
   '/_layout/settings': typeof LayoutSettingsRoute
+  '/_layout/users': typeof LayoutUsersRoute
   '/_layout/workspaces': typeof LayoutWorkspacesRoute
   '/_layout/': typeof LayoutIndexRoute
   '/_layout/conversations/$conversationId': typeof LayoutConversationsConversationIdRoute
@@ -132,8 +132,8 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/login'
-    | '/employees'
     | '/settings'
+    | '/users'
     | '/workspaces'
     | '/conversations/$conversationId'
     | '/documents/$documentId'
@@ -144,8 +144,8 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
-    | '/employees'
     | '/settings'
+    | '/users'
     | '/workspaces'
     | '/'
     | '/conversations/$conversationId'
@@ -158,8 +158,8 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_layout'
     | '/login'
-    | '/_layout/employees'
     | '/_layout/settings'
+    | '/_layout/users'
     | '/_layout/workspaces'
     | '/_layout/'
     | '/_layout/conversations/$conversationId'
@@ -198,18 +198,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutIndexRouteImport
       parentRoute: typeof LayoutRoute
     }
-    '/_layout/employees': {
-      id: '/_layout/employees'
-      path: '/employees'
-      fullPath: '/employees'
-      preLoaderRoute: typeof LayoutEmployeesRouteImport
-      parentRoute: typeof LayoutRoute
-    }
     '/_layout/settings': {
       id: '/_layout/settings'
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof LayoutSettingsRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/users': {
+      id: '/_layout/users'
+      path: '/users'
+      fullPath: '/users'
+      preLoaderRoute: typeof LayoutUsersRouteImport
       parentRoute: typeof LayoutRoute
     }
     '/_layout/workspaces': {
@@ -265,8 +265,8 @@ declare module '@tanstack/react-router' {
 }
 
 interface LayoutRouteChildren {
-  LayoutEmployeesRoute: typeof LayoutEmployeesRoute
   LayoutSettingsRoute: typeof LayoutSettingsRoute
+  LayoutUsersRoute: typeof LayoutUsersRoute
   LayoutWorkspacesRoute: typeof LayoutWorkspacesRoute
   LayoutIndexRoute: typeof LayoutIndexRoute
   LayoutConversationsConversationIdRoute: typeof LayoutConversationsConversationIdRoute
@@ -278,8 +278,8 @@ interface LayoutRouteChildren {
 }
 
 const LayoutRouteChildren: LayoutRouteChildren = {
-  LayoutEmployeesRoute: LayoutEmployeesRoute,
   LayoutSettingsRoute: LayoutSettingsRoute,
+  LayoutUsersRoute: LayoutUsersRoute,
   LayoutWorkspacesRoute: LayoutWorkspacesRoute,
   LayoutIndexRoute: LayoutIndexRoute,
   LayoutConversationsConversationIdRoute:

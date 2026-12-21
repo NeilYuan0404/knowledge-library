@@ -2,11 +2,11 @@
 Documents: publishing them, deciding who can list and read them, and who can
 change or delete them.
 
-An Employee reads the Documents of the Workspaces they belong to; an
+A User reads the Documents of the Workspaces they belong to; an
 Administrator reads every Document (ADR 0002). Anyone publishes only into a
 Workspace they belong to. The publisher changes or deletes their Document
 only while they can still read it; an Administrator always can, and a change
-they make to another Employee's Document names them beside the publisher. A
+they make to another User's Document names them beside the publisher. A
 Document a reader cannot read is reported exactly as one that does not exist.
 Reading is never recorded.
 
@@ -56,7 +56,7 @@ from app.models import (
     DocumentSummary,
     DocumentUpdate,
     DocumentUpload,
-    Employee,
+    User,
     Workspace,
     WorkspaceMembership,
 )
@@ -82,7 +82,7 @@ class DocumentNotFound(DocumentRefused):
 
 class NotPublisher(DocumentRefused):
     """
-    The Employee can read the Document but neither published it nor is an
+    The User can read the Document but neither published it nor is an
     Administrator, so they cannot change or delete it.
     """
 
@@ -133,12 +133,12 @@ class Original:
 def publish_document(
     session: Session,
     *,
-    publisher: Employee,
+    publisher: User,
     document_in: DocumentCreate,
     embedder: EmbeddingProvider | None = None,
 ) -> DocumentPublic:
     """
-    An Employee publishes Markdown into a Workspace; it is readable, and
+    A User publishes Markdown into a Workspace; it is readable, and
     indexed for Conversations, at once. If it cannot be indexed, it is not
     published.
     """
@@ -156,7 +156,7 @@ def publish_document(
 def upload_document(
     session: Session,
     *,
-    publisher: Employee,
+    publisher: User,
     workspace_id: uuid.UUID,
     title: str,
     filename: str,
@@ -164,7 +164,7 @@ def upload_document(
     embedder: EmbeddingProvider | None = None,
 ) -> DocumentPublic:
     """
-    An Employee publishes an uploaded file into a Workspace under a title of
+    A User publishes an uploaded file into a Workspace under a title of
     their choosing; it is readable at once, opens as it was uploaded, and its
     text is indexed for Conversations. If its text cannot be read or indexed,
     it is not published.
@@ -186,7 +186,7 @@ def upload_document(
 def replace_original(
     session: Session,
     *,
-    replacer: Employee,
+    replacer: User,
     document_id: uuid.UUID,
     filename: str,
     file: BinaryIO,
@@ -199,7 +199,7 @@ def replace_original(
     new file's chunks, so a refused file, or one that cannot be indexed,
     leaves the title, file and chunks as they were. The Document keeps its
     identity, publisher and Workspace; the earlier file is not kept. An
-    Administrator replacing another Employee's file is named as its changer.
+    Administrator replacing another User's file is named as its changer.
     """
     # Received before anything is locked, and refused before anything is
     # embedded; then embedded with no transaction open, since the provider is
@@ -223,7 +223,7 @@ def replace_original(
 def change_document(
     session: Session,
     *,
-    editor: Employee,
+    editor: User,
     document_id: uuid.UUID,
     document_in: DocumentUpdate,
     embedder: EmbeddingProvider | None = None,
@@ -232,7 +232,7 @@ def change_document(
     Change a Document's title, or a Markdown Document's Markdown, in place.
     New Markdown is indexed for Conversations in the same change, so if it
     cannot be indexed nothing changes. An Administrator changing another
-    Employee's Document is named as its changer; the publisher stays who they
+    User's Document is named as its changer; the publisher stays who they
     were.
     """
     changes = document_in.model_dump(exclude_none=True)
@@ -259,16 +259,14 @@ def change_document(
     return read_document(session, reader=editor, document_id=document_id)
 
 
-def delete_document(
-    session: Session, *, deleter: Employee, document_id: uuid.UUID
-) -> None:
+def delete_document(session: Session, *, deleter: User, document_id: uuid.UUID) -> None:
     document = _lock_changeable(session, changer=deleter, document_id=document_id)
     session.delete(document)
     session.commit()
 
 
 def list_documents(
-    session: Session, *, reader: Employee, skip: int = 0, limit: int = 100
+    session: Session, *, reader: User, skip: int = 0, limit: int = 100
 ) -> DocumentsPublic:
     """The Documents the reader can read, newest first, without their bodies."""
     # A summary is plain columns rather than ORM objects, so it is run on the
@@ -295,9 +293,9 @@ def list_documents(
 
 
 def read_document(
-    session: Session, *, reader: Employee, document_id: uuid.UUID
+    session: Session, *, reader: User, document_id: uuid.UUID
 ) -> DocumentPublic:
-    changer = aliased(Employee)
+    changer = aliased(User)
     row = (
         session.connection()
         .execute(
@@ -345,7 +343,7 @@ def read_document(
 
 
 def open_original(
-    session: Session, *, reader: Employee, document_id: uuid.UUID
+    session: Session, *, reader: User, document_id: uuid.UUID
 ) -> Original:
     """The uploaded file of a Document the reader can read, byte for byte."""
     row = (
@@ -373,7 +371,7 @@ def open_original(
 def _publish(
     session: Session,
     *,
-    publisher: Employee,
+    publisher: User,
     document: Document,
     upload: DocumentUpload | None = None,
     index: indexing.Index | None = None,
@@ -397,14 +395,14 @@ def _publish(
 def _check_membership(
     session: Session,
     *,
-    publisher: Employee,
+    publisher: User,
     workspace_id: uuid.UUID,
     lock: bool = False,
 ) -> None:
     """Refuse a publisher who does not belong to the Workspace."""
     statement = select(WorkspaceMembership).where(
         col(WorkspaceMembership.workspace_id) == workspace_id,
-        col(WorkspaceMembership.employee_id) == publisher.id,
+        col(WorkspaceMembership.user_id) == publisher.id,
     )
     if lock:
         statement = statement.with_for_update(read=True)
@@ -426,7 +424,7 @@ def _embed(text: str, embedder: EmbeddingProvider | None) -> indexing.Index:
 
 
 def _lock_changeable(
-    session: Session, *, changer: Employee, document_id: uuid.UUID
+    session: Session, *, changer: User, document_id: uuid.UUID
 ) -> Document:
     """
     The Document, locked until the commit, if the changer may change or delete
@@ -447,7 +445,7 @@ def _lock_changeable(
         select(WorkspaceMembership)
         .where(
             col(WorkspaceMembership.workspace_id) == document.workspace_id,
-            col(WorkspaceMembership.employee_id) == changer.id,
+            col(WorkspaceMembership.user_id) == changer.id,
         )
         .with_for_update(read=True)
     ).first()
@@ -461,7 +459,7 @@ def _lock_changeable(
 
 
 def _lock_markdown(
-    session: Session, *, editor: Employee, document_id: uuid.UUID
+    session: Session, *, editor: User, document_id: uuid.UUID
 ) -> Document:
     """The Document, locked like `_lock_changeable`, if it is also Markdown."""
     document = _lock_changeable(session, changer=editor, document_id=document_id)
@@ -472,7 +470,7 @@ def _lock_markdown(
 
 
 def _lock_upload(
-    session: Session, *, replacer: Employee, document_id: uuid.UUID
+    session: Session, *, replacer: User, document_id: uuid.UUID
 ) -> tuple[Document, DocumentUpload]:
     """
     The Document, locked like `_lock_changeable`, and its upload, if it is
@@ -497,13 +495,13 @@ def _searchable() -> ColumnElement[bool | None]:
     )
 
 
-def _name_changer(document: Document, changer: Employee) -> None:
-    """Name an Administrator who changes another Employee's Document."""
+def _name_changer(document: Document, changer: User) -> None:
+    """Name an Administrator who changes another User's Document."""
     if changer.id != document.publisher_id:
         document.changed_by_administrator_id = changer.id
 
 
-def _readable_by(reader: Employee) -> Select[Any]:
+def _readable_by(reader: User) -> Select[Any]:
     """
     Select a summary of each Document the reader can read, naming its
     Workspace and its publisher.
@@ -517,16 +515,16 @@ def _readable_by(reader: Employee) -> Select[Any]:
             col(Document.title),
             col(Document.workspace_id),
             col(Workspace.name).label("workspace_name"),
-            _named(Employee).label("publisher"),
+            _named(User).label("publisher"),
             col(Document.created_at),
         )
         .join(Workspace, col(Workspace.id) == col(Document.workspace_id))
-        .join(Employee, col(Employee.id) == col(Document.publisher_id))
+        .join(User, col(User.id) == col(Document.publisher_id))
         .where(readable_by(reader))
     )
 
 
-def readable_by(reader: Employee) -> ColumnElement[bool]:
+def readable_by(reader: User) -> ColumnElement[bool]:
     """
     A condition on `Document` that holds for the Documents the reader can
     read right now: every Document for an Administrator, otherwise those of
@@ -537,14 +535,14 @@ def readable_by(reader: Employee) -> ColumnElement[bool]:
         return sa_true()
     return col(Document.workspace_id).in_(
         select(WorkspaceMembership.workspace_id).where(
-            col(WorkspaceMembership.employee_id) == reader.id
+            col(WorkspaceMembership.user_id) == reader.id
         )
     )
 
 
-def _named(employee: type[Employee] | AliasedClass[Employee]) -> ColumnElement[str]:
-    """An Employee as a Document names them: by name, or by email if they set none."""
-    return func.coalesce(func.nullif(employee.full_name, ""), employee.email)
+def _named(user: type[User] | AliasedClass[User]) -> ColumnElement[str]:
+    """A User as a Document names them: by name, or by email if they set none."""
+    return func.coalesce(func.nullif(user.full_name, ""), user.email)
 
 
 def _receive(

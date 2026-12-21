@@ -15,8 +15,8 @@ import {
   SidebarHeader,
 } from "@/components/ui/sidebar"
 import useAuth from "@/hooks/useAuth"
-import { Employee } from "./Employee"
 import { type Item, Main } from "./Main"
+import { User } from "./User"
 
 const baseItems: Item[] = [
   { icon: Home, title: "Dashboard", path: "/" },
@@ -25,13 +25,13 @@ const baseItems: Item[] = [
 ]
 
 export function AppSidebar() {
-  const { employee: currentEmployee } = useAuth()
+  const { user: currentUser } = useAuth()
 
-  const items = currentEmployee?.is_administrator
+  const items = currentUser?.is_administrator
     ? [
         ...baseItems,
         { icon: FolderKanban, title: "Workspaces", path: "/workspaces" },
-        { icon: Users, title: "Employees", path: "/employees" },
+        { icon: Users, title: "Users", path: "/users" },
       ]
     : baseItems
 
@@ -45,7 +45,7 @@ export function AppSidebar() {
       </SidebarContent>
       <SidebarFooter>
         <SidebarAppearance />
-        <Employee employee={currentEmployee} />
+        <User user={currentUser} />
       </SidebarFooter>
     </Sidebar>
   )

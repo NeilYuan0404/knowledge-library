@@ -24,7 +24,7 @@ RETRIED_STATUSES = frozenset({408, 409, 429, 500, 502, 503, 504})
 
 # How long to wait, at most, before each new try; the wait is random up to it
 # so many requests failing together do not all come back together. One try
-# again only, since an Employee is waiting on the answer.
+# again only, since a User is waiting on the answer.
 RETRY_DELAYS = (2.0,)
 
 

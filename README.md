@@ -1,211 +1,185 @@
-# Full Stack FastAPI Template
+# Knowledge Library
 
-[![Test Docker Compose](../../actions/workflows/test-docker-compose.yml/badge.svg)](../../actions/workflows/test-docker-compose.yml)
-[![Test Backend](../../actions/workflows/test-backend.yml/badge.svg)](../../actions/workflows/test-backend.yml)
+An internal knowledge library for one company. Users publish Documents into Workspaces and ask questions that are answered only from the Documents they are allowed to read. Each answer cites the Documents it used, and admits when none of them apply.
 
-## Technology Stack and Features
+This repository is a full-stack application: FastAPI, PostgreSQL with pgvector, and a React UI served on the same origin as the API.
 
-- ⚡ [**FastAPI**](https://fastapi.tiangolo.com) for the Python backend API.
-  - 🧰 [SQLModel](https://sqlmodel.tiangolo.com) for the Python SQL database interactions (ORM).
-  - 🔍 [Pydantic](https://docs.pydantic.dev), used by FastAPI, for the data validation and settings management.
-  - 💾 [PostgreSQL](https://www.postgresql.org) as the SQL database.
-- 🚀 [React](https://react.dev) for the frontend.
-  - 🧩 Built into the backend application and served by FastAPI on the same domain as the API.
-  - 💃 Using TypeScript, hooks, [Vite](https://vitejs.dev), and other parts of a modern frontend stack.
-  - 🎨 [Tailwind CSS](https://tailwindcss.com) and [shadcn/ui](https://ui.shadcn.com) for the frontend components.
-  - 🤖 An automatically generated frontend client.
-  - 🧪 [Playwright](https://playwright.dev) for end-to-end testing.
-  - 🦇 Dark mode support.
-- ☁️ [FastAPI Cloud](https://fastapicloud.com) for deployment.
-- 🐋 [Docker Compose](https://www.docker.com) for local services and self-hosted deployment.
-  - 📞 [Traefik](https://traefik.io) as a reverse proxy with automatic HTTPS.
-- 🔒 Secure password hashing by default.
-- 🔑 JWT (JSON Web Token) authentication.
-- 👤 Accounts created only by an Administrator, with no self-registration.
-- ✉️ [React Email](https://react.email) for email templates.
-- 📬 [Mailpit](https://mailpit.axllent.org) for local email testing during development.
-- ✅ Tests with [Pytest](https://pytest.org).
-- 🏭 CI (continuous integration) and CD (continuous deployment) based on GitHub Actions.
+## What it does
 
-### Dashboard Login
+- An Administrator adds Users, creates Workspaces, and manages membership. There is no self-registration.
+- A User publishes Markdown, or uploads a PDF or `.docx`, into a Workspace they belong to.
+- Colleagues in that Workspace can read the Document. An Administrator can read and maintain every Document.
+- A User asks a question in a private Conversation. Retrieval stays inside the Documents that User can currently read.
+- The answer cites specific Documents by title. A follow-up can continue the same Conversation. Nobody else, including an Administrator, can open it.
 
-![Dashboard login screenshot](img/login.png)
+Domain terms are defined in [GLOSSARY.md](./GLOSSARY.md). Access rules are recorded in [docs/adr/](./docs/adr/).
 
-### Dashboard - Administrator
+## Demo path
 
-![Administrator dashboard screenshot](img/dashboard.png)
+Use two Users in different Workspaces.
 
-### Dashboard - Dark Mode
+1. Sign in as the first Administrator (`FIRST_SUPERUSER` in `.env`).
+2. Create Users `alice` and `bob`, and Workspaces `finance` and `eng`. Add Alice to `finance` and Bob to `eng`.
+3. Sign in as Alice and publish a Markdown Document, for example title `Leave policy`, body `Everyone gets 15 days off.`
+4. Ask `How many days off do I get?` The answer should cite `Leave policy`.
+5. Ask a question the readable Documents do not cover. The Conversation should refuse, with no citations.
+6. Sign in as Bob and ask the same leave question. Retrieval must not use Alice's Document.
 
-![Dark mode dashboard screenshot](img/dashboard-dark.png)
+Uploaded PDF and `.docx` files follow the same publish, read, and ask path. A scan with no extractable text can be opened, and Conversations do not answer from it.
 
-### Mailpit - Local Email Testing
+## Permission-aware retrieval
 
-![Mailpit screenshot](img/mailpit.png)
+Who can read a Document is decided by Workspace membership, and for an Administrator by the Administrator role. That rule is a SQL predicate, `readable_by`, used by list, read, and retrieval queries.
 
-### Interactive API Documentation
+Retrieval embeds the question, then ranks chunks only after the readable set is narrowed:
 
-![API docs](img/docs.png)
+1. Keep chunks whose Document the asker can read right now.
+2. Keep chunks indexed with the current chunking and embedding model.
+3. Rank by cosine distance and keep at most `ANSWER_MAX_CHUNKS` passages above `ANSWER_MIN_SIMILARITY`.
+4. Ask the model only with those passages. The model cites sources by index; the application maps each index back to a Document id and title.
+5. If nothing is similar enough, or the model cites nothing, the answer is a refusal and the model is not asked when retrieval is empty.
 
-## How to Use It
+A Document the asker cannot read is never loaded for retrieval and never sent to the model. Losing Workspace membership removes that Document from later answers. Earlier Conversation turns that used a now-unreadable Document stay visible to their owner, and are left out of later model calls.
 
-Click the **Use this template** button at the top of this page to create a new repository.
+Implementation: [`backend/app/documents.py`](./backend/app/documents.py) (`readable_by`), [`backend/app/retrieval.py`](./backend/app/retrieval.py), [`backend/app/conversations.py`](./backend/app/conversations.py).
 
-## Backend Development
-
-Backend docs: [backend/README.md](./backend/README.md).
-
-## Frontend Development
-
-Frontend docs: [frontend/README.md](./frontend/README.md).
-
-## Deployment
-
-FastAPI Cloud deployment: [deployment.md](./deployment.md).
-
-Self-hosted deployment with Docker Compose: [deployment-docker-compose.md](./deployment-docker-compose.md).
-
-## Development
-
-General development docs: [development.md](./development.md).
-
-This includes the local FastAPI and Vite workflow, Docker Compose services, `.env` configuration, and more.
-
-## Post-MVP: Permission-aware RAG (spec)
-
-> MVP = current FastAPI template (JWT + `employee` CRUD).  
-> This section is the **acceptance sketch for RAG after MVP**: document ACL at retrieval time (filter-before-rank), not prompt-time secrecy.
-
-### Hard rules
-
-1. **Filter before rank** — ACL is a `WHERE` predicate on the same query that ranks chunks; never top-k then drop.
-2. **Fail closed** — ACL parse failure → `allowed_*` empty + `acl_status = 'unparseable'`; nobody can retrieve it until fixed.
-3. **Store groups, not expanded users** — document ACL holds `group:finance`, not hundreds of employee ids; membership changes only touch `group_members`.
-
-### Logical schema (four tables + inherited chunks)
-
-Maps onto this repo: MVP table `employee` plays the role of `users` below. Chunks inherit document ACL (no per-chunk ACL in the resume slice).
+## Architecture
 
 ```text
-users / employee          -- already in MVP
-  id uuid PK
-  email text UNIQUE
-  hashed_password text
-  is_active bool
-
-groups
-  id uuid PK
-  name text UNIQUE          -- e.g. finance, eng
-
-group_members
-  group_id uuid FK → groups.id
-  employee_id uuid FK → employee.id
-  PRIMARY KEY (group_id, employee_id)
-
-documents
-  id uuid PK
-  title text
-  owner_employee_id uuid FK → employee.id
-  acl_status text           -- 'ok' | 'unparseable' | 'revoked'
-  acl_version int           -- bump when ACL changes
-  allowed_employee_ids uuid[]   -- optional direct grants
-  allowed_group_ids uuid[]      -- preferred: grant by group
-
--- chunks (RAG body; ACL inherited from documents)
-chunks
-  id uuid PK
-  document_id uuid FK → documents.id
-  ord int
-  content text
-  -- embedding vector added when vector search lands (pgvector)
+Browser (React)
+    │  same origin
+    ▼
+FastAPI  ── serves the built frontend and /api/v1
+    │
+    ├── PostgreSQL + pgvector
+    │     Users, Workspaces, Documents, upload bytes,
+    │     chunk embeddings, private Conversations
+    │
+    └── Model provider (MODEL_PROVIDER)
+          openai  → embeddings and answers
+          fake    → offline stand-ins for development and tests
 ```
 
-Ingest write rules:
+Publishing or editing a Document writes its chunks in the same transaction as the Document. Upload bytes live in a separate table and are loaded only when someone opens the original file. `scripts/prestart.sh` applies migrations, creates the first Administrator, and indexes Documents that still need it.
 
-| Outcome | `allowed_*` | `acl_status` |
-|---------|-------------|--------------|
-| ACL parsed OK | written | `ok` |
-| ACL unreadable | emptied | `unparseable` |
-| Delete / revoke | n/a | `revoked` (or hard-delete doc + chunks together) |
+The production model choice is [ADR 0003](./docs/adr/0003-openai-for-embeddings-and-answers.md): OpenAI `text-embedding-3-small` and `gpt-5.4-mini`. `OPENAI_BASE_URL` can point at another OpenAI-compatible host.
 
-### Demo seed (README acceptance story)
+## Tech stack
 
-| Actor | Group | Document | Expectation |
-|-------|-------|----------|-------------|
-| alice | finance | 薪资政策（仅 `finance`） | Ask → hits + citations |
-| bob | eng | — | Same ask → **0 hits** / refuse |
-| (any) | — | doc with `acl_status=unparseable` | **Never** in retrieval results |
+| Layer | Choice |
+| --- | --- |
+| API | FastAPI, SQLModel, Pydantic, Alembic |
+| Data | PostgreSQL 18, pgvector |
+| Auth | JWT sessions, Argon2 / bcrypt password hashing |
+| Answers | OpenAI embeddings and chat, or offline fakes |
+| UI | React, TypeScript, Vite, TanStack Router, TanStack Query, Tailwind CSS, shadcn/ui |
+| Uploads | PDF and `.docx` text extraction |
+| Tests | Pytest, Playwright |
+| Local runtime | Docker Compose (`pgvector/pgvector:pg18`, Mailpit) |
 
-### Three queries that the retrieval layer must satisfy
+## Screenshots
 
-Principals are always taken from the **verified JWT** (`employee_id` → `group_members`), never from the client body.
+Signed-in home, with readable Documents:
 
-```sql
--- Shared: resolve caller's group ids
--- :employee_id comes from JWT after auth
+![Signed-in dashboard](docs/mvp-acceptance/screenshots/02-signed-in.png)
 
--- ① alice 的可读文档（列表 / 检索前过滤面）
-SELECT d.id, d.title
-FROM documents d
-WHERE d.acl_status = 'ok'
-  AND (
-        :employee_id = ANY (d.allowed_employee_ids)
-     OR d.allowed_group_ids && (
-          SELECT COALESCE(array_agg(gm.group_id), '{}')
-          FROM group_members gm
-          WHERE gm.employee_id = :employee_id
-        )
-     OR d.owner_employee_id = :employee_id   -- optional: owners always read
-  );
--- Seed: :employee_id = alice → includes 「薪资政策」
+A colleague reading a published Document:
+
+![Colleague reading a Document](docs/mvp-acceptance/screenshots/19-colleague-reading.png)
+
+An answer that cites the Document it used:
+
+![Answer with a Document citation](docs/mvp-acceptance/screenshots/28-answer-citation.png)
+
+An answer drawn from an uploaded PDF:
+
+![PDF handbook answer](docs/mvp-acceptance/screenshots/compatible-answer-handbook.pdf.png)
+
+A refusal when no readable Document supports the question:
+
+![Refusal with no citations](docs/mvp-acceptance/screenshots/30-refusal.png)
+
+More acceptance screenshots: [docs/mvp-acceptance/screenshots.md](./docs/mvp-acceptance/screenshots.md).
+
+## Quick start
+
+Requirements: [Docker](https://docs.docker.com/), [uv](https://docs.astral.sh/uv/), [Bun](https://bun.sh/).
+
+```bash
+cp .env.example .env
+cp frontend/.env.example frontend/.env
+docker compose up -d db mailpit
 ```
 
-```sql
--- ② bob 问「薪资政策」→ 必须为空（无权与不存在同形）
-SELECT c.id, c.content, d.title
-FROM chunks c
-JOIN documents d ON d.id = c.document_id
-WHERE d.acl_status = 'ok'
-  AND d.title ILIKE '%薪资政策%'
-  AND (
-        :employee_id = ANY (d.allowed_employee_ids)
-     OR d.allowed_group_ids && (
-          SELECT COALESCE(array_agg(gm.group_id), '{}')
-          FROM group_members gm
-          WHERE gm.employee_id = :employee_id
-        )
-  )
-ORDER BY /* vector / keyword rank here — only over the filtered set */
-LIMIT :k;
--- Seed: :employee_id = bob → 0 rows (eng ∩ finance = ∅)
+From `backend/`:
+
+```bash
+uv sync
+uv run bash scripts/prestart.sh
+uv run fastapi dev
 ```
 
-```sql
--- ③ unparseable 文档永不出现在结果（不变式 / 负向验收）
--- Every retrieval path MUST include acl_status = 'ok'.
--- Negative check after any ask:
+From the repository root, in another terminal:
 
-SELECT count(*) AS leak_count
-FROM chunks c
-JOIN documents d ON d.id = c.document_id
-WHERE d.acl_status <> 'ok'   -- includes 'unparseable' and 'revoked'
-  AND c.id = ANY (:returned_chunk_ids);
--- Expect: leak_count = 0 for alice, bob, and every other caller
+```bash
+bun install
+bun run dev
 ```
 
-When vector search is added, the same `acl_status = 'ok'` + principals predicate stays **inside** the ANN / hybrid SQL (or engine filter), so Top-K is Top-K *of readable chunks only*.
+| Service | URL |
+| --- | --- |
+| UI | http://localhost:5173 |
+| API | http://localhost:8000 |
+| OpenAPI docs | http://localhost:8000/docs |
+| Mailpit | http://localhost:8025 |
 
-### Explicitly deferred (still post-MVP, not this sketch)
+`.env.example` sets `MODEL_PROVIDER=fake`. Those stand-ins quote retrieved passages and need no API key. For real answers, set `MODEL_PROVIDER=openai` and `OPENAI_API_KEY`, then run `uv run python -m app.index_documents` from `backend/`.
 
-- Real IdP / SharePoint ACL sync  
-- Section-level (paragraph) ACL  
-- Embedding versioning / rechunk migration details  
-- Golden-set harness wiring (but the three queries above are the first ACL fixtures)
+The first Administrator is created from `FIRST_SUPERUSER` and `FIRST_SUPERUSER_PASSWORD`. Sign in with that email and password.
 
-## Release Notes
+To run the built UI from FastAPI, or the full Compose stack, see [development.md](./development.md).
 
-Check the file [release-notes.md](./release-notes.md).
+## Tests
+
+Backend, from `backend/`:
+
+```bash
+uv run bash scripts/test.sh
+```
+
+The backend tests always use the offline fakes.
+
+Playwright, with the API already running:
+
+```bash
+bun run --filter frontend test
+```
+
+GitHub Actions runs backend tests, Playwright, and a Compose smoke build.
+
+## Documentation
+
+| Doc | Contents |
+| --- | --- |
+| [development.md](./development.md) | Local workflow, Compose, `.env` |
+| [backend/README.md](./backend/README.md) | Accounts, indexing, Conversations, migrations |
+| [frontend/README.md](./frontend/README.md) | Frontend development |
+| [deployment.md](./deployment.md) | FastAPI Cloud |
+| [deployment-docker-compose.md](./deployment-docker-compose.md) | Self-hosted Compose with Traefik |
+| [docs/adr/](./docs/adr/) | Organization, Administrator access, model provider |
+| [docs/mvp-acceptance/](./docs/mvp-acceptance/) | MVP acceptance notes and screenshots |
+
+## Current status
+
+The library path is implemented: accounts, Workspaces, Documents, permission-aware retrieval, citations, refusals, and private Conversations.
+
+Still open:
+
+- The UI still carries Full Stack FastAPI Template branding and layout.
+- Production sign-off for the ADR OpenAI endpoint, a real corpus reindex, and `ANSWER_MIN_SIMILARITY` on that corpus is unfinished. Local runs have used an OpenAI-compatible host.
 
 ## License
 
-The Full Stack FastAPI Template is licensed under the terms of the MIT license.
+MIT. See [LICENSE](./LICENSE).
+
+The application started from the [Full Stack FastAPI Template](https://github.com/fastapi/full-stack-fastapi-template). Template release notes remain in [release-notes.md](./release-notes.md).

@@ -23,12 +23,12 @@ import {
 import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
-import WorkspaceEmployees from "./WorkspaceEmployees"
 import WorkspaceNameDialog, {
   type WorkspaceNameFormData,
 } from "./WorkspaceNameDialog"
+import WorkspaceUsers from "./WorkspaceUsers"
 
-type OpenDialog = "rename" | "employees" | "delete" | null
+type OpenDialog = "rename" | "users" | "delete" | null
 
 export const WorkspaceActionsMenu = ({
   workspace,
@@ -81,9 +81,9 @@ export const WorkspaceActionsMenu = ({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => setDialog("employees")}>
+          <DropdownMenuItem onSelect={() => setDialog("users")}>
             <Users />
-            Manage Employees
+            Manage Users
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setDialog("rename")}>
             <Pencil />
@@ -110,9 +110,9 @@ export const WorkspaceActionsMenu = ({
         onSubmit={(data) => rename.mutate(data)}
       />
 
-      <WorkspaceEmployees
+      <WorkspaceUsers
         workspace={workspace}
-        open={dialog === "employees"}
+        open={dialog === "users"}
         onOpenChange={onOpenChange}
       />
 
@@ -121,8 +121,8 @@ export const WorkspaceActionsMenu = ({
           <DialogHeader>
             <DialogTitle>Delete Workspace</DialogTitle>
             <DialogDescription>
-              Delete <strong>{workspace.name}</strong>? Every Employee in it
-              stops belonging to it. This cannot be undone.
+              Delete <strong>{workspace.name}</strong>? Every User in it stops
+              belonging to it. This cannot be undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

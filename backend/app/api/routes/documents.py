@@ -6,7 +6,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Form, Query, Response, UploadFile
 
 from app import documents, upload_formats
-from app.api.deps import CurrentEmployee, EmbeddingProviderDep, SessionDep
+from app.api.deps import CurrentUser, EmbeddingProviderDep, SessionDep
 from app.models import (
     DocumentCreate,
     DocumentPublic,
@@ -23,17 +23,17 @@ router = APIRouter(prefix="/documents", tags=["documents"])
 def publish_document(
     *,
     session: SessionDep,
-    current_employee: CurrentEmployee,
+    current_user: CurrentUser,
     embedder: EmbeddingProviderDep,
     document_in: DocumentCreate,
 ) -> Any:
     """
-    Publish Markdown into a Workspace the current Employee belongs to. It is
+    Publish Markdown into a Workspace the current User belongs to. It is
     indexed for Conversations at once; if it cannot be, it is not published.
     """
     return documents.publish_document(
         session,
-        publisher=current_employee,
+        publisher=current_user,
         document_in=document_in,
         embedder=embedder,
     )
@@ -43,14 +43,14 @@ def publish_document(
 def upload_document(
     *,
     session: SessionDep,
-    current_employee: CurrentEmployee,
+    current_user: CurrentUser,
     embedder: EmbeddingProviderDep,
     workspace_id: Annotated[uuid.UUID, Form()],
     title: Annotated[DocumentTitle, Form(min_length=1, max_length=255)],
     file: UploadFile,
 ) -> Any:
     """
-    Publish an uploaded PDF or .docx into a Workspace the current Employee
+    Publish an uploaded PDF or .docx into a Workspace the current User
     belongs to, under a title of their choosing. Its text is indexed for
     Conversations at once; a file with no text, such as a scanned PDF, is
     published but not searchable. A file whose text cannot be read, or that
@@ -58,7 +58,7 @@ def upload_document(
     """
     return documents.upload_document(
         session,
-        publisher=current_employee,
+        publisher=current_user,
         workspace_id=workspace_id,
         title=title,
         filename=file.filename or "",
@@ -70,27 +70,27 @@ def upload_document(
 @router.get("/", response_model=DocumentsPublic)
 def read_documents(
     session: SessionDep,
-    current_employee: CurrentEmployee,
+    current_user: CurrentUser,
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=100),
 ) -> Any:
     """
-    List the Documents the current Employee can read, newest first.
+    List the Documents the current User can read, newest first.
     """
     return documents.list_documents(
-        session, reader=current_employee, skip=skip, limit=limit
+        session, reader=current_user, skip=skip, limit=limit
     )
 
 
 @router.get("/{document_id}", response_model=DocumentPublic)
 def read_document(
-    session: SessionDep, current_employee: CurrentEmployee, document_id: uuid.UUID
+    session: SessionDep, current_user: CurrentUser, document_id: uuid.UUID
 ) -> Any:
     """
-    Get a Document the current Employee can read.
+    Get a Document the current User can read.
     """
     return documents.read_document(
-        session, reader=current_employee, document_id=document_id
+        session, reader=current_user, document_id=document_id
     )
 
 
@@ -110,14 +110,14 @@ def read_document(
     },
 )
 def open_original(
-    session: SessionDep, current_employee: CurrentEmployee, document_id: uuid.UUID
+    session: SessionDep, current_user: CurrentUser, document_id: uuid.UUID
 ) -> Response:
     """
-    Download the file an uploaded Document the current Employee can read was
+    Download the file an uploaded Document the current User can read was
     published from, under its original name.
     """
     original = documents.open_original(
-        session, reader=current_employee, document_id=document_id
+        session, reader=current_user, document_id=document_id
     )
     return Response(
         content=original.content,
@@ -136,7 +136,7 @@ def open_original(
 def replace_original(
     *,
     session: SessionDep,
-    current_employee: CurrentEmployee,
+    current_user: CurrentUser,
     embedder: EmbeddingProviderDep,
     document_id: uuid.UUID,
     file: UploadFile,
@@ -151,7 +151,7 @@ def replace_original(
     """
     return documents.replace_original(
         session,
-        replacer=current_employee,
+        replacer=current_user,
         document_id=document_id,
         filename=file.filename or "",
         file=file.file,
@@ -164,7 +164,7 @@ def replace_original(
 def change_document(
     *,
     session: SessionDep,
-    current_employee: CurrentEmployee,
+    current_user: CurrentUser,
     embedder: EmbeddingProviderDep,
     document_id: uuid.UUID,
     document_in: DocumentUpdate,
@@ -177,7 +177,7 @@ def change_document(
     """
     return documents.change_document(
         session,
-        editor=current_employee,
+        editor=current_user,
         document_id=document_id,
         document_in=document_in,
         embedder=embedder,
@@ -186,15 +186,13 @@ def change_document(
 
 @router.delete("/{document_id}", response_model=Message)
 def delete_document(
-    session: SessionDep, current_employee: CurrentEmployee, document_id: uuid.UUID
+    session: SessionDep, current_user: CurrentUser, document_id: uuid.UUID
 ) -> Message:
     """
     Delete a Document: its publisher, while they can read it, or any
     Administrator.
     """
-    documents.delete_document(
-        session, deleter=current_employee, document_id=document_id
-    )
+    documents.delete_document(session, deleter=current_user, document_id=document_id)
     return Message(message="Document deleted successfully")
 
 

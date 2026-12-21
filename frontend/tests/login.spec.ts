@@ -1,12 +1,12 @@
 import { expect, type Page, test } from "@playwright/test"
 import { firstAdministrator, firstAdministratorPassword } from "./config.ts"
-import { createEmployee } from "./utils/accountsApi.ts"
+import { createUser } from "./utils/accountsApi.ts"
+import { randomEmail, randomPassword } from "./utils/random.ts"
 import {
-  logInEmployee,
+  logInUser,
   openPageUntilSignedOut,
   submitLoginForm,
-} from "./utils/employee.ts"
-import { randomEmail, randomPassword } from "./utils/random.ts"
+} from "./utils/user.ts"
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
@@ -79,12 +79,12 @@ test("Log in with unknown email shows the same error", async ({ page }) => {
   await expect(page.getByText("Incorrect email or password")).toBeVisible()
 })
 
-test("Disabled Employee cannot log in and sees the same error", async ({
+test("Disabled User cannot log in and sees the same error", async ({
   page,
 }) => {
   const email = randomEmail()
   const password = randomPassword()
-  await createEmployee({ email, password, is_active: false })
+  await createUser({ email, password, is_active: false })
 
   await page.goto("/login")
   await submitLoginForm(page, email, password)
@@ -93,36 +93,34 @@ test("Disabled Employee cannot log in and sees the same error", async ({
 })
 
 test("Session survives a page reload", async ({ page }) => {
-  await logInEmployee(page, firstAdministrator, firstAdministratorPassword)
+  await logInUser(page, firstAdministrator, firstAdministratorPassword)
 
   await page.reload()
 
   await expect(page).toHaveURL("/")
-  await expect(page.getByTestId("employee-menu")).toContainText(
-    firstAdministrator,
-  )
+  await expect(page.getByTestId("user-menu")).toContainText(firstAdministrator)
 })
 
-test("Next Employee to log in does not see the previous Employee's data", async ({
+test("Next User to log in does not see the previous User's data", async ({
   page,
 }) => {
   const email = randomEmail()
   const password = randomPassword()
-  await createEmployee({ email, password })
-  await logInEmployee(page, firstAdministrator, firstAdministratorPassword)
-  await expect(page.getByRole("link", { name: "Employees" })).toBeVisible()
-  await page.getByTestId("employee-menu").click()
+  await createUser({ email, password })
+  await logInUser(page, firstAdministrator, firstAdministratorPassword)
+  await expect(page.getByRole("link", { name: "Users" })).toBeVisible()
+  await page.getByTestId("user-menu").click()
   await page.getByRole("menuitem", { name: "Log out" }).click()
   await page.waitForURL("/login")
 
-  // Keep the new Employee's own data from arriving, so anything shown is left over
-  await page.route("**/api/v1/employees/me", () => {})
+  // Keep the new User's own data from arriving, so anything shown is left over
+  await page.route("**/api/v1/users/me", () => {})
   await submitLoginForm(page, email, password)
   await page.waitForURL("/")
 
   await expect(page.getByRole("link", { name: "Dashboard" })).toBeVisible()
   await expect(page.getByText(firstAdministrator)).toHaveCount(0)
-  await expect(page.getByRole("link", { name: "Employees" })).toHaveCount(0)
+  await expect(page.getByRole("link", { name: "Users" })).toHaveCount(0)
 })
 
 test("Successful log out", async ({ page }) => {
@@ -136,12 +134,12 @@ test("Successful log out", async ({ page }) => {
     page.getByText("Welcome back, nice to see you again!"),
   ).toBeVisible()
 
-  await page.getByTestId("employee-menu").click()
+  await page.getByTestId("user-menu").click()
   await page.getByRole("menuitem", { name: "Log out" }).click()
   await page.waitForURL("/login")
 })
 
-test("Logged-out Employee cannot access protected routes", async ({ page }) => {
+test("Logged-out User cannot access protected routes", async ({ page }) => {
   await page.goto("/login")
 
   await submitLoginForm(page, firstAdministrator, firstAdministratorPassword)
@@ -152,7 +150,7 @@ test("Logged-out Employee cannot access protected routes", async ({ page }) => {
     page.getByText("Welcome back, nice to see you again!"),
   ).toBeVisible()
 
-  await page.getByTestId("employee-menu").click()
+  await page.getByTestId("user-menu").click()
   await page.getByRole("menuitem", { name: "Log out" }).click()
   await page.waitForURL("/login")
 

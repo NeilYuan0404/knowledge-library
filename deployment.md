@@ -30,7 +30,7 @@ To enable Sentry, configure `SENTRY_DSN`.
 
 To change how long a session lasts, set `ACCESS_TOKEN_EXPIRE_MINUTES`. The default is 8 days; see [Accounts and Sessions](./backend/README.md#accounts-and-sessions).
 
-To change the largest file an Employee can upload as a Document, set `DOCUMENT_UPLOAD_MAX_BYTES` in bytes. The default is 26214400 (25 MB).
+To change the largest file a User can upload as a Document, set `DOCUMENT_UPLOAD_MAX_BYTES` in bytes. The default is 26214400 (25 MB).
 
 Set `MODEL_PROVIDER` to `openai`: the backend does not start without it. To change the OpenAI models, set `OPENAI_EMBEDDING_MODEL`, `OPENAI_ANSWER_MODEL`, `OPENAI_ANSWER_MAX_TOKENS`, `OPENAI_TIMEOUT_SECONDS` or `OPENAI_BASE_URL`.
 

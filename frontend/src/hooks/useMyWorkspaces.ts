@@ -12,7 +12,7 @@ async function readMyWorkspaces() {
   })
 }
 
-/** Every Workspace the current Employee belongs to, not only the first page. */
+/** Every Workspace the current User belongs to, not only the first page. */
 export function useMyWorkspaces() {
   return useQuery({
     queryKey: ["workspaces", "mine"],

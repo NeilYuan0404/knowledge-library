@@ -1,4 +1,4 @@
-"""Small but genuine files of the kinds an Employee might upload."""
+"""Small but genuine files of the kinds a User might upload."""
 
 import io
 import zipfile
@@ -25,7 +25,7 @@ PDF = sample("handbook.pdf")
 # The text of handbook.pdf, as it is extracted
 HANDBOOK_PDF_TEXT = (
     "Sabbatical policy\n"
-    "After five years every Employee may take a sabbatical of eight weeks.\n"
+    "After five years every User may take a sabbatical of eight weeks.\n"
     "Ask your manager three months ahead."
 )
 

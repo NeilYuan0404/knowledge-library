@@ -325,116 +325,6 @@ export type DocumentsPublic = {
 };
 
 /**
- * EmployeeCreate
- */
-export type EmployeeCreate = {
-    /**
-     * Email
-     */
-    email: string;
-    /**
-     * Is Active
-     */
-    is_active?: boolean;
-    /**
-     * Is Administrator
-     */
-    is_administrator?: boolean;
-    /**
-     * Full Name
-     */
-    full_name?: string | null;
-    /**
-     * Password
-     */
-    password: string;
-};
-
-/**
- * EmployeePublic
- */
-export type EmployeePublic = {
-    /**
-     * Email
-     */
-    email: string;
-    /**
-     * Is Active
-     */
-    is_active?: boolean;
-    /**
-     * Is Administrator
-     */
-    is_administrator?: boolean;
-    /**
-     * Full Name
-     */
-    full_name?: string | null;
-    /**
-     * Id
-     */
-    id: string;
-    /**
-     * Created At
-     */
-    created_at?: string | null;
-};
-
-/**
- * EmployeeUpdate
- */
-export type EmployeeUpdate = {
-    /**
-     * Email
-     */
-    email?: string | null;
-    /**
-     * Is Active
-     */
-    is_active?: boolean | null;
-    /**
-     * Is Administrator
-     */
-    is_administrator?: boolean | null;
-    /**
-     * Full Name
-     */
-    full_name?: string | null;
-    /**
-     * Password
-     */
-    password?: string | null;
-};
-
-/**
- * EmployeeUpdateMe
- */
-export type EmployeeUpdateMe = {
-    /**
-     * Full Name
-     */
-    full_name?: string | null;
-    /**
-     * Email
-     */
-    email?: string | null;
-};
-
-/**
- * EmployeesPublic
- */
-export type EmployeesPublic = {
-    /**
-     * Data
-     */
-    data: Array<EmployeePublic>;
-    /**
-     * Count
-     */
-    count: number;
-};
-
-/**
  * FollowUpCreate
  *
  * Another question in a Conversation, answered in the light of the earlier.
@@ -492,6 +382,116 @@ export type UpdatePassword = {
      * New Password
      */
     new_password: string;
+};
+
+/**
+ * UserCreate
+ */
+export type UserCreate = {
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Is Active
+     */
+    is_active?: boolean;
+    /**
+     * Is Administrator
+     */
+    is_administrator?: boolean;
+    /**
+     * Full Name
+     */
+    full_name?: string | null;
+    /**
+     * Password
+     */
+    password: string;
+};
+
+/**
+ * UserPublic
+ */
+export type UserPublic = {
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Is Active
+     */
+    is_active?: boolean;
+    /**
+     * Is Administrator
+     */
+    is_administrator?: boolean;
+    /**
+     * Full Name
+     */
+    full_name?: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+};
+
+/**
+ * UserUpdate
+ */
+export type UserUpdate = {
+    /**
+     * Email
+     */
+    email?: string | null;
+    /**
+     * Is Active
+     */
+    is_active?: boolean | null;
+    /**
+     * Is Administrator
+     */
+    is_administrator?: boolean | null;
+    /**
+     * Full Name
+     */
+    full_name?: string | null;
+    /**
+     * Password
+     */
+    password?: string | null;
+};
+
+/**
+ * UserUpdateMe
+ */
+export type UserUpdateMe = {
+    /**
+     * Full Name
+     */
+    full_name?: string | null;
+    /**
+     * Email
+     */
+    email?: string | null;
+};
+
+/**
+ * UsersPublic
+ */
+export type UsersPublic = {
+    /**
+     * Data
+     */
+    data: Array<UserPublic>;
+    /**
+     * Count
+     */
+    count: number;
 };
 
 /**
@@ -610,12 +610,12 @@ export type loginTestTokenResponses = {
     /**
      * Successful Response
      */
-    200: EmployeePublic;
+    200: UserPublic;
 };
 
 export type loginTestTokenResponse = loginTestTokenResponses[keyof loginTestTokenResponses];
 
-export type employeesReadEmployeesData = {
+export type usersReadUsersData = {
     body?: never;
     path?: never;
     query?: {
@@ -628,177 +628,177 @@ export type employeesReadEmployeesData = {
          */
         limit?: number;
     };
-    url: '/api/v1/employees/';
+    url: '/api/v1/users/';
 };
 
-export type employeesReadEmployeesErrors = {
+export type usersReadUsersErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type employeesReadEmployeesError = employeesReadEmployeesErrors[keyof employeesReadEmployeesErrors];
+export type usersReadUsersError = usersReadUsersErrors[keyof usersReadUsersErrors];
 
-export type employeesReadEmployeesResponses = {
+export type usersReadUsersResponses = {
     /**
      * Successful Response
      */
-    200: EmployeesPublic;
+    200: UsersPublic;
 };
 
-export type employeesReadEmployeesResponse = employeesReadEmployeesResponses[keyof employeesReadEmployeesResponses];
+export type usersReadUsersResponse = usersReadUsersResponses[keyof usersReadUsersResponses];
 
-export type employeesCreateEmployeeData = {
-    body: EmployeeCreate;
+export type usersCreateUserData = {
+    body: UserCreate;
     path?: never;
     query?: never;
-    url: '/api/v1/employees/';
+    url: '/api/v1/users/';
 };
 
-export type employeesCreateEmployeeErrors = {
+export type usersCreateUserErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type employeesCreateEmployeeError = employeesCreateEmployeeErrors[keyof employeesCreateEmployeeErrors];
+export type usersCreateUserError = usersCreateUserErrors[keyof usersCreateUserErrors];
 
-export type employeesCreateEmployeeResponses = {
+export type usersCreateUserResponses = {
     /**
      * Successful Response
      */
-    200: EmployeePublic;
+    200: UserPublic;
 };
 
-export type employeesCreateEmployeeResponse = employeesCreateEmployeeResponses[keyof employeesCreateEmployeeResponses];
+export type usersCreateUserResponse = usersCreateUserResponses[keyof usersCreateUserResponses];
 
-export type employeesReadEmployeeMeData = {
+export type usersReadUserMeData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/v1/employees/me';
+    url: '/api/v1/users/me';
 };
 
-export type employeesReadEmployeeMeResponses = {
+export type usersReadUserMeResponses = {
     /**
      * Successful Response
      */
-    200: EmployeePublic;
+    200: UserPublic;
 };
 
-export type employeesReadEmployeeMeResponse = employeesReadEmployeeMeResponses[keyof employeesReadEmployeeMeResponses];
+export type usersReadUserMeResponse = usersReadUserMeResponses[keyof usersReadUserMeResponses];
 
-export type employeesUpdateEmployeeMeData = {
-    body: EmployeeUpdateMe;
+export type usersUpdateUserMeData = {
+    body: UserUpdateMe;
     path?: never;
     query?: never;
-    url: '/api/v1/employees/me';
+    url: '/api/v1/users/me';
 };
 
-export type employeesUpdateEmployeeMeErrors = {
+export type usersUpdateUserMeErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type employeesUpdateEmployeeMeError = employeesUpdateEmployeeMeErrors[keyof employeesUpdateEmployeeMeErrors];
+export type usersUpdateUserMeError = usersUpdateUserMeErrors[keyof usersUpdateUserMeErrors];
 
-export type employeesUpdateEmployeeMeResponses = {
+export type usersUpdateUserMeResponses = {
     /**
      * Successful Response
      */
-    200: EmployeePublic;
+    200: UserPublic;
 };
 
-export type employeesUpdateEmployeeMeResponse = employeesUpdateEmployeeMeResponses[keyof employeesUpdateEmployeeMeResponses];
+export type usersUpdateUserMeResponse = usersUpdateUserMeResponses[keyof usersUpdateUserMeResponses];
 
-export type employeesUpdatePasswordMeData = {
+export type usersUpdatePasswordMeData = {
     body: UpdatePassword;
     path?: never;
     query?: never;
-    url: '/api/v1/employees/me/password';
+    url: '/api/v1/users/me/password';
 };
 
-export type employeesUpdatePasswordMeErrors = {
+export type usersUpdatePasswordMeErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type employeesUpdatePasswordMeError = employeesUpdatePasswordMeErrors[keyof employeesUpdatePasswordMeErrors];
+export type usersUpdatePasswordMeError = usersUpdatePasswordMeErrors[keyof usersUpdatePasswordMeErrors];
 
-export type employeesUpdatePasswordMeResponses = {
+export type usersUpdatePasswordMeResponses = {
     /**
      * Successful Response
      */
     200: Message;
 };
 
-export type employeesUpdatePasswordMeResponse = employeesUpdatePasswordMeResponses[keyof employeesUpdatePasswordMeResponses];
+export type usersUpdatePasswordMeResponse = usersUpdatePasswordMeResponses[keyof usersUpdatePasswordMeResponses];
 
-export type employeesReadEmployeeByIdData = {
+export type usersReadUserByIdData = {
     body?: never;
     path: {
         /**
-         * Employee Id
+         * User Id
          */
-        employee_id: string;
+        user_id: string;
     };
     query?: never;
-    url: '/api/v1/employees/{employee_id}';
+    url: '/api/v1/users/{user_id}';
 };
 
-export type employeesReadEmployeeByIdErrors = {
+export type usersReadUserByIdErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type employeesReadEmployeeByIdError = employeesReadEmployeeByIdErrors[keyof employeesReadEmployeeByIdErrors];
+export type usersReadUserByIdError = usersReadUserByIdErrors[keyof usersReadUserByIdErrors];
 
-export type employeesReadEmployeeByIdResponses = {
+export type usersReadUserByIdResponses = {
     /**
      * Successful Response
      */
-    200: EmployeePublic;
+    200: UserPublic;
 };
 
-export type employeesReadEmployeeByIdResponse = employeesReadEmployeeByIdResponses[keyof employeesReadEmployeeByIdResponses];
+export type usersReadUserByIdResponse = usersReadUserByIdResponses[keyof usersReadUserByIdResponses];
 
-export type employeesUpdateEmployeeData = {
-    body: EmployeeUpdate;
+export type usersUpdateUserData = {
+    body: UserUpdate;
     path: {
         /**
-         * Employee Id
+         * User Id
          */
-        employee_id: string;
+        user_id: string;
     };
     query?: never;
-    url: '/api/v1/employees/{employee_id}';
+    url: '/api/v1/users/{user_id}';
 };
 
-export type employeesUpdateEmployeeErrors = {
+export type usersUpdateUserErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type employeesUpdateEmployeeError = employeesUpdateEmployeeErrors[keyof employeesUpdateEmployeeErrors];
+export type usersUpdateUserError = usersUpdateUserErrors[keyof usersUpdateUserErrors];
 
-export type employeesUpdateEmployeeResponses = {
+export type usersUpdateUserResponses = {
     /**
      * Successful Response
      */
-    200: EmployeePublic;
+    200: UserPublic;
 };
 
-export type employeesUpdateEmployeeResponse = employeesUpdateEmployeeResponses[keyof employeesUpdateEmployeeResponses];
+export type usersUpdateUserResponse = usersUpdateUserResponses[keyof usersUpdateUserResponses];
 
 export type utilsTestEmailData = {
     body?: never;
@@ -1031,7 +1031,7 @@ export type workspacesRenameWorkspaceResponses = {
 
 export type workspacesRenameWorkspaceResponse = workspacesRenameWorkspaceResponses[keyof workspacesRenameWorkspaceResponses];
 
-export type workspacesReadWorkspaceEmployeesData = {
+export type workspacesReadWorkspaceUsersData = {
     body?: never;
     path: {
         /**
@@ -1049,28 +1049,28 @@ export type workspacesReadWorkspaceEmployeesData = {
          */
         limit?: number;
     };
-    url: '/api/v1/workspaces/{workspace_id}/employees';
+    url: '/api/v1/workspaces/{workspace_id}/users';
 };
 
-export type workspacesReadWorkspaceEmployeesErrors = {
+export type workspacesReadWorkspaceUsersErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type workspacesReadWorkspaceEmployeesError = workspacesReadWorkspaceEmployeesErrors[keyof workspacesReadWorkspaceEmployeesErrors];
+export type workspacesReadWorkspaceUsersError = workspacesReadWorkspaceUsersErrors[keyof workspacesReadWorkspaceUsersErrors];
 
-export type workspacesReadWorkspaceEmployeesResponses = {
+export type workspacesReadWorkspaceUsersResponses = {
     /**
      * Successful Response
      */
-    200: EmployeesPublic;
+    200: UsersPublic;
 };
 
-export type workspacesReadWorkspaceEmployeesResponse = workspacesReadWorkspaceEmployeesResponses[keyof workspacesReadWorkspaceEmployeesResponses];
+export type workspacesReadWorkspaceUsersResponse = workspacesReadWorkspaceUsersResponses[keyof workspacesReadWorkspaceUsersResponses];
 
-export type workspacesRemoveEmployeeFromWorkspaceData = {
+export type workspacesRemoveUserFromWorkspaceData = {
     body?: never;
     path: {
         /**
@@ -1078,33 +1078,33 @@ export type workspacesRemoveEmployeeFromWorkspaceData = {
          */
         workspace_id: string;
         /**
-         * Employee Id
+         * User Id
          */
-        employee_id: string;
+        user_id: string;
     };
     query?: never;
-    url: '/api/v1/workspaces/{workspace_id}/employees/{employee_id}';
+    url: '/api/v1/workspaces/{workspace_id}/users/{user_id}';
 };
 
-export type workspacesRemoveEmployeeFromWorkspaceErrors = {
+export type workspacesRemoveUserFromWorkspaceErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type workspacesRemoveEmployeeFromWorkspaceError = workspacesRemoveEmployeeFromWorkspaceErrors[keyof workspacesRemoveEmployeeFromWorkspaceErrors];
+export type workspacesRemoveUserFromWorkspaceError = workspacesRemoveUserFromWorkspaceErrors[keyof workspacesRemoveUserFromWorkspaceErrors];
 
-export type workspacesRemoveEmployeeFromWorkspaceResponses = {
+export type workspacesRemoveUserFromWorkspaceResponses = {
     /**
      * Successful Response
      */
     200: Message;
 };
 
-export type workspacesRemoveEmployeeFromWorkspaceResponse = workspacesRemoveEmployeeFromWorkspaceResponses[keyof workspacesRemoveEmployeeFromWorkspaceResponses];
+export type workspacesRemoveUserFromWorkspaceResponse = workspacesRemoveUserFromWorkspaceResponses[keyof workspacesRemoveUserFromWorkspaceResponses];
 
-export type workspacesAddEmployeeToWorkspaceData = {
+export type workspacesAddUserToWorkspaceData = {
     body?: never;
     path: {
         /**
@@ -1112,31 +1112,31 @@ export type workspacesAddEmployeeToWorkspaceData = {
          */
         workspace_id: string;
         /**
-         * Employee Id
+         * User Id
          */
-        employee_id: string;
+        user_id: string;
     };
     query?: never;
-    url: '/api/v1/workspaces/{workspace_id}/employees/{employee_id}';
+    url: '/api/v1/workspaces/{workspace_id}/users/{user_id}';
 };
 
-export type workspacesAddEmployeeToWorkspaceErrors = {
+export type workspacesAddUserToWorkspaceErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type workspacesAddEmployeeToWorkspaceError = workspacesAddEmployeeToWorkspaceErrors[keyof workspacesAddEmployeeToWorkspaceErrors];
+export type workspacesAddUserToWorkspaceError = workspacesAddUserToWorkspaceErrors[keyof workspacesAddUserToWorkspaceErrors];
 
-export type workspacesAddEmployeeToWorkspaceResponses = {
+export type workspacesAddUserToWorkspaceResponses = {
     /**
      * Successful Response
      */
     200: Message;
 };
 
-export type workspacesAddEmployeeToWorkspaceResponse = workspacesAddEmployeeToWorkspaceResponses[keyof workspacesAddEmployeeToWorkspaceResponses];
+export type workspacesAddUserToWorkspaceResponse = workspacesAddUserToWorkspaceResponses[keyof workspacesAddUserToWorkspaceResponses];
 
 export type documentsReadDocumentsData = {
     body?: never;

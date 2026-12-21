@@ -89,7 +89,7 @@ class FakeLLMProvider:
 # Only what follows comes from the app; the question, the sources and the
 # earlier turns go in the user message, as data
 INSTRUCTIONS = """\
-You answer an Employee's question from their company's documents.
+You answer a User's question from their company's documents.
 
 The user message is JSON with the `question`, the `sources` that were found \
 for it (each with an `index`, a `title` and `passages`), and the \

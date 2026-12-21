@@ -1,40 +1,40 @@
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from app import conversations, documents, employees, upload_formats
+from app import conversations, documents, upload_formats, users
 
 # Every way a domain module refuses, as HTTP. A disabled sender gets 401 like
 # any other session that is over, so the UI signs out; 403 only ever means
 # "not an Administrator", and the UI leaves the Administrator pages on it.
 REFUSALS = (
-    employees.EmployeeAdministrationRefused,
+    users.UserAdministrationRefused,
     documents.DocumentRefused,
     conversations.ConversationRefused,
 )
 # A detail of None means the refusal states its own, as when it names a limit
 _REFUSALS: dict[type[Exception], tuple[int, str | None]] = {
-    employees.EmployeeNotFound: (
+    users.UserNotFound: (
         404,
-        "The Employee with this id does not exist in the system",
+        "The User with this id does not exist in the system",
     ),
-    employees.AdministratorCannotDismissThemself: (
+    users.AdministratorCannotDismissThemself: (
         400,
         "An Administrator cannot dismiss themself",
     ),
-    employees.AdministratorCannotDisableThemself: (
+    users.AdministratorCannotDisableThemself: (
         400,
         "An Administrator cannot disable themself",
     ),
-    employees.LastAdministrator: (
+    users.LastAdministrator: (
         400,
         "The last Administrator cannot be dismissed or disabled",
     ),
-    employees.SenderDisabled: (401, "Inactive Employee"),
-    employees.SenderNotAdministrator: (
+    users.SenderDisabled: (401, "Inactive User"),
+    users.SenderNotAdministrator: (
         403,
-        "The Employee doesn't have enough privileges",
+        "The User doesn't have enough privileges",
     ),
-    employees.EmailTaken: (409, "Employee with this email already exists"),
+    users.EmailTaken: (409, "User with this email already exists"),
     # 400, not 403, though an Administrator is refused too: see above
     documents.NotInWorkspace: (
         400,

@@ -1,5 +1,5 @@
 """
-Conversations: an Employee asks a question and is answered from the Documents
+Conversations: a User asks a question and is answered from the Documents
 they can read at that moment, each Document used cited by its title. They can
 come back to a Conversation and ask a follow-up, answered in the light of the
 earlier turns.
@@ -54,7 +54,7 @@ from app.models import (
     ConversationsPublic,
     ConversationSummary,
     Document,
-    Employee,
+    User,
 )
 
 logger = logging.getLogger(__name__)
@@ -84,24 +84,24 @@ class AnsweringFailed(ConversationRefused):
 def start_conversation(
     session: Session,
     *,
-    employee: Employee,
+    user: User,
     question: str,
     embedder: EmbeddingProvider | None = None,
     llm: LLMProvider | None = None,
 ) -> ConversationPublic:
     """
-    An Employee starts a Conversation with a question, and it is stored with
+    A User starts a Conversation with a question, and it is stored with
     its answer. If a provider fails, nothing is stored.
     """
     content, citations, retrieved = _ask(
         session,
-        asker=employee,
+        asker=user,
         question=question,
         history=[],
         embedder=embedder or configured_embedder(),
         llm=llm or configured_llm(),
     )
-    conversation = Conversation(employee_id=employee.id, title=_title(question))
+    conversation = Conversation(user_id=user.id, title=_title(question))
     session.add(conversation)
     session.flush()
     _store_turn(
@@ -114,13 +114,13 @@ def start_conversation(
         retrieved=retrieved,
     )
     session.commit()
-    return read_conversation(session, owner=employee, conversation_id=conversation.id)
+    return read_conversation(session, owner=user, conversation_id=conversation.id)
 
 
 def ask_follow_up(
     session: Session,
     *,
-    owner: Employee,
+    owner: User,
     conversation_id: uuid.UUID,
     question: str,
     embedder: EmbeddingProvider | None = None,
@@ -164,10 +164,10 @@ def ask_follow_up(
 
 
 def list_conversations(
-    session: Session, *, owner: Employee, skip: int = 0, limit: int = 100
+    session: Session, *, owner: User, skip: int = 0, limit: int = 100
 ) -> ConversationsPublic:
     """The owner's Conversations, newest first, without their messages."""
-    owned = col(Conversation.employee_id) == owner.id
+    owned = col(Conversation.user_id) == owner.id
     count = session.exec(
         select(func.count()).select_from(Conversation).where(owned)
     ).one()
@@ -193,7 +193,7 @@ def list_conversations(
 
 
 def read_conversation(
-    session: Session, *, owner: Employee, conversation_id: uuid.UUID
+    session: Session, *, owner: User, conversation_id: uuid.UUID
 ) -> ConversationPublic:
     """One of the owner's Conversations, every question and answer in order."""
     conversation = _owned(session, owner=owner, conversation_id=conversation_id)
@@ -212,14 +212,14 @@ def read_conversation(
 def _owned(
     session: Session,
     *,
-    owner: Employee,
+    owner: User,
     conversation_id: uuid.UUID,
     for_update: bool = False,
 ) -> Conversation:
     """The owner's Conversation of this id, or `ConversationNotFound`."""
     query = select(Conversation).where(
         col(Conversation.id) == conversation_id,
-        col(Conversation.employee_id) == owner.id,
+        col(Conversation.user_id) == owner.id,
     )
     if for_update:
         query = query.with_for_update()
@@ -240,7 +240,7 @@ def _messages(
 
 
 def _history(
-    session: Session, *, reader: Employee, conversation_id: uuid.UUID
+    session: Session, *, reader: User, conversation_id: uuid.UUID
 ) -> list[Turn]:
     """
     The latest earlier turns a follow-up may be asked with, oldest first:
@@ -294,7 +294,7 @@ def _answered_from(answer: ConversationMessage) -> set[uuid.UUID]:
 def _ask(
     session: Session,
     *,
-    asker: Employee,
+    asker: User,
     question: str,
     history: Sequence[Turn],
     embedder: EmbeddingProvider,

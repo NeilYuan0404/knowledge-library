@@ -13,7 +13,7 @@ from app.core import security
 from app.core.config import settings
 from app.core.db import engine
 from app.embeddings import EmbeddingProvider, configured_provider
-from app.models import Employee, TokenPayload
+from app.models import TokenPayload, User
 
 reusable_oauth2 = OAuth2PasswordBearer(
     tokenUrl=f"{settings.API_V1_STR}/login/access-token"
@@ -43,7 +43,7 @@ def get_llm_provider() -> llm.LLMProvider:
 LLMProviderDep = Annotated[llm.LLMProvider, Depends(get_llm_provider)]
 
 
-def get_current_employee(session: SessionDep, token: TokenDep) -> Employee:
+def get_current_user(session: SessionDep, token: TokenDep) -> User:
     try:
         payload = jwt.decode(
             token, settings.SECRET_KEY, algorithms=[security.ALGORITHM]
@@ -56,25 +56,25 @@ def get_current_employee(session: SessionDep, token: TokenDep) -> Employee:
         )
     # Every reason a session is no longer valid is a 401, so the UI returns to
     # sign-in on 401 alone; 403 only ever means "not an Administrator".
-    employee = session.get(Employee, token_data.sub)
-    if not employee:
+    user = session.get(User, token_data.sub)
+    if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Could not validate credentials",
         )
-    if not employee.is_active:
+    if not user.is_active:
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive Employee"
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive User"
         )
-    return employee
+    return user
 
 
-CurrentEmployee = Annotated[Employee, Depends(get_current_employee)]
+CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
-def get_current_active_administrator(current_employee: CurrentEmployee) -> Employee:
-    if not current_employee.is_administrator:
+def get_current_active_administrator(current_user: CurrentUser) -> User:
+    if not current_user.is_administrator:
         raise HTTPException(
-            status_code=403, detail="The Employee doesn't have enough privileges"
+            status_code=403, detail="The User doesn't have enough privileges"
         )
-    return current_employee
+    return current_user

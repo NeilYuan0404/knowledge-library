@@ -1,6 +1,6 @@
 from sqlmodel import Session, create_engine
 
-from app import employees
+from app import users
 from app.core.config import settings
 
 engine = create_engine(str(settings.DATABASE_URL), pool_pre_ping=True)
@@ -20,7 +20,7 @@ def init_db(session: Session) -> None:
     # This works because the models are already imported and registered from app.models
     # SQLModel.metadata.create_all(engine)
 
-    employees.ensure_first_administrator(
+    users.ensure_first_administrator(
         session,
         email=settings.FIRST_SUPERUSER,
         password=settings.FIRST_SUPERUSER_PASSWORD,

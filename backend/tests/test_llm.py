@@ -34,7 +34,7 @@ def test_openai_answers_from_the_sources_keeping_its_instructions_apart() -> Non
     assert request["store"] is False
     system, user = request["messages"]
     assert system["role"] == "system"
-    # Nothing an Employee or a Document wrote reaches the instructions
+    # Nothing a User or a Document wrote reaches the instructions
     assert "part-timers" not in system["content"].lower()
     assert "Holiday policy" not in system["content"]
     assert user["role"] == "user"
