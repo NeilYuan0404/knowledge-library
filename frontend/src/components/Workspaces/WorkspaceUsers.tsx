@@ -4,7 +4,6 @@ import { useState } from "react"
 
 import {
   type UserPublic,
-  UsersService,
   type WorkspacePublic,
   WorkspacesService,
 } from "@/client"
@@ -28,6 +27,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
 import { readAllPages } from "@/utils/readAllPages"
+import { readAllUsers } from "@/utils/readAllUsers"
 
 interface WorkspaceUsersProps {
   workspace: WorkspacePublic
@@ -62,13 +62,7 @@ const WorkspaceUsers = ({
   })
   const users = useQuery({
     queryKey: ["users"],
-    queryFn: () =>
-      readAllPages(async (skip, limit) => {
-        const { data: page } = await UsersService.readUsers({
-          query: { skip, limit },
-        })
-        return page
-      }),
+    queryFn: readAllUsers,
     enabled: open,
   })
 

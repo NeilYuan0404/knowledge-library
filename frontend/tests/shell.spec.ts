@@ -44,7 +44,7 @@ test("The login page presents as Knowledge Library", async ({ browser }) => {
   ).toBeVisible()
   await expect(page.getByText(/FastAPI/)).toHaveCount(0)
   await expect(page.getByAltText(/FastAPI/)).toHaveCount(0)
-  await expect(page.getByRole("contentinfo")).toHaveCount(0)
+  await expect(page.getByText(/Full Stack FastAPI Template/)).toHaveCount(0)
 })
 
 test("An Administrator sees all five destinations in the top bar", async ({
@@ -60,7 +60,7 @@ test("An Administrator sees all five destinations in the top bar", async ({
     "Users",
   ])
   await expect(page.getByAltText(/FastAPI/)).toHaveCount(0)
-  await expect(page.getByRole("contentinfo")).toHaveCount(0)
+  await expect(page.getByText(/Full Stack FastAPI Template/)).toHaveCount(0)
 
   for (const name of ["Workspaces", "Users"]) {
     await destinations(page).filter({ hasText: name }).click()

@@ -194,6 +194,17 @@ def test_retrieve_users(
         assert "email" in item
 
 
+def test_listing_users_refuses_a_page_larger_than_100(
+    client: TestClient, administrator_token_headers: dict[str, str]
+) -> None:
+    r = client.get(
+        f"{settings.API_V1_STR}/users/",
+        headers=administrator_token_headers,
+        params={"limit": 101},
+    )
+    assert r.status_code == 422
+
+
 def test_update_user_me(
     client: TestClient, non_administrator_token_headers: dict[str, str], db: Session
 ) -> None:

@@ -147,7 +147,10 @@ test.describe("User management", () => {
     await page.getByRole("button", { name: "Save" }).click()
 
     await expect(page.getByText("User updated successfully")).toBeVisible()
-    await expect(page.getByText(updatedName)).toBeVisible()
+    await findRowOnAnyTablePage(page, email)
+    await expect(
+      page.getByRole("row").filter({ hasText: email }).getByText(updatedName),
+    ).toBeVisible()
   })
 
   test("Set a new password for a User", async ({ page, browser }) => {
@@ -317,6 +320,7 @@ test.describe("Disabling, re-enabling, appointing and dismissing", () => {
     await expect(
       page.getByText("User appointed as Administrator"),
     ).toBeVisible()
+    await findRowOnAnyTablePage(page, email)
     await expect(row.getByText("Administrator")).toBeVisible()
 
     await openActions(page, email)
@@ -324,6 +328,7 @@ test.describe("Disabling, re-enabling, appointing and dismissing", () => {
       .getByRole("menuitem", { name: "Dismiss as Administrator" })
       .click()
     await expect(page.getByText("Administrator dismissed")).toBeVisible()
+    await findRowOnAnyTablePage(page, email)
     await expect(row.getByText("Administrator")).toHaveCount(0)
   })
 

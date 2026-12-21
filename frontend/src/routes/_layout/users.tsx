@@ -8,17 +8,11 @@ import PendingUsers from "@/components/Pending/PendingUsers"
 import AddUser from "@/components/Users/AddUser"
 import { columns, type UserTableData } from "@/components/Users/columns"
 import useAuth from "@/hooks/useAuth"
-import { readAllPages } from "@/utils/readAllPages"
+import { readAllUsers } from "@/utils/readAllUsers"
 
 function getUsersQueryOptions() {
   return {
-    queryFn: () =>
-      readAllPages(async (skip, limit) => {
-        const { data: page } = await UsersService.readUsers({
-          query: { skip, limit },
-        })
-        return page
-      }),
+    queryFn: readAllUsers,
     queryKey: ["users"],
   }
 }
