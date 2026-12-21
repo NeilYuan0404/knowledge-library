@@ -45,6 +45,10 @@ test("A User asks a question and follows the citation to its Document", async ({
   const page = await openSignedOutPage(browser)
   await logInUser(page, user.email, user.password)
   await page.getByRole("link", { name: "Conversations" }).click()
+  // Home has a Question field too, so wait until it is gone
+  await expect(
+    page.getByRole("heading", { name: "Your Conversations" }),
+  ).toBeVisible()
   await page.getByLabel("Question").fill(`How many ${word} days off?`)
   await page.getByRole("button", { name: "Ask" }).click()
 
@@ -107,6 +111,10 @@ test("A User reopens a Conversation, asks a follow-up, and finds a lost Document
   const page = await openSignedOutPage(browser)
   await logInUser(page, user.email, user.password)
   await page.getByRole("link", { name: "Conversations" }).click()
+  // Home has a Question field too, so wait until it is gone
+  await expect(
+    page.getByRole("heading", { name: "Your Conversations" }),
+  ).toBeVisible()
   await page.getByLabel("Question").fill(`How many ${word} days off?`)
   await page.getByRole("button", { name: "Ask" }).click()
   await expect(page.getByRole("region", { name: "Answer" })).toBeVisible()
@@ -206,6 +214,10 @@ test("An answer is plain text, and New question returns to Conversations", async
   const page = await openSignedOutPage(browser)
   await logInUser(page, user.email, user.password)
   await page.getByRole("link", { name: "Conversations" }).click()
+  // Home has a Question field too, so wait until it is gone
+  await expect(
+    page.getByRole("heading", { name: "Your Conversations" }),
+  ).toBeVisible()
   await page.getByLabel("Question").fill(`How many ${word} days off?`)
   await page.getByRole("button", { name: "Ask" }).click()
 
