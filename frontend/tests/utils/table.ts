@@ -48,3 +48,7 @@ export const findRowOnAnyTablePage = async (
     await check?.(page.getByRole("row").filter({ hasText: text }))
   }).toPass({ timeout: 15_000 })
 }
+
+// The table reads its list again when the browser tab is returned to
+export const returnToTab = (page: Page) =>
+  page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))

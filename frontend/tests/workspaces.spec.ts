@@ -5,7 +5,7 @@ import {
   createWorkspace,
 } from "./utils/accountsApi"
 import { randomEmail, randomPassword } from "./utils/random"
-import { findRowOnAnyTablePage } from "./utils/table"
+import { findRowOnAnyTablePage, returnToTab } from "./utils/table"
 import { logInUser, openSignedOutPage } from "./utils/user"
 
 const randomWorkspaceName = () =>
@@ -230,4 +230,38 @@ test("Deleting the only Workspace on the last page shows the page before it", as
   await expect(page.getByText("Workspace deleted successfully")).toBeVisible()
   await expect(page.getByText("Showing 1 to 10 of 10 entries")).toBeVisible()
   await expect(page.getByRole("cell", { name: "Team 10." })).toBeVisible()
+})
+
+test("Delete Workspace deletes the Workspace it was opened for when a newer one is listed", async ({
+  page,
+}) => {
+  // Other tests add Workspaces, so stand in for a list whose order is known
+  const listed = (name: string) => ({ id: crypto.randomUUID(), name })
+  let workspaces = [listed("Opened"), listed("Older")]
+  await page.route(/\/api\/v1\/workspaces\/\?/, (route) =>
+    route.fulfill({ json: { data: workspaces, count: workspaces.length } }),
+  )
+  await page.route(/\/api\/v1\/workspaces\/[0-9a-f-]{36}$/, (route) => {
+    const id = route.request().url().split("/").pop()
+    workspaces = workspaces.filter((workspace) => workspace.id !== id)
+    return route.fulfill({ json: { message: "Workspace deleted" } })
+  })
+  await page.goto("/workspaces")
+  await page
+    .getByRole("row")
+    .filter({ hasText: "Opened" })
+    .getByRole("button", { name: "Workspace actions" })
+    .click()
+  await page.getByRole("menuitem", { name: "Delete Workspace" }).click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog).toContainText("Delete Opened?")
+
+  workspaces = [listed("Newer"), ...workspaces]
+  await returnToTab(page)
+  await expect(page.getByText("Showing 1 to 3 of 3 entries")).toBeVisible()
+  await dialog.getByRole("button", { name: "Delete" }).click()
+
+  await expect(page.getByText("Workspace deleted successfully")).toBeVisible()
+  await expect(page.getByRole("cell", { name: "Opened" })).toHaveCount(0)
+  await expect(page.getByRole("cell", { name: "Newer" })).toBeVisible()
 })

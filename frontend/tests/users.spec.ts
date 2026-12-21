@@ -6,7 +6,7 @@ import {
   createUsersPastFirstPage,
 } from "./utils/accountsApi"
 import { randomEmail, randomPassword } from "./utils/random"
-import { findRowOnAnyTablePage } from "./utils/table"
+import { findRowOnAnyTablePage, returnToTab } from "./utils/table"
 import {
   logInUser,
   openPageUntilSignedOut,
@@ -282,6 +282,72 @@ test("A change to a User leaves the Administrator on the page of the list they w
   await expect(page.getByText("User disabled")).toBeVisible()
   await expect(showing).not.toHaveText(before)
   await expect(showing).toContainText(before.split(" of ")[0])
+})
+
+const listedUser = (name: string) => ({
+  id: crypto.randomUUID(),
+  email: `${name.toLowerCase()}@example.com`,
+  full_name: name,
+  is_active: true,
+  is_administrator: false,
+})
+
+// Other tests add Users, so stand in for a list whose order is known
+const openEditUserIn = async (
+  page: Page,
+  users: ReturnType<typeof listedUser>[],
+) => {
+  await page.route(/\/api\/v1\/users\/\?/, (route) =>
+    route.fulfill({ json: { data: users, count: users.length } }),
+  )
+  await page.route(/\/api\/v1\/users\/[0-9a-f-]{36}$/, (route) => {
+    const id = route.request().url().split("/").pop()
+    const user = users.find((user) => user.id === id)
+    return route.fulfill({
+      json: Object.assign(user ?? {}, route.request().postDataJSON()),
+    })
+  })
+  await page.goto("/users")
+  await page
+    .getByRole("row")
+    .filter({ hasText: "opened@example.com" })
+    .getByRole("button", { name: "User actions" })
+    .click()
+  await page.getByRole("menuitem", { name: "Edit User" }).click()
+  await page.getByPlaceholder("Full name").fill("Renamed")
+}
+
+test("Edit User saves the User it was opened for when a newer one is listed", async ({
+  page,
+}) => {
+  const users = [listedUser("Opened"), listedUser("Older")]
+  await openEditUserIn(page, users)
+
+  users.unshift(listedUser("Newer"))
+  await returnToTab(page)
+  await expect(page.getByText("newer@example.com")).toBeVisible()
+  await page.getByRole("button", { name: "Save" }).click()
+
+  await expect(page.getByText("User updated successfully")).toBeVisible()
+  const row = (email: string) =>
+    page.getByRole("row").filter({ hasText: email })
+  await expect(row("opened@example.com")).toContainText("Renamed")
+  await expect(row("newer@example.com")).toContainText("Newer")
+})
+
+test("Edit User closes when its User moves to another page of the list", async ({
+  page,
+}) => {
+  const users = [
+    ...Array.from({ length: 9 }, (_, index) => listedUser(`User${index}`)),
+    listedUser("Opened"),
+  ]
+  await openEditUserIn(page, users)
+
+  users.unshift(listedUser("Newer"))
+  await returnToTab(page)
+  await expect(page.getByText("newer@example.com")).toBeVisible()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
 })
 
 test.describe("Users page access control", () => {

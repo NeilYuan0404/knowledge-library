@@ -39,12 +39,14 @@ const dataTableFeatures = tableFeatures({
 
 export type DataTableFeatures = typeof dataTableFeatures
 
-interface DataTableProps<TData extends RowData> {
+type RecordData = RowData & { id: string }
+
+interface DataTableProps<TData extends RecordData> {
   columns: ColumnDef<DataTableFeatures, TData>[]
   data: TData[]
 }
 
-export function DataTable<TData extends RowData>({
+export function DataTable<TData extends RecordData>({
   columns,
   data,
 }: DataTableProps<TData>) {
@@ -52,6 +54,9 @@ export function DataTable<TData extends RowData>({
     features: dataTableFeatures,
     data,
     columns,
+    // Rows keep the dialogs opened from them, so a row is its record's and
+    // not its position's: that changes whenever the list is read again
+    getRowId: (record) => record.id,
     // Reading the list again, as after every change, keeps the page
     autoResetPageIndex: false,
   })
