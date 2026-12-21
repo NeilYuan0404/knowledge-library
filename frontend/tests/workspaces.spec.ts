@@ -173,3 +173,30 @@ test("Workspace members that fail to load are not mistaken for none", async ({
     dialog.getByRole("listitem").filter({ hasText: email }),
   ).toBeVisible()
 })
+
+test("Deleting the only Workspace on the last page shows the page before it", async ({
+  page,
+}) => {
+  // Other tests add Workspaces, so stand in for a list that fills one page
+  // of the table and one row of the next
+  const workspaces = Array.from({ length: 11 }, (_, index) => ({
+    id: crypto.randomUUID(),
+    name: `Team ${index + 1}.`,
+  }))
+  await page.route(/\/api\/v1\/workspaces\/\?/, (route) =>
+    route.fulfill({ json: { data: workspaces, count: workspaces.length } }),
+  )
+  await page.route(`**/api/v1/workspaces/${workspaces[10].id}`, (route) => {
+    workspaces.pop()
+    return route.fulfill({ json: { message: "Workspace deleted" } })
+  })
+  await page.goto("/workspaces")
+  await page.getByRole("button", { name: "Go to next page" }).click()
+  await page.getByRole("button", { name: "Workspace actions" }).click()
+  await page.getByRole("menuitem", { name: "Delete Workspace" }).click()
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click()
+
+  await expect(page.getByText("Workspace deleted successfully")).toBeVisible()
+  await expect(page.getByText("Showing 1 to 10 of 10 entries")).toBeVisible()
+  await expect(page.getByRole("cell", { name: "Team 10." })).toBeVisible()
+})

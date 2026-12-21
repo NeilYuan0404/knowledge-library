@@ -13,6 +13,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
 } from "lucide-react"
+import { useEffect } from "react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -51,7 +52,16 @@ export function DataTable<TData extends RowData>({
     features: dataTableFeatures,
     data,
     columns,
+    // Reading the list again, as after every change, keeps the page
+    autoResetPageIndex: false,
   })
+
+  // Unless that page is gone, as when its only row was deleted
+  const { pageIndex } = table.state.pagination
+  const lastPageIndex = Math.max(table.getPageCount() - 1, 0)
+  useEffect(() => {
+    if (pageIndex > lastPageIndex) table.setPageIndex(lastPageIndex)
+  }, [table, pageIndex, lastPageIndex])
 
   return (
     <div className="flex flex-col gap-4">
