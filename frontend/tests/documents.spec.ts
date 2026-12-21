@@ -255,6 +255,46 @@ test("A User loads Documents past the first hundred, retrying what fails", async
   await expect(page.getByRole("heading", { name: /^Paged/ })).toBeVisible()
 })
 
+test("A Document that fails to load can be tried again, unlike one not found", async ({
+  browser,
+}) => {
+  const publisher = { email: randomEmail(), password: randomPassword() }
+  const { id: publisherId } = await createUser(publisher)
+  const workspace = await createWorkspace(`Workspace ${randomSuffix()}`, [
+    publisherId,
+  ])
+  const title = `Handbook ${randomSuffix()}`
+  const document = await publishDocument(publisher, {
+    workspace_id: workspace.id,
+    title,
+    body: "Readable again",
+  })
+
+  const page = await openSignedOutPage(browser)
+  await logInUser(page, publisher.email, publisher.password)
+  const documentApi = `**/api/v1/documents/${document.id}`
+  const failed = page
+    .getByRole("alert")
+    .filter({ hasText: "The Document could not be loaded." })
+
+  await page.route(documentApi, (route) => route.abort())
+  await page.goto(`/documents/${document.id}`)
+  // The load is retried on its own before it is given up
+  await expect(failed).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText("Document not found")).toHaveCount(0)
+  await page.unroute(documentApi)
+  await failed.getByRole("button", { name: "Try again" }).click()
+  await expect(page.getByRole("heading", { name: title })).toBeVisible()
+  await expect(page.getByText("Readable again")).toBeVisible()
+
+  await page.route(documentApi, (route) => route.abort())
+  await page.goto(`/documents/${document.id}/edit`)
+  await expect(failed).toBeVisible({ timeout: 15_000 })
+  await page.unroute(documentApi)
+  await failed.getByRole("button", { name: "Try again" }).click()
+  await expect(page.getByLabel("Title")).toHaveValue(title)
+})
+
 test("A User can publish into a Workspace past the first hundred they belong to", async ({
   browser,
 }) => {

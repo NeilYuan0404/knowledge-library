@@ -6,6 +6,8 @@ import { useForm } from "react-hook-form"
 import type { z } from "zod"
 
 import { type DocumentPublic, DocumentsService } from "@/client"
+import { LoadFailed } from "@/components/Common/LoadFailed"
+import { PageHeader } from "@/components/Common/PageHeader"
 import {
   DocumentFields,
   documentFieldsSchema,
@@ -28,25 +30,28 @@ export const Route = createFileRoute("/_layout/documents/$documentId_/edit")({
 
 function EditDocumentPage() {
   const { documentId } = Route.useParams()
-  const { data: document, error } = useDocument(documentId)
+  const { data: document, error, refetch } = useDocument(documentId)
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
+    <div className="mx-auto flex max-w-3xl flex-col gap-8">
       <Link
         to="/documents/$documentId"
         params={{ documentId }}
-        className="flex items-center gap-1 text-sm text-muted-foreground hover:underline"
+        className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-primary hover:underline"
       >
         <ArrowLeft className="size-4" />
         Back to the Document
       </Link>
-      <h1 className="text-2xl font-bold tracking-tight">Edit Document</h1>
-      {error ? (
+      <PageHeader title="Edit Document" />
+      {error && isNotFound(error) ? (
         <p className="py-12 text-center text-muted-foreground">
-          {isNotFound(error)
-            ? "Document not found"
-            : "The Document could not be loaded."}
+          Document not found
         </p>
+      ) : error && !document ? (
+        <LoadFailed
+          message="The Document could not be loaded."
+          onRetry={() => refetch()}
+        />
       ) : !document ? (
         <Skeleton className="h-64 w-full" />
       ) : !document.can_change ? (
@@ -106,7 +111,7 @@ function EditDocumentForm({
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit((data) => change.mutate(data))}
-        className="flex flex-col gap-4"
+        className="flex max-w-xl flex-col gap-6"
       >
         <p className="text-sm text-muted-foreground">
           In <span className="text-foreground">{document.workspace_name}</span>,

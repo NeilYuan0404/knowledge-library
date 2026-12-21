@@ -104,18 +104,18 @@
   }
 }
 
-/* A rendered Document */
+/* A rendered Document, its headings a step below the page title */
 .markdown {
-  @apply flex flex-col gap-4 leading-7;
+  @apply flex flex-col gap-4 leading-7 break-words;
 }
 .markdown h1 {
-  @apply text-3xl font-bold tracking-tight;
+  @apply mt-4 text-2xl font-semibold tracking-tight first:mt-0;
 }
 .markdown h2 {
-  @apply text-2xl font-semibold tracking-tight;
+  @apply mt-4 text-xl font-semibold tracking-tight first:mt-0;
 }
 .markdown h3 {
-  @apply text-xl font-semibold;
+  @apply mt-2 text-lg font-semibold first:mt-0;
 }
 .markdown h4,
 .markdown h5,
@@ -123,7 +123,7 @@
   @apply font-semibold;
 }
 .markdown a {
-  @apply text-primary underline underline-offset-4;
+  @apply text-primary hover:underline;
 }
 .markdown ul {
   @apply list-disc pl-6;
