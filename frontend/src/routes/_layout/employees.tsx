@@ -8,12 +8,17 @@ import AddEmployee from "@/components/Employees/AddEmployee"
 import { columns, type EmployeeTableData } from "@/components/Employees/columns"
 import PendingEmployees from "@/components/Pending/PendingEmployees"
 import useAuth from "@/hooks/useAuth"
+import { readAllPages } from "@/utils/readAllPages"
 
 function getEmployeesQueryOptions() {
   return {
-    queryFn: async () =>
-      (await EmployeesService.readEmployees({ query: { skip: 0, limit: 100 } }))
-        .data,
+    queryFn: () =>
+      readAllPages(async (skip, limit) => {
+        const { data: page } = await EmployeesService.readEmployees({
+          query: { skip, limit },
+        })
+        return page
+      }),
     queryKey: ["employees"],
   }
 }
