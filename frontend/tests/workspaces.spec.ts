@@ -132,7 +132,6 @@ test("Workspaces that fail to load can be retried", async ({ page }) => {
   await page.goto("/workspaces")
   await expect(page.getByRole("alert")).toContainText(
     "Workspaces could not be loaded",
-    { timeout: 15_000 },
   )
   await expect(page.getByText("There are no Workspaces yet")).toBeHidden()
 
@@ -163,7 +162,6 @@ test("Workspace members that fail to load are not mistaken for none", async ({
   const dialog = page.getByRole("dialog")
   await expect(dialog.getByRole("alert")).toContainText(
     "The Users in this Workspace could not be loaded",
-    { timeout: 15_000 },
   )
   await expect(dialog.getByText("No User belongs")).toBeHidden()
 
@@ -172,6 +170,39 @@ test("Workspace members that fail to load are not mistaken for none", async ({
   await expect(
     dialog.getByRole("listitem").filter({ hasText: email }),
   ).toBeVisible()
+})
+
+test("Users that fail to load are not mistaken for none to add", async ({
+  page,
+}) => {
+  const email = randomEmail()
+  await createUser({ email, password: randomPassword() })
+  const name = randomWorkspaceName()
+  await createWorkspace(name, [])
+  await page.route("**/api/v1/users/?*", (route) =>
+    route.fulfill({ status: 500, json: {} }),
+  )
+  await page.goto("/workspaces")
+  await findRowOnAnyTablePage(page, name)
+  await page
+    .getByRole("row")
+    .filter({ hasText: name })
+    .getByRole("button", { name: "Workspace actions" })
+    .click()
+  await page.getByRole("menuitem", { name: "Manage Users" }).click()
+
+  const dialog = page.getByRole("dialog")
+  await expect(dialog.getByRole("alert")).toContainText(
+    "The Users to add could not be loaded",
+  )
+  await expect(dialog.getByRole("combobox", { name: "User" })).toHaveCount(0)
+  // Who belongs already is still shown
+  await expect(dialog.getByText("No User belongs")).toBeVisible()
+
+  await page.unrouteAll()
+  await dialog.getByRole("button", { name: "Try again" }).click()
+  await dialog.getByRole("combobox", { name: "User" }).click()
+  await expect(page.getByRole("option", { name: email })).toBeVisible()
 })
 
 test("Deleting the only Workspace on the last page shows the page before it", async ({

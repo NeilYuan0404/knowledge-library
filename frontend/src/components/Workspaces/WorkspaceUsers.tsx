@@ -7,6 +7,7 @@ import {
   type WorkspacePublic,
   WorkspacesService,
 } from "@/client"
+import { CenteredMessage } from "@/components/Common/CenteredMessage"
 import { LoadFailed } from "@/components/Common/LoadFailed"
 import { Button } from "@/components/ui/button"
 import {
@@ -107,33 +108,40 @@ const WorkspaceUsers = ({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex gap-2">
-          <Select value={selected} onValueChange={setSelected}>
-            <SelectTrigger aria-label="User" className="flex-1 min-w-0">
-              <SelectValue
-                placeholder={
-                  users.isSuccess && candidates.length === 0
-                    ? "Every User already belongs"
-                    : "Choose a User"
-                }
-              />
-            </SelectTrigger>
-            <SelectContent>
-              {candidates.map((user) => (
-                <SelectItem key={user.id} value={user.id}>
-                  {userLabel(user)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <LoadingButton
-            loading={add.isPending}
-            disabled={!selected}
-            onClick={() => add.mutate(selected)}
-          >
-            Add
-          </LoadingButton>
-        </div>
+        {users.isError && !users.data ? (
+          <LoadFailed
+            message="The Users to add could not be loaded."
+            onRetry={() => users.refetch()}
+          />
+        ) : (
+          <div className="flex gap-2">
+            <Select value={selected} onValueChange={setSelected}>
+              <SelectTrigger aria-label="User" className="flex-1 min-w-0">
+                <SelectValue
+                  placeholder={
+                    users.isSuccess && candidates.length === 0
+                      ? "Every User already belongs"
+                      : "Choose a User"
+                  }
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {candidates.map((user) => (
+                  <SelectItem key={user.id} value={user.id}>
+                    {userLabel(user)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <LoadingButton
+              loading={add.isPending}
+              disabled={!selected}
+              onClick={() => add.mutate(selected)}
+            >
+              Add
+            </LoadingButton>
+          </div>
+        )}
 
         {inWorkspace.isPending ? (
           <div className="flex flex-col gap-2">
@@ -167,9 +175,9 @@ const WorkspaceUsers = ({
             ))}
           </ul>
         ) : (
-          <p className="py-4 text-center text-muted-foreground">
+          <CenteredMessage>
             No User belongs to this Workspace yet.
-          </p>
+          </CenteredMessage>
         )}
       </DialogContent>
     </Dialog>
