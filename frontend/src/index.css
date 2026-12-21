@@ -123,7 +123,7 @@
   @apply font-semibold;
 }
 .markdown a {
-  @apply text-primary hover:underline;
+  @apply text-primary underline underline-offset-4;
 }
 .markdown ul {
   @apply list-disc pl-6;
