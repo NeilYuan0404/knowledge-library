@@ -6,9 +6,9 @@ import io
 import uuid
 
 import pytest
-from sqlmodel import Session, col, delete
+from sqlmodel import Session
 
-from app import documents
+from app import documents, workspaces
 from app.core.config import Settings, settings
 from app.models import (
     DocumentCreate,
@@ -18,7 +18,7 @@ from app.models import (
     User,
     UserCreate,
     Workspace,
-    WorkspaceMembership,
+    WorkspaceCreate,
 )
 from tests.utils.uploads import DOCM, DOCX, LEGACY_DOC, PDF, XLSX
 from tests.utils.user import (
@@ -30,13 +30,11 @@ from tests.utils.utils import random_email, random_lower_string
 
 
 def make_workspace(db: Session, *users: User) -> Workspace:
-    workspace = Workspace(name=f"Workspace {random_lower_string()}")
-    db.add(workspace)
-    db.flush()
+    workspace = workspaces.create_workspace(
+        db, workspace_in=WorkspaceCreate(name=f"Workspace {random_lower_string()}")
+    )
     for user in users:
-        db.add(WorkspaceMembership(workspace_id=workspace.id, user_id=user.id))
-    db.commit()
-    db.refresh(workspace)
+        workspaces.add_user(db, workspace_id=workspace.id, user_id=user.id)
     return workspace
 
 
@@ -142,13 +140,7 @@ def test_removing_the_publisher_leaves_the_document_for_others_but_not_for_them(
         db, publisher=publisher, document_in=markdown(workspace)
     )
 
-    db.exec(
-        delete(WorkspaceMembership).where(
-            col(WorkspaceMembership.workspace_id) == workspace.id,
-            col(WorkspaceMembership.user_id) == publisher.id,
-        )
-    )
-    db.commit()
+    workspaces.remove_user(db, workspace_id=workspace.id, user_id=publisher.id)
 
     assert documents.read_document(db, reader=colleague, document_id=published.id)
     with pytest.raises(documents.DocumentNotFound):
@@ -182,8 +174,7 @@ def test_user_lists_only_documents_of_their_workspaces_and_titles_may_repeat(
 
 def first_administrator_in(db: Session, workspace: Workspace) -> User:
     administrator = first_administrator(db)
-    db.add(WorkspaceMembership(workspace_id=workspace.id, user_id=administrator.id))
-    db.commit()
+    workspaces.add_user(db, workspace_id=workspace.id, user_id=administrator.id)
     return administrator
 
 
@@ -291,8 +282,7 @@ def test_publisher_removed_from_the_workspace_cannot_change_or_delete_it_until_t
     with pytest.raises(documents.DocumentNotFound):
         documents.delete_document(db, deleter=publisher, document_id=published.id)
 
-    db.add(WorkspaceMembership(workspace_id=workspace.id, user_id=publisher.id))
-    db.commit()
+    workspaces.add_user(db, workspace_id=workspace.id, user_id=publisher.id)
     read = documents.read_document(db, reader=publisher, document_id=published.id)
     assert read.title == "Onboarding"
     assert read.can_change is True
@@ -396,13 +386,7 @@ def test_changing_or_deleting_a_missing_document_is_not_found(db: Session) -> No
 
 
 def remove_from(db: Session, workspace: Workspace, user: User) -> None:
-    db.exec(
-        delete(WorkspaceMembership).where(
-            col(WorkspaceMembership.workspace_id) == workspace.id,
-            col(WorkspaceMembership.user_id) == user.id,
-        )
-    )
-    db.commit()
+    workspaces.remove_user(db, workspace_id=workspace.id, user_id=user.id)
 
 
 def test_administrator_sending_no_change_is_not_named(db: Session) -> None:
@@ -556,13 +540,7 @@ def test_original_opens_only_for_those_who_can_read_the_document(
     assert original.content == PDF
 
     # Removed from the Workspace, the publisher can no longer open it either
-    db.exec(
-        delete(WorkspaceMembership).where(
-            col(WorkspaceMembership.workspace_id) == workspace.id,
-            col(WorkspaceMembership.user_id) == publisher.id,
-        )
-    )
-    db.commit()
+    workspaces.remove_user(db, workspace_id=workspace.id, user_id=publisher.id)
     with pytest.raises(documents.DocumentNotFound):
         documents.open_original(db, reader=publisher, document_id=uploaded.id)
     assert documents.open_original(db, reader=colleague, document_id=uploaded.id)
@@ -823,8 +801,7 @@ def test_only_the_publisher_who_can_read_it_or_an_administrator_replaces_an_uplo
     assert original.content == PDF
 
     # Back in the Workspace, it is theirs to replace again
-    db.add(WorkspaceMembership(workspace_id=workspace.id, user_id=publisher.id))
-    db.commit()
+    workspaces.add_user(db, workspace_id=workspace.id, user_id=publisher.id)
     replaced = replace(db, publisher, uploaded.id)
     assert replaced.original is not None
     assert replaced.original.filename == "Handbook.docx"

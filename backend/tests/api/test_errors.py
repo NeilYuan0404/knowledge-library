@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from app import documents, users
+from app import documents, users, workspaces
 from app.api.errors import REFUSALS, refused
 
 
@@ -82,6 +82,18 @@ from app.api.errors import REFUSALS, refused
             422,
             "The file could not be read, so it may be damaged; nothing was "
             "published or changed.",
+        ),
+        (workspaces.WorkspaceNotFound(), 404, "Workspace not found"),
+        (workspaces.UserNotFound(), 404, "User not found"),
+        (
+            workspaces.NameTaken(),
+            409,
+            "A Workspace with this name already exists",
+        ),
+        (
+            workspaces.ContainsDocuments(),
+            409,
+            "This Workspace contains Documents, so it cannot be deleted",
         ),
     ],
 )

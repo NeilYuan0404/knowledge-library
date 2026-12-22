@@ -12,9 +12,9 @@ import uuid
 from collections.abc import Sequence
 
 import pytest
-from sqlmodel import Session, col, delete, func, select
+from sqlmodel import Session, col, func, select
 
-from app import conversations, documents, indexing
+from app import conversations, documents, indexing, workspaces
 from app.core.config import settings
 from app.embeddings import EmbeddingFailed, FakeEmbeddingProvider
 from app.llm import Answer, FakeLLMProvider, LLMFailed, LLMProvider, Source, Turn
@@ -28,7 +28,6 @@ from app.models import (
     DocumentUpdate,
     User,
     Workspace,
-    WorkspaceMembership,
 )
 from tests.test_documents import make_workspace
 from tests.utils.user import create_random_user
@@ -148,12 +147,7 @@ def test_losing_membership_takes_effect_on_the_next_question(db: Session) -> Non
         CitationPublic(document_id=document.id, title="Plans")
     ]
 
-    db.exec(
-        delete(WorkspaceMembership).where(
-            col(WorkspaceMembership.workspace_id) == workspace.id
-        )
-    )
-    db.commit()
+    workspaces.remove_user(db, workspace_id=workspace.id, user_id=user.id)
     llm = RecordingLLM()
 
     content, citations = answer_of(ask(db, user, f"What is the {word} plan?", llm))
@@ -459,12 +453,7 @@ def test_a_turn_citing_a_document_no_longer_readable_stays_but_never_reaches_the
     shown = conversation.messages
     assert "Sealed" in [citation.title for citation in shown[3].citations]
 
-    db.exec(
-        delete(WorkspaceMembership).where(
-            col(WorkspaceMembership.workspace_id) == sealed.id
-        )
-    )
-    db.commit()
+    workspaces.remove_user(db, workspace_id=sealed.id, user_id=user.id)
     llm = HistoryLLM()
     recording = RecordingLLM()
 
@@ -507,12 +496,7 @@ def test_a_turn_given_a_document_it_did_not_cite_never_reaches_the_model_once_it
     # Both are retrieved and sent to the model, which cites only Kept
     conversation = ask(db, user, f"The {kept} rule and the {secret} code?", llm)
     assert [c.title for c in conversation.messages[1].citations] == ["Kept"]
-    db.exec(
-        delete(WorkspaceMembership).where(
-            col(WorkspaceMembership.workspace_id) == sealed.id
-        )
-    )
-    db.commit()
+    workspaces.remove_user(db, workspace_id=sealed.id, user_id=user.id)
 
     follow_up(db, user, conversation, f"What was the {kept} rule?", llm)
 
@@ -620,12 +604,7 @@ def test_a_turn_asked_after_one_no_longer_readable_never_reaches_the_model(
         CitationPublic(document_id=kept_document.id, title="Kept")
     ]
 
-    db.exec(
-        delete(WorkspaceMembership).where(
-            col(WorkspaceMembership.workspace_id) == sealed.id
-        )
-    )
-    db.commit()
+    workspaces.remove_user(db, workspace_id=sealed.id, user_id=user.id)
     llm = HistoryLLM()
 
     follow_up(db, user, conversation, f"{kept} only?", llm)
