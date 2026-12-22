@@ -73,6 +73,26 @@ test("An Administrator sees all five destinations in the top bar", async ({
   await expect(currentDestination(page)).toHaveText("Home")
 })
 
+test("The User menu recovers after two temporary profile failures", async ({
+  page,
+}) => {
+  let failures = 0
+  await page.route("**/api/v1/users/me", (route) => {
+    if (failures === 2) return route.continue()
+    failures += 1
+    return route.fulfill({ status: 503, json: {} })
+  })
+
+  await page.goto("/")
+  await topBar(page).getByTestId("user-menu").click()
+  expect(failures).toBe(2)
+  await expect(page.getByRole("menuitem", { name: "Log Out" })).toBeVisible()
+  await page.getByRole("menuitem", { name: "User Settings" }).click()
+  await expect(
+    page.getByRole("heading", { name: "User Settings" }),
+  ).toBeVisible()
+})
+
 test("A User who is not an Administrator sees only the daily destinations", async ({
   browser,
 }) => {

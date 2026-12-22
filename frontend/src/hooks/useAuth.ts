@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
+import { isAxiosError } from "axios"
 
 import {
   type Body_login_login_access_token as AccessToken,
@@ -23,6 +24,19 @@ const useAuth = () => {
     queryKey: ["currentUser"],
     queryFn: async () => (await UsersService.readUserMe()).data,
     enabled: isLoggedIn(),
+    // The User menu has no manual retry while the profile is unavailable.
+    retry: (failureCount, error) => {
+      if (failureCount >= 3 || !isAxiosError(error)) return false
+      const status = error.response?.status
+      return (
+        status === undefined ||
+        status === 429 ||
+        status === 502 ||
+        status === 503 ||
+        status === 504
+      )
+    },
+    retryDelay: (attempt) => 1000 * 2 ** attempt + Math.random() * 250,
   })
 
   const login = async (data: AccessToken) => {
