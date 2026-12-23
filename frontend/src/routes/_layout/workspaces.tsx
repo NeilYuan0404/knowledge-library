@@ -1,9 +1,11 @@
-import { useSuspenseQuery } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
-import { Suspense } from "react"
 
 import { UsersService, WorkspacesService } from "@/client"
+import { CenteredMessage } from "@/components/Common/CenteredMessage"
 import { DataTable } from "@/components/Common/DataTable"
+import { LoadFailed } from "@/components/Common/LoadFailed"
+import { PageHeader } from "@/components/Common/PageHeader"
 import { Skeleton } from "@/components/ui/skeleton"
 import AddWorkspace from "@/components/Workspaces/AddWorkspace"
 import { columns } from "@/components/Workspaces/columns"
@@ -41,13 +43,27 @@ export const Route = createFileRoute("/_layout/workspaces")({
   }),
 })
 
-function WorkspacesTableContent() {
-  const { data: workspaces } = useSuspenseQuery(getWorkspacesQueryOptions())
+function WorkspacesTable() {
+  const {
+    data: workspaces,
+    isPending,
+    refetch,
+  } = useQuery(getWorkspacesQueryOptions())
+
+  if (isPending) return <Skeleton className="h-40 w-full" />
+  if (!workspaces) {
+    return (
+      <LoadFailed
+        message="Workspaces could not be loaded."
+        onRetry={() => refetch()}
+      />
+    )
+  }
   if (workspaces.data.length === 0) {
     return (
-      <p className="text-muted-foreground py-12 text-center">
+      <CenteredMessage>
         There are no Workspaces yet. Add one to start organizing the library.
-      </p>
+      </CenteredMessage>
     )
   }
   return <DataTable columns={columns} data={workspaces.data} />
@@ -55,19 +71,13 @@ function WorkspacesTableContent() {
 
 function Workspaces() {
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Workspaces</h1>
-          <p className="text-muted-foreground">
-            Manage Workspaces and which Users belong to each
-          </p>
-        </div>
-        <AddWorkspace />
-      </div>
-      <Suspense fallback={<Skeleton className="h-40 w-full" />}>
-        <WorkspacesTableContent />
-      </Suspense>
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        title="Workspaces"
+        description="Manage Workspaces and which Users belong to each"
+        actions={<AddWorkspace />}
+      />
+      <WorkspacesTable />
     </div>
   )
 }

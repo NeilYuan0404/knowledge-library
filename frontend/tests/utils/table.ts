@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 
 const searchTablePages = async (page: Page, text: string) => {
   const rowsPerPage = page.getByRole("combobox", { name: "Rows per page" })
@@ -35,10 +35,20 @@ const searchTablePages = async (page: Page, text: string) => {
   await expect(row).toBeVisible()
 }
 
-export const findRowOnAnyTablePage = async (page: Page, text: string) => {
-  // Creating or paging the full list can leave the table on the previous
-  // fetch for a moment, so keep looking until the row is in the refreshed list.
+export const findRowOnAnyTablePage = async (
+  page: Page,
+  text: string,
+  check?: (row: Locator) => Promise<void>,
+) => {
+  // A change reads the list again. Until that arrives the table shows the
+  // previous list, and rows other tests added since can then move this one to
+  // a later page, so keep looking until the row is found as expected.
   await expect(async () => {
     await searchTablePages(page, text)
+    await check?.(page.getByRole("row").filter({ hasText: text }))
   }).toPass({ timeout: 15_000 })
 }
+
+// The table reads its list again when the browser tab is returned to
+export const returnToTab = (page: Page) =>
+  page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))

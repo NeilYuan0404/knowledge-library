@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 
+import { PageHeader } from "@/components/Common/PageHeader"
 import ChangePassword from "@/components/UserSettings/ChangePassword"
 import UserInformation from "@/components/UserSettings/UserInformation"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -29,15 +30,13 @@ function UserSettings() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">User Settings</h1>
-        <p className="text-muted-foreground">
-          Manage your account settings and preferences
-        </p>
-      </div>
+    <div className="mx-auto flex max-w-3xl flex-col gap-8">
+      <PageHeader
+        title="User Settings"
+        description="Manage your account settings and preferences"
+      />
 
-      <Tabs defaultValue="my-profile">
+      <Tabs defaultValue="my-profile" className="gap-6">
         <TabsList>
           {tabsConfig.map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value}>

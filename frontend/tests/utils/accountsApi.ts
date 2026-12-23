@@ -1,4 +1,5 @@
 import {
+  ConversationsService,
   DocumentsService,
   LoginService,
   UsersService,
@@ -112,19 +113,28 @@ export const removeFromWorkspace = async (
 
 // A Document is published by a User who belongs to its Workspace, so
 // tests sign in as that User to publish it.
-export const publishDocument = async (
+export const publishDocuments = async (
   { email, password }: { email: string; password: string },
-  document: { workspace_id: string; title: string; body: string },
+  documents: { workspace_id: string; title: string; body: string }[],
 ) => {
   const { data: token } = await LoginService.loginAccessToken({
     body: { username: email, password },
   })
-  const { data: published } = await DocumentsService.publishDocument({
-    headers: { Authorization: `Bearer ${token.access_token}` },
-    body: document,
-  })
+  const published = []
+  for (const document of documents) {
+    const { data } = await DocumentsService.publishDocument({
+      headers: { Authorization: `Bearer ${token.access_token}` },
+      body: document,
+    })
+    published.push(data)
+  }
   return published
 }
+
+export const publishDocument = async (
+  publisher: { email: string; password: string },
+  document: { workspace_id: string; title: string; body: string },
+) => (await publishDocuments(publisher, [document]))[0]
 
 export const uploadDocument = async (
   { email, password }: { email: string; password: string },
@@ -138,4 +148,20 @@ export const uploadDocument = async (
     body: document,
   })
   return uploaded
+}
+
+// Each question starts a Conversation of its own
+export const askQuestions = async (
+  { email, password }: { email: string; password: string },
+  questions: string[],
+) => {
+  const { data: token } = await LoginService.loginAccessToken({
+    body: { username: email, password },
+  })
+  for (const question of questions) {
+    await ConversationsService.startConversation({
+      headers: { Authorization: `Bearer ${token.access_token}` },
+      body: { question },
+    })
+  }
 }

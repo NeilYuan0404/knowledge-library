@@ -71,7 +71,7 @@ export function UploadDocumentForm({
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit((data) => upload.mutate(data))}
-        className="flex flex-col gap-4"
+        className="flex max-w-xl flex-col gap-6"
       >
         <WorkspaceField workspaces={workspaces} />
         <FormField

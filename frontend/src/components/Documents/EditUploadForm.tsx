@@ -97,7 +97,7 @@ export function EditUploadForm({
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit((data) => save.mutate(data))}
-        className="flex flex-col gap-4"
+        className="flex max-w-xl flex-col gap-6"
       >
         <p className="text-sm text-muted-foreground">
           In <span className="text-foreground">{document.workspace_name}</span>,
@@ -132,7 +132,7 @@ export function EditUploadForm({
                   onChange={(event) => onChange(event.target.files?.[0])}
                 />
               </FormControl>
-              <FormDescription className="break-all">
+              <FormDescription className="min-w-0 break-words">
                 {`Currently ${original.filename}. Choose a PDF or a .docx to replace it; the current file is not kept.`}
               </FormDescription>
               <FormMessage />

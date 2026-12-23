@@ -4,6 +4,7 @@ import {
   createUser,
   createWorkspace,
   publishDocument,
+  publishDocuments,
   uploadDocument,
 } from "./utils/accountsApi"
 import { randomEmail, randomPassword } from "./utils/random"
@@ -52,10 +53,14 @@ test("A User publishes a Document that a colleague in the Workspace opens", asyn
   await colleaguePage
     .getByRole("link", { name: "Documents", exact: true })
     .click()
-  const row = colleaguePage.getByRole("row").filter({ hasText: title })
-  await expect(row).toContainText(workspaceName)
-  await expect(row).toContainText("Test User")
-  await row.getByRole("link", { name: title }).click()
+  const item = colleaguePage.getByRole("listitem").filter({ hasText: title })
+  await expect(item).toContainText(workspaceName)
+  await expect(item).toContainText("Test User")
+  // Dated as the reader's browser writes dates
+  await expect(item).toContainText(
+    await colleaguePage.evaluate(() => new Date().toLocaleDateString()),
+  )
+  await item.getByRole("link", { name: title }).click()
   await expect(
     colleaguePage.getByRole("heading", { name: "Welcome aboard" }),
   ).toBeVisible()
@@ -195,6 +200,104 @@ test("A failed load is not an empty library", async ({ browser }) => {
   await expect(publishPage.getByText("nowhere to publish")).toBeVisible()
 })
 
+test("A User loads Documents past the first hundred, retrying what fails", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000)
+  const user = { email: randomEmail(), password: randomPassword() }
+  const { id: userId } = await createUser(user)
+  const workspace = await createWorkspace(`Workspace ${randomSuffix()}`, [
+    userId,
+  ])
+  await publishDocuments(
+    user,
+    Array.from({ length: 101 }, (_, index) => ({
+      workspace_id: workspace.id,
+      title: `Paged ${index}`,
+      body: "Short",
+    })),
+  )
+
+  const page = await openSignedOutPage(browser)
+  await logInUser(page, user.email, user.password)
+  await page.route(/\/api\/v1\/documents\/?/, (route) => route.abort())
+  await page.goto("/documents")
+  const failed = page
+    .getByRole("alert")
+    .filter({ hasText: "Documents could not be loaded." })
+  await expect(failed).toBeVisible()
+  await expect(
+    page.getByRole("link", { name: "Publish Document" }),
+  ).toBeVisible()
+  await expect(
+    page.getByText("There are no Documents to read yet"),
+  ).toHaveCount(0)
+  await page.unroute(/\/api\/v1\/documents\/?/)
+  await failed.getByRole("button", { name: "Try again" }).click()
+
+  const titles = page
+    .getByRole("listitem")
+    .getByRole("link", { name: /^Paged/ })
+  await expect(titles).toHaveCount(100)
+
+  // A later page that fails keeps the Documents already loaded
+  await page.route(/\/api\/v1\/documents\/?/, (route) => route.abort())
+  const more = page.getByRole("button", { name: "Show more Documents" })
+  await more.click()
+  const moreFailed = page
+    .getByRole("alert")
+    .filter({ hasText: "More Documents could not be loaded." })
+  await expect(moreFailed).toBeVisible()
+  await expect(titles).toHaveCount(100)
+  await page.unroute(/\/api\/v1\/documents\/?/)
+  await moreFailed.getByRole("button", { name: "Try again" }).click()
+
+  await expect(titles).toHaveCount(101)
+  await expect(more).toHaveCount(0)
+  await titles.last().click()
+  await expect(page.getByRole("heading", { name: /^Paged/ })).toBeVisible()
+})
+
+test("A Document that fails to load can be tried again, unlike one not found", async ({
+  browser,
+}) => {
+  const publisher = { email: randomEmail(), password: randomPassword() }
+  const { id: publisherId } = await createUser(publisher)
+  const workspace = await createWorkspace(`Workspace ${randomSuffix()}`, [
+    publisherId,
+  ])
+  const title = `Handbook ${randomSuffix()}`
+  const document = await publishDocument(publisher, {
+    workspace_id: workspace.id,
+    title,
+    body: "Readable again",
+  })
+
+  const page = await openSignedOutPage(browser)
+  await logInUser(page, publisher.email, publisher.password)
+  const documentApi = `**/api/v1/documents/${document.id}`
+  const failed = page
+    .getByRole("alert")
+    .filter({ hasText: "The Document could not be loaded." })
+
+  await page.route(documentApi, (route) => route.abort())
+  await page.goto(`/documents/${document.id}`)
+  // The load is retried on its own before it is given up
+  await expect(failed).toBeVisible()
+  await expect(page.getByText("Document not found")).toHaveCount(0)
+  await page.unroute(documentApi)
+  await failed.getByRole("button", { name: "Try again" }).click()
+  await expect(page.getByRole("heading", { name: title })).toBeVisible()
+  await expect(page.getByText("Readable again")).toBeVisible()
+
+  await page.route(documentApi, (route) => route.abort())
+  await page.goto(`/documents/${document.id}/edit`)
+  await expect(failed).toBeVisible()
+  await page.unroute(documentApi)
+  await failed.getByRole("button", { name: "Try again" }).click()
+  await expect(page.getByLabel("Title")).toHaveValue(title)
+})
+
 test("A User can publish into a Workspace past the first hundred they belong to", async ({
   browser,
 }) => {
@@ -332,9 +435,9 @@ test("A User uploads a PDF that a colleague in the Workspace opens as it was", a
   await colleaguePage
     .getByRole("link", { name: "Documents", exact: true })
     .click()
-  const row = colleaguePage.getByRole("row").filter({ hasText: title })
-  await expect(row).toContainText(workspaceName)
-  await row.getByRole("link", { name: title }).click()
+  const item = colleaguePage.getByRole("listitem").filter({ hasText: title })
+  await expect(item).toContainText(workspaceName)
+  await item.getByRole("link", { name: title }).click()
 
   const downloading = colleaguePage.waitForEvent("download")
   await colleaguePage.getByRole("button", { name: "Download original" }).click()

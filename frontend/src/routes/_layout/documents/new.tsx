@@ -5,7 +5,9 @@ import { useForm } from "react-hook-form"
 import { z } from "zod"
 import type { WorkspacePublic } from "@/client"
 import { DocumentsService } from "@/client"
+import { CenteredMessage } from "@/components/Common/CenteredMessage"
 import { LoadFailed } from "@/components/Common/LoadFailed"
+import { PageHeader } from "@/components/Common/PageHeader"
 import {
   DocumentFields,
   documentFieldsSchema,
@@ -39,13 +41,11 @@ function PublishDocument() {
   const workspaces = useMyWorkspaces()
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Publish Document</h1>
-        <p className="text-muted-foreground">
-          Everyone in the Workspace can read it as soon as it is published
-        </p>
-      </div>
+    <div className="mx-auto flex max-w-3xl flex-col gap-8">
+      <PageHeader
+        title="Publish Document"
+        description="Everyone in the Workspace can read it as soon as it is published"
+      />
       {workspaces.isPending ? (
         <Skeleton className="h-64 w-full" />
       ) : workspaces.isError && !workspaces.data ? (
@@ -54,20 +54,20 @@ function PublishDocument() {
           onRetry={() => workspaces.refetch()}
         />
       ) : !workspaces.data?.data.length ? (
-        <p className="py-12 text-center text-muted-foreground">
+        <CenteredMessage>
           You belong to no Workspace yet, so there is nowhere to publish. An
           Administrator can add you to one.
-        </p>
+        </CenteredMessage>
       ) : (
         <Tabs defaultValue="markdown">
           <TabsList>
             <TabsTrigger value="markdown">Write in the library</TabsTrigger>
             <TabsTrigger value="upload">Upload PDF or .docx</TabsTrigger>
           </TabsList>
-          <TabsContent value="markdown" className="pt-2">
+          <TabsContent value="markdown" className="pt-4">
             <MarkdownForm workspaces={workspaces.data.data} />
           </TabsContent>
-          <TabsContent value="upload" className="pt-2">
+          <TabsContent value="upload" className="pt-4">
             <UploadDocumentForm workspaces={workspaces.data.data} />
           </TabsContent>
         </Tabs>
@@ -107,7 +107,7 @@ function MarkdownForm({ workspaces }: { workspaces: WorkspacePublic[] }) {
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit((data) => publish.mutate(data))}
-        className="flex flex-col gap-4"
+        className="flex flex-col gap-6"
       >
         <WorkspaceField workspaces={workspaces} />
         <DocumentFields />

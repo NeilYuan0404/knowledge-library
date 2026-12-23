@@ -1,12 +1,16 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
-import { ArrowLeft, Pencil, SearchX, Trash2 } from "lucide-react"
+import { Pencil, SearchX, Trash2 } from "lucide-react"
 import { useState } from "react"
 
 import { type DocumentPublic, DocumentsService } from "@/client"
+import { BackLink } from "@/components/Common/BackLink"
+import { CenteredMessage } from "@/components/Common/CenteredMessage"
+import { LoadFailed } from "@/components/Common/LoadFailed"
+import { PageHeader } from "@/components/Common/PageHeader"
 import { Markdown } from "@/components/Documents/Markdown"
 import { Original } from "@/components/Documents/Original"
-import { isNotFound, useDocument } from "@/components/Documents/useDocument"
+import { useDocument } from "@/components/Documents/useDocument"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -22,6 +26,7 @@ import { LoadingButton } from "@/components/ui/loading-button"
 import { Skeleton } from "@/components/ui/skeleton"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
+import { isNotFound } from "@/utils/isNotFound"
 
 export const Route = createFileRoute("/_layout/documents/$documentId")({
   component: DocumentPage,
@@ -32,54 +37,55 @@ export const Route = createFileRoute("/_layout/documents/$documentId")({
 
 function DocumentPage() {
   const { documentId } = Route.useParams()
-  const { data: document, error } = useDocument(documentId)
+  const { data: document, error, refetch } = useDocument(documentId)
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <Link
-        to="/documents"
-        className="flex items-center gap-1 text-sm text-muted-foreground hover:underline"
-      >
-        <ArrowLeft className="size-4" />
-        Documents
-      </Link>
-      {error ? (
-        <p className="py-12 text-center text-muted-foreground">
-          {isNotFound(error)
-            ? // The same whether it never existed, was deleted, or is unreadable
-              "Document not found. It may have been deleted, or you can no longer read it."
-            : "The Document could not be loaded."}
-        </p>
+    <div className="mx-auto flex max-w-3xl flex-col gap-8">
+      <BackLink to="/documents">Documents</BackLink>
+      {error && isNotFound(error) ? (
+        // The same whether it never existed, was deleted, or is unreadable
+        <CenteredMessage>
+          Document not found. It may have been deleted, or you can no longer
+          read it.
+        </CenteredMessage>
+      ) : error && !document ? (
+        <LoadFailed
+          message="The Document could not be loaded."
+          onRetry={() => refetch()}
+        />
       ) : !document ? (
         <Skeleton className="h-64 w-full" />
       ) : (
         <>
-          <header className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex flex-col gap-1">
-              <h1 className="text-2xl font-bold tracking-tight">
-                {document.title}
-              </h1>
-              <p className="text-sm text-muted-foreground">
-                Published by{" "}
-                <span className="text-foreground">{document.publisher}</span> in{" "}
-                <span className="text-foreground">
-                  {document.workspace_name}
-                </span>
-                {document.created_at &&
-                  ` on ${new Date(document.created_at).toLocaleDateString()}`}
-              </p>
-              {document.changed_by_administrator && (
-                <p className="text-sm text-muted-foreground">
-                  Changed by Administrator{" "}
+          <PageHeader
+            title={document.title}
+            description={
+              <>
+                <p>
+                  Published by{" "}
+                  <span className="text-foreground">{document.publisher}</span>{" "}
+                  in{" "}
                   <span className="text-foreground">
-                    {document.changed_by_administrator}
+                    {document.workspace_name}
                   </span>
+                  {document.created_at &&
+                    ` on ${new Date(document.created_at).toLocaleDateString()}`}
                 </p>
-              )}
-            </div>
-            {/* Only its publisher, while they can read it, or an Administrator */}
-            {document.can_change && <DocumentActions document={document} />}
-          </header>
+                {document.changed_by_administrator && (
+                  <p>
+                    Changed by Administrator{" "}
+                    <span className="text-foreground">
+                      {document.changed_by_administrator}
+                    </span>
+                  </p>
+                )}
+              </>
+            }
+            // Only its publisher, while they can read it, or an Administrator
+            actions={
+              document.can_change && <DocumentActions document={document} />
+            }
+          />
           {/* Unknown until it is first indexed, so only a known lack is shown */}
           {document.searchable === false && (
             <Alert>
@@ -122,7 +128,7 @@ function DocumentActions({ document }: { document: DocumentPublic }) {
   })
 
   return (
-    <div className="flex shrink-0 gap-2">
+    <>
       {/* Markdown is edited in place; an upload is retitled or replaced */}
       <Button variant="outline" asChild>
         <Link
@@ -164,6 +170,6 @@ function DocumentActions({ document }: { document: DocumentPublic }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   )
 }

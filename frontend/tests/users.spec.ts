@@ -6,7 +6,7 @@ import {
   createUsersPastFirstPage,
 } from "./utils/accountsApi"
 import { randomEmail, randomPassword } from "./utils/random"
-import { findRowOnAnyTablePage } from "./utils/table"
+import { findRowOnAnyTablePage, returnToTab } from "./utils/table"
 import {
   logInUser,
   openPageUntilSignedOut,
@@ -25,6 +25,20 @@ test("Users page is accessible and shows correct title", async ({ page }) => {
 test("Add User button is visible", async ({ page }) => {
   await page.goto("/users")
   await expect(page.getByRole("button", { name: "Add User" })).toBeVisible()
+})
+
+test("Users that fail to load can be retried", async ({ page }) => {
+  await page.route("**/api/v1/users/?*", (route) =>
+    route.fulfill({ status: 500, json: {} }),
+  )
+  await page.goto("/users")
+  await expect(page.getByRole("alert")).toContainText(
+    "Users could not be loaded",
+  )
+
+  await page.unrouteAll()
+  await page.getByRole("button", { name: "Try again" }).click()
+  await findRowOnAnyTablePage(page, firstAdministrator)
 })
 
 test("An Administrator can open a User past the first 100", async ({
@@ -147,10 +161,9 @@ test.describe("User management", () => {
     await page.getByRole("button", { name: "Save" }).click()
 
     await expect(page.getByText("User updated successfully")).toBeVisible()
-    await findRowOnAnyTablePage(page, email)
-    await expect(
-      page.getByRole("row").filter({ hasText: email }).getByText(updatedName),
-    ).toBeVisible()
+    await findRowOnAnyTablePage(page, email, (row) =>
+      expect(row.getByText(updatedName)).toBeVisible(),
+    )
   })
 
   test("Set a new password for a User", async ({ page, browser }) => {
@@ -244,6 +257,100 @@ test.describe("User management", () => {
   })
 })
 
+test("A change to a User leaves the Administrator on the page of the list they were on", async ({
+  page,
+}) => {
+  const email = randomEmail()
+  await createUser({ email, password: randomPassword() })
+  // The list is newest first, so these push the User off its first page
+  for (let i = 0; i < 5; i++) {
+    await createUser({ email: randomEmail(), password: randomPassword() })
+  }
+  await page.goto("/users")
+  await page.getByRole("combobox", { name: "Rows per page" }).click()
+  await page.getByRole("option", { name: "5", exact: true }).click()
+  const row = page.getByRole("row").filter({ hasText: email })
+  const next = page.getByRole("button", { name: "Go to next page" })
+  while (!(await row.isVisible())) await next.click()
+  const showing = page.getByText(/Showing \d+ to \d+ of \d+ entries/)
+  const before = (await showing.textContent()) ?? ""
+
+  // One more User, so the total tells when the list has been read again
+  await createUser({ email: randomEmail(), password: randomPassword() })
+  await row.getByRole("button", { name: "User actions" }).click()
+  await page.getByRole("menuitem", { name: "Disable User" }).click()
+  await expect(page.getByText("User disabled")).toBeVisible()
+  await expect(showing).not.toHaveText(before)
+  // Only where the page starts: other tests add Users too, which can fill it
+  await expect(showing).toContainText(`${before.split(" to ")[0]} to `)
+})
+
+const listedUser = (name: string) => ({
+  id: crypto.randomUUID(),
+  email: `${name.toLowerCase()}@example.com`,
+  full_name: name,
+  is_active: true,
+  is_administrator: false,
+})
+
+// Other tests add Users, so stand in for a list whose order is known
+const openEditUserIn = async (
+  page: Page,
+  users: ReturnType<typeof listedUser>[],
+) => {
+  await page.route(/\/api\/v1\/users\/\?/, (route) =>
+    route.fulfill({ json: { data: users, count: users.length } }),
+  )
+  await page.route(/\/api\/v1\/users\/[0-9a-f-]{36}$/, (route) => {
+    const id = route.request().url().split("/").pop()
+    const user = users.find((user) => user.id === id)
+    return route.fulfill({
+      json: Object.assign(user ?? {}, route.request().postDataJSON()),
+    })
+  })
+  await page.goto("/users")
+  await page
+    .getByRole("row")
+    .filter({ hasText: "opened@example.com" })
+    .getByRole("button", { name: "User actions" })
+    .click()
+  await page.getByRole("menuitem", { name: "Edit User" }).click()
+  await page.getByPlaceholder("Full name").fill("Renamed")
+}
+
+test("Edit User saves the User it was opened for when a newer one is listed", async ({
+  page,
+}) => {
+  const users = [listedUser("Opened"), listedUser("Older")]
+  await openEditUserIn(page, users)
+
+  users.unshift(listedUser("Newer"))
+  await returnToTab(page)
+  await expect(page.getByText("newer@example.com")).toBeVisible()
+  await page.getByRole("button", { name: "Save" }).click()
+
+  await expect(page.getByText("User updated successfully")).toBeVisible()
+  const row = (email: string) =>
+    page.getByRole("row").filter({ hasText: email })
+  await expect(row("opened@example.com")).toContainText("Renamed")
+  await expect(row("newer@example.com")).toContainText("Newer")
+})
+
+test("Edit User closes when its User moves to another page of the list", async ({
+  page,
+}) => {
+  const users = [
+    ...Array.from({ length: 9 }, (_, index) => listedUser(`User${index}`)),
+    listedUser("Opened"),
+  ]
+  await openEditUserIn(page, users)
+
+  users.unshift(listedUser("Newer"))
+  await returnToTab(page)
+  await expect(page.getByText("newer@example.com")).toBeVisible()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+})
+
 test.describe("Users page access control", () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
@@ -284,13 +391,13 @@ test.describe("Disabling, re-enabling, appointing and dismissing", () => {
     const password = randomPassword()
     await createUser({ email, password })
     await page.goto("/users")
-    await findRowOnAnyTablePage(page, email)
-    const row = page.getByRole("row").filter({ hasText: email })
 
     await openActions(page, email)
     await page.getByRole("menuitem", { name: "Disable User" }).click()
     await expect(page.getByText("User disabled")).toBeVisible()
-    await expect(row.getByText("Inactive")).toBeVisible()
+    await findRowOnAnyTablePage(page, email, (row) =>
+      expect(row.getByText("Inactive")).toBeVisible(),
+    )
 
     const userPage = await openSignedOutPage(browser)
     await userPage.goto("/login")
@@ -302,7 +409,9 @@ test.describe("Disabling, re-enabling, appointing and dismissing", () => {
     await openActions(page, email)
     await page.getByRole("menuitem", { name: "Re-enable User" }).click()
     await expect(page.getByText("User re-enabled")).toBeVisible()
-    await expect(row.getByText("Active")).toBeVisible()
+    await findRowOnAnyTablePage(page, email, (row) =>
+      expect(row.getByText("Active", { exact: true })).toBeVisible(),
+    )
     await logInUser(userPage, email, password)
   })
 
@@ -310,8 +419,6 @@ test.describe("Disabling, re-enabling, appointing and dismissing", () => {
     const email = randomEmail()
     await createUser({ email, password: randomPassword() })
     await page.goto("/users")
-    await findRowOnAnyTablePage(page, email)
-    const row = page.getByRole("row").filter({ hasText: email })
 
     await openActions(page, email)
     await page
@@ -320,16 +427,18 @@ test.describe("Disabling, re-enabling, appointing and dismissing", () => {
     await expect(
       page.getByText("User appointed as Administrator"),
     ).toBeVisible()
-    await findRowOnAnyTablePage(page, email)
-    await expect(row.getByText("Administrator")).toBeVisible()
+    await findRowOnAnyTablePage(page, email, (row) =>
+      expect(row.getByText("Administrator")).toBeVisible(),
+    )
 
     await openActions(page, email)
     await page
       .getByRole("menuitem", { name: "Dismiss as Administrator" })
       .click()
     await expect(page.getByText("Administrator dismissed")).toBeVisible()
-    await findRowOnAnyTablePage(page, email)
-    await expect(row.getByText("Administrator")).toHaveCount(0)
+    await findRowOnAnyTablePage(page, email, (row) =>
+      expect(row.getByText("User", { exact: true })).toBeVisible(),
+    )
   })
 
   test("A refused change shows the reason", async ({ page }) => {

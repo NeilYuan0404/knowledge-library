@@ -5,7 +5,7 @@ import {
   createWorkspace,
 } from "./utils/accountsApi"
 import { randomEmail, randomPassword } from "./utils/random"
-import { findRowOnAnyTablePage } from "./utils/table"
+import { findRowOnAnyTablePage, returnToTab } from "./utils/table"
 import { logInUser, openSignedOutPage } from "./utils/user"
 
 const randomWorkspaceName = () =>
@@ -121,4 +121,147 @@ test("A User who is not an Administrator cannot open the Workspaces page", async
   ).toBeVisible()
   await userPage.goto("/workspaces")
   await userPage.waitForURL("/")
+})
+
+test("Workspaces that fail to load can be retried", async ({ page }) => {
+  const name = randomWorkspaceName()
+  await createWorkspace(name, [])
+  await page.route("**/api/v1/workspaces/?*", (route) =>
+    route.fulfill({ status: 500, json: {} }),
+  )
+  await page.goto("/workspaces")
+  await expect(page.getByRole("alert")).toContainText(
+    "Workspaces could not be loaded",
+  )
+  await expect(page.getByText("There are no Workspaces yet")).toBeHidden()
+
+  await page.unrouteAll()
+  await page.getByRole("button", { name: "Try again" }).click()
+  await findRowOnAnyTablePage(page, name)
+})
+
+test("Workspace members that fail to load are not mistaken for none", async ({
+  page,
+}) => {
+  const email = randomEmail()
+  const { id } = await createUser({ email, password: randomPassword() })
+  const name = randomWorkspaceName()
+  await createWorkspace(name, [id])
+  await page.route(/\/api\/v1\/workspaces\/[^/]+\/users/, (route) =>
+    route.fulfill({ status: 500, json: {} }),
+  )
+  await page.goto("/workspaces")
+  await findRowOnAnyTablePage(page, name)
+  await page
+    .getByRole("row")
+    .filter({ hasText: name })
+    .getByRole("button", { name: "Workspace actions" })
+    .click()
+  await page.getByRole("menuitem", { name: "Manage Users" }).click()
+
+  const dialog = page.getByRole("dialog")
+  await expect(dialog.getByRole("alert")).toContainText(
+    "The Users in this Workspace could not be loaded",
+  )
+  await expect(dialog.getByText("No User belongs")).toBeHidden()
+
+  await page.unrouteAll()
+  await dialog.getByRole("button", { name: "Try again" }).click()
+  await expect(
+    dialog.getByRole("listitem").filter({ hasText: email }),
+  ).toBeVisible()
+})
+
+test("Users that fail to load are not mistaken for none to add", async ({
+  page,
+}) => {
+  const email = randomEmail()
+  await createUser({ email, password: randomPassword() })
+  const name = randomWorkspaceName()
+  await createWorkspace(name, [])
+  await page.route("**/api/v1/users/?*", (route) =>
+    route.fulfill({ status: 500, json: {} }),
+  )
+  await page.goto("/workspaces")
+  await findRowOnAnyTablePage(page, name)
+  await page
+    .getByRole("row")
+    .filter({ hasText: name })
+    .getByRole("button", { name: "Workspace actions" })
+    .click()
+  await page.getByRole("menuitem", { name: "Manage Users" }).click()
+
+  const dialog = page.getByRole("dialog")
+  await expect(dialog.getByRole("alert")).toContainText(
+    "The Users to add could not be loaded",
+  )
+  await expect(dialog.getByRole("combobox", { name: "User" })).toHaveCount(0)
+  // Who belongs already is still shown
+  await expect(dialog.getByText("No User belongs")).toBeVisible()
+
+  await page.unrouteAll()
+  await dialog.getByRole("button", { name: "Try again" }).click()
+  await dialog.getByRole("combobox", { name: "User" }).click()
+  await expect(page.getByRole("option", { name: email })).toBeVisible()
+})
+
+test("Deleting the only Workspace on the last page shows the page before it", async ({
+  page,
+}) => {
+  // Other tests add Workspaces, so stand in for a list that fills one page
+  // of the table and one row of the next
+  const workspaces = Array.from({ length: 11 }, (_, index) => ({
+    id: crypto.randomUUID(),
+    name: `Team ${index + 1}.`,
+  }))
+  await page.route(/\/api\/v1\/workspaces\/\?/, (route) =>
+    route.fulfill({ json: { data: workspaces, count: workspaces.length } }),
+  )
+  await page.route(`**/api/v1/workspaces/${workspaces[10].id}`, (route) => {
+    workspaces.pop()
+    return route.fulfill({ json: { message: "Workspace deleted" } })
+  })
+  await page.goto("/workspaces")
+  await page.getByRole("button", { name: "Go to next page" }).click()
+  await page.getByRole("button", { name: "Workspace actions" }).click()
+  await page.getByRole("menuitem", { name: "Delete Workspace" }).click()
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click()
+
+  await expect(page.getByText("Workspace deleted successfully")).toBeVisible()
+  await expect(page.getByText("Showing 1 to 10 of 10 entries")).toBeVisible()
+  await expect(page.getByRole("cell", { name: "Team 10." })).toBeVisible()
+})
+
+test("Delete Workspace deletes the Workspace it was opened for when a newer one is listed", async ({
+  page,
+}) => {
+  // Other tests add Workspaces, so stand in for a list whose order is known
+  const listed = (name: string) => ({ id: crypto.randomUUID(), name })
+  let workspaces = [listed("Opened"), listed("Older")]
+  await page.route(/\/api\/v1\/workspaces\/\?/, (route) =>
+    route.fulfill({ json: { data: workspaces, count: workspaces.length } }),
+  )
+  await page.route(/\/api\/v1\/workspaces\/[0-9a-f-]{36}$/, (route) => {
+    const id = route.request().url().split("/").pop()
+    workspaces = workspaces.filter((workspace) => workspace.id !== id)
+    return route.fulfill({ json: { message: "Workspace deleted" } })
+  })
+  await page.goto("/workspaces")
+  await page
+    .getByRole("row")
+    .filter({ hasText: "Opened" })
+    .getByRole("button", { name: "Workspace actions" })
+    .click()
+  await page.getByRole("menuitem", { name: "Delete Workspace" }).click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog).toContainText("Delete Opened?")
+
+  workspaces = [listed("Newer"), ...workspaces]
+  await returnToTab(page)
+  await expect(page.getByText("Showing 1 to 3 of 3 entries")).toBeVisible()
+  await dialog.getByRole("button", { name: "Delete" }).click()
+
+  await expect(page.getByText("Workspace deleted successfully")).toBeVisible()
+  await expect(page.getByRole("cell", { name: "Opened" })).toHaveCount(0)
+  await expect(page.getByRole("cell", { name: "Newer" })).toBeVisible()
 })
