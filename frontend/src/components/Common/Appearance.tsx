@@ -1,15 +1,13 @@
-import { Monitor, Moon, Sun } from "lucide-react"
+import { type LucideIcon, Monitor, Moon, Sun } from "lucide-react"
 
+import { IconControl } from "@/components/Common/IconControl"
 import { type Theme, useTheme } from "@/components/theme-provider"
-import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-
-type LucideIcon = React.FC<React.SVGProps<SVGSVGElement>>
 
 const ICON_MAP: Record<Theme, LucideIcon> = {
   system: Monitor,
@@ -19,28 +17,18 @@ const ICON_MAP: Record<Theme, LucideIcon> = {
 
 export const Appearance = () => {
   const { setTheme, theme } = useTheme()
-  const Icon = ICON_MAP[theme]
 
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button data-testid="theme-button" variant="ghost" size="icon">
-          <Icon />
-          <span className="sr-only">Toggle theme</span>
-        </Button>
+        <IconControl icon={ICON_MAP[theme]} name="Appearance" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem
-          data-testid="light-mode"
-          onClick={() => setTheme("light")}
-        >
+        <DropdownMenuItem onClick={() => setTheme("light")}>
           <Sun />
           Light
         </DropdownMenuItem>
-        <DropdownMenuItem
-          data-testid="dark-mode"
-          onClick={() => setTheme("dark")}
-        >
+        <DropdownMenuItem onClick={() => setTheme("dark")}>
           <Moon />
           Dark
         </DropdownMenuItem>

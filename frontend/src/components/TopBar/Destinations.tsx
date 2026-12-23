@@ -1,7 +1,7 @@
 import { Link, linkOptions } from "@tanstack/react-router"
-import { Menu } from "lucide-react"
+import { FileText, History, House, LayoutGrid, Menu, Users } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { IconControl } from "@/components/Common/IconControl"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,16 +14,29 @@ import {
 const userDestinations = [
   {
     title: "Home",
+    icon: House,
     link: linkOptions({ to: "/", activeOptions: { exact: true } }),
   },
-  { title: "Documents", link: linkOptions({ to: "/documents" }) },
-  { title: "Conversations", link: linkOptions({ to: "/conversations" }) },
+  {
+    title: "Documents",
+    icon: FileText,
+    link: linkOptions({ to: "/documents" }),
+  },
+  {
+    title: "Conversations",
+    icon: History,
+    link: linkOptions({ to: "/conversations" }),
+  },
 ]
 
 const administratorDestinations = [
   ...userDestinations,
-  { title: "Workspaces", link: linkOptions({ to: "/workspaces" }) },
-  { title: "Users", link: linkOptions({ to: "/users" }) },
+  {
+    title: "Workspaces",
+    icon: LayoutGrid,
+    link: linkOptions({ to: "/workspaces" }),
+  },
+  { title: "Users", icon: Users, link: linkOptions({ to: "/users" }) },
 ]
 
 interface DestinationsProps {
@@ -36,36 +49,34 @@ const destinationsFor = ({ isAdministrator }: DestinationsProps) =>
 export function Destinations(props: DestinationsProps) {
   return (
     <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
-      {destinationsFor(props).map(({ title, link }) => (
-        <Link
+      {destinationsFor(props).map(({ title, icon, link }) => (
+        <IconControl
           key={title}
-          {...link}
-          className="rounded-md px-2.5 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary"
-        >
-          {title}
-        </Link>
+          icon={icon}
+          name={title}
+          link={link}
+          className="aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary"
+        />
       ))}
     </nav>
   )
 }
 
-// The same destinations on a narrow screen
+// The same destinations on a narrow screen, their names always visible
 export function DestinationsMenu(props: DestinationsProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="-ml-2 md:hidden">
-          <Menu />
-          <span className="sr-only">Menu</span>
-        </Button>
+        <IconControl icon={Menu} name="Menu" className="-ml-2 md:hidden" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-48 md:hidden">
-        {destinationsFor(props).map(({ title, link }) => (
+        {destinationsFor(props).map(({ title, icon: Icon, link }) => (
           <DropdownMenuItem key={title} asChild>
             <Link
               {...link}
               className="aria-[current=page]:font-medium aria-[current=page]:text-primary"
             >
+              <Icon />
               {title}
             </Link>
           </DropdownMenuItem>

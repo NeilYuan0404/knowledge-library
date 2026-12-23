@@ -5,7 +5,7 @@ import {
   publishDocument,
 } from "./utils/accountsApi.ts"
 import { randomEmail, randomPassword } from "./utils/random.ts"
-import { logInUser, openSignedOutPage } from "./utils/user.ts"
+import { expectSignedInAs, logInUser, openSignedOutPage } from "./utils/user.ts"
 
 const topBar = (page: Page) => page.getByRole("banner")
 
@@ -14,6 +14,13 @@ const destinations = (page: Page) =>
 
 const currentDestination = (page: Page) =>
   topBar(page).getByRole("navigation").locator('[aria-current="page"]')
+
+const expectDestinations = async (page: Page, names: string[]) => {
+  await expect(destinations(page)).toHaveCount(names.length)
+  for (const [index, name] of names.entries()) {
+    await expect(destinations(page).nth(index)).toHaveAccessibleName(name)
+  }
+}
 
 const createPublisher = async () => {
   const user = { email: randomEmail(), password: randomPassword() }
@@ -52,7 +59,7 @@ test("An Administrator sees all five destinations in the top bar", async ({
 }) => {
   await page.goto("/")
 
-  await expect(destinations(page)).toHaveText([
+  await expectDestinations(page, [
     "Home",
     "Documents",
     "Conversations",
@@ -63,17 +70,17 @@ test("An Administrator sees all five destinations in the top bar", async ({
   await expect(page.getByText(/Full Stack FastAPI Template/)).toHaveCount(0)
 
   for (const name of ["Workspaces", "Users"]) {
-    await destinations(page).filter({ hasText: name }).click()
+    await topBar(page).getByRole("link", { name, exact: true }).click()
     await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible()
-    await expect(currentDestination(page)).toHaveText(name)
+    await expect(currentDestination(page)).toHaveAccessibleName(name)
   }
 
   await topBar(page).getByRole("link", { name: "Knowledge Library" }).click()
   await expect(page).toHaveURL("/")
-  await expect(currentDestination(page)).toHaveText("Home")
+  await expect(currentDestination(page)).toHaveAccessibleName("Home")
 })
 
-test("The User menu recovers after two temporary profile failures", async ({
+test("The account control recovers after two temporary profile failures", async ({
   page,
 }) => {
   let failures = 0
@@ -84,7 +91,7 @@ test("The User menu recovers after two temporary profile failures", async ({
   })
 
   await page.goto("/")
-  await topBar(page).getByTestId("user-menu").click()
+  await topBar(page).getByRole("button", { name: "Account" }).click()
   expect(failures).toBe(2)
   await expect(page.getByRole("menuitem", { name: "Log Out" })).toBeVisible()
   await page.getByRole("menuitem", { name: "User Settings" }).click()
@@ -102,12 +109,8 @@ test("A User who is not an Administrator sees only the daily destinations", asyn
   await logInUser(page, user.email, user.password)
 
   // Who they are has loaded, so an Administrator's links would be there too
-  await expect(page.getByTestId("user-menu")).toContainText(user.email)
-  await expect(destinations(page)).toHaveText([
-    "Home",
-    "Documents",
-    "Conversations",
-  ])
+  await expectSignedInAs(page, user.email)
+  await expectDestinations(page, ["Home", "Documents", "Conversations"])
 })
 
 test("Reading and editing a long Document keeps the top bar in view and Documents highlighted", async ({
@@ -125,7 +128,7 @@ test("Reading and editing a long Document keeps the top bar in view and Document
   await logInUser(page, user.email, user.password)
   await page.goto(`/documents/${document.id}`)
 
-  await expect(currentDestination(page)).toHaveText("Documents")
+  await expect(currentDestination(page)).toHaveAccessibleName("Documents")
   await page.getByText("Paragraph 100.").scrollIntoViewIfNeeded()
   await expect(
     page.getByRole("heading", { name: "Handbook" }),
@@ -134,14 +137,14 @@ test("Reading and editing a long Document keeps the top bar in view and Document
 
   await page.goto(`/documents/${document.id}/edit`)
   await expect(page.getByLabel("Title")).toHaveValue("Handbook")
-  await expect(currentDestination(page)).toHaveText("Documents")
+  await expect(currentDestination(page)).toHaveAccessibleName("Documents")
 })
 
 test("Reading a Conversation keeps the top bar in view and Conversations highlighted", async ({
   page,
 }) => {
   await page.goto("/conversations")
-  await expect(currentDestination(page)).toHaveText("Conversations")
+  await expect(currentDestination(page)).toHaveAccessibleName("Conversations")
 
   const question = Array.from({ length: 80 }, (_, i) => `Line ${i + 1}`).join(
     "\n",
@@ -150,7 +153,7 @@ test("Reading a Conversation keeps the top bar in view and Conversations highlig
   await page.getByRole("button", { name: "Ask" }).click()
   await page.waitForURL(/\/conversations\/.+/)
 
-  await expect(currentDestination(page)).toHaveText("Conversations")
+  await expect(currentDestination(page)).toHaveAccessibleName("Conversations")
   await page.getByLabel("Follow-up question").scrollIntoViewIfNeeded()
   await expect(page.getByText("Line 1\n")).toBeVisible()
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
@@ -181,9 +184,11 @@ test("On a narrow screen the same destinations are behind a menu button", async 
   await expect(page).toHaveURL("/conversations")
   await expect(page.getByRole("menuitem")).toHaveCount(0)
 
-  // The theme control and the User menu stay in the bar
-  await expect(topBar(page).getByTestId("theme-button")).toBeInViewport()
-  await topBar(page).getByTestId("user-menu").click()
+  // Appearance and the account control stay in the bar
+  await expect(
+    topBar(page).getByRole("button", { name: "Appearance" }),
+  ).toBeInViewport()
+  await topBar(page).getByRole("button", { name: "Account" }).click()
   await page.getByRole("menuitem", { name: "User Settings" }).click()
   await expect(page).toHaveURL("/settings")
 })
@@ -199,7 +204,7 @@ test("The library opens in the dark theme, whatever the system prefers", async (
   await page.goto("/login")
   await expect(page.locator("html")).toHaveClass("dark")
 
-  await page.getByTestId("theme-button").click()
+  await page.getByRole("button", { name: "Appearance" }).click()
   await page.getByRole("menuitem", { name: "System" }).click()
   await expect(page.locator("html")).toHaveClass("light")
 })

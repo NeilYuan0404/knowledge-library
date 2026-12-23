@@ -67,7 +67,7 @@ const ChangePassword = () => {
 
   return (
     <div className="flex max-w-xl flex-col gap-3">
-      <h2 className="text-xl font-semibold tracking-tight">Change Password</h2>
+      <h2 className="text-xl heading">Change Password</h2>
       <Form {...form}>
         <form
           onSubmit={form.handleSubmit(onSubmit)}

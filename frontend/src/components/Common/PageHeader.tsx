@@ -9,9 +9,7 @@ export function PageHeader({ title, description, actions }: PageHeaderProps) {
   return (
     <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex min-w-0 flex-col gap-1">
-        <h1 className="text-3xl font-semibold tracking-tight break-words">
-          {title}
-        </h1>
+        <h1 className="text-3xl heading break-words">{title}</h1>
         {description && (
           <div className="text-muted-foreground">{description}</div>
         )}

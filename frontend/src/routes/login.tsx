@@ -73,9 +73,7 @@ function Login() {
         >
           <div className="flex flex-col items-center gap-2 text-center">
             <Wordmark className="text-primary" />
-            <h1 className="text-2xl font-bold tracking-tight">
-              Log in to Knowledge Library
-            </h1>
+            <h1 className="text-2xl heading">Log in to Knowledge Library</h1>
           </div>
 
           <div className="grid gap-4">

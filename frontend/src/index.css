@@ -38,7 +38,7 @@
 
 :root {
   color-scheme: light;
-  --radius: 0.625rem;
+  --radius: 0.5rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.2 0.02 260);
   --card: oklch(1 0 0);
@@ -104,23 +104,28 @@
   }
 }
 
+/* How every heading is set; its size is its own */
+@utility heading {
+  @apply font-bold tracking-tight;
+}
+
 /* A rendered Document, its headings a step below the page title */
 .markdown {
   @apply flex flex-col gap-4 leading-7 break-words;
 }
 .markdown h1 {
-  @apply mt-4 text-2xl font-semibold tracking-tight first:mt-0;
+  @apply mt-4 text-2xl heading first:mt-0;
 }
 .markdown h2 {
-  @apply mt-4 text-xl font-semibold tracking-tight first:mt-0;
+  @apply mt-4 text-xl heading first:mt-0;
 }
 .markdown h3 {
-  @apply mt-2 text-lg font-semibold first:mt-0;
+  @apply mt-2 text-lg heading first:mt-0;
 }
 .markdown h4,
 .markdown h5,
 .markdown h6 {
-  @apply font-semibold;
+  @apply heading;
 }
 .markdown a {
   @apply text-primary underline underline-offset-4;

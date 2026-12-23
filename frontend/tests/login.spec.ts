@@ -3,7 +3,9 @@ import { firstAdministrator, firstAdministratorPassword } from "./config.ts"
 import { createUser } from "./utils/accountsApi.ts"
 import { randomEmail, randomPassword } from "./utils/random.ts"
 import {
+  expectSignedInAs,
   logInUser,
+  openAccountMenu,
   openPageUntilSignedOut,
   submitLoginForm,
 } from "./utils/user.ts"
@@ -96,7 +98,7 @@ test("Session survives a page reload", async ({ page }) => {
   await page.reload()
 
   await expect(page).toHaveURL("/")
-  await expect(page.getByTestId("user-menu")).toContainText(firstAdministrator)
+  await expectSignedInAs(page, firstAdministrator)
 })
 
 test("Next User to log in does not see the previous User's data", async ({
@@ -107,7 +109,7 @@ test("Next User to log in does not see the previous User's data", async ({
   await createUser({ email, password })
   await logInUser(page, firstAdministrator, firstAdministratorPassword)
   await expect(page.getByRole("link", { name: "Users" })).toBeVisible()
-  await page.getByTestId("user-menu").click()
+  await openAccountMenu(page)
   await page.getByRole("menuitem", { name: "Log out" }).click()
   await page.waitForURL("/login")
 
@@ -117,6 +119,8 @@ test("Next User to log in does not see the previous User's data", async ({
   await page.waitForURL("/")
 
   await expect(page.getByRole("link", { name: "Home" })).toBeVisible()
+  // Only a loaded User has an account control, and it opens to their email
+  await expect(page.getByRole("button", { name: "Account" })).toHaveCount(0)
   await expect(page.getByText(firstAdministrator)).toHaveCount(0)
   await expect(page.getByRole("link", { name: "Users" })).toHaveCount(0)
 })
@@ -130,7 +134,7 @@ test("Successful log out", async ({ page }) => {
 
   await expect(page.getByRole("link", { name: "Home" })).toBeVisible()
 
-  await page.getByTestId("user-menu").click()
+  await openAccountMenu(page)
   await page.getByRole("menuitem", { name: "Log out" }).click()
   await page.waitForURL("/login")
 })
@@ -144,7 +148,7 @@ test("Logged-out User cannot access protected routes", async ({ page }) => {
 
   await expect(page.getByRole("link", { name: "Home" })).toBeVisible()
 
-  await page.getByTestId("user-menu").click()
+  await openAccountMenu(page)
   await page.getByRole("menuitem", { name: "Log out" }).click()
   await page.waitForURL("/login")
 

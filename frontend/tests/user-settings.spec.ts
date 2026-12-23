@@ -203,24 +203,24 @@ test.describe("Change password validation", () => {
   })
 })
 
-test("Theme control is visible in the top bar", async ({ page }) => {
+test("Appearance is visible in the top bar", async ({ page }) => {
   await page.goto("/settings")
   await expect(
-    page.getByRole("banner").getByTestId("theme-button"),
+    page.getByRole("banner").getByRole("button", { name: "Appearance" }),
   ).toBeVisible()
 })
 
 test("User can switch between theme modes", async ({ page }) => {
   await page.goto("/settings")
 
-  await page.getByTestId("theme-button").click()
-  await page.getByTestId("dark-mode").click()
+  await page.getByRole("button", { name: "Appearance" }).click()
+  await page.getByRole("menuitem", { name: "Dark" }).click()
   await expect(page.locator("html")).toHaveClass(/dark/)
 
-  await expect(page.getByTestId("dark-mode")).not.toBeVisible()
+  await expect(page.getByRole("menuitem", { name: "Dark" })).not.toBeVisible()
 
-  await page.getByTestId("theme-button").click()
-  await page.getByTestId("light-mode").click()
+  await page.getByRole("button", { name: "Appearance" }).click()
+  await page.getByRole("menuitem", { name: "Light" }).click()
   await expect(page.locator("html")).toHaveClass(/light/)
 })
 
@@ -228,8 +228,8 @@ test("Selected mode is preserved across sessions", async ({ page }) => {
   await page.goto("/settings")
   // Not the default, so it is only still light if the choice was kept
   await expect(page.locator("html")).toHaveClass("dark")
-  await page.getByTestId("theme-button").click()
-  await page.getByTestId("light-mode").click()
+  await page.getByRole("button", { name: "Appearance" }).click()
+  await page.getByRole("menuitem", { name: "Light" }).click()
   await expect(page.locator("html")).toHaveClass("light")
 
   await logOutUser(page)

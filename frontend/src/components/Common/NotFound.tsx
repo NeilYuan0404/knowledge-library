@@ -9,7 +9,7 @@ const NotFound = () => {
     >
       <div className="flex flex-col gap-1">
         <p className="text-sm font-medium text-muted-foreground">404</p>
-        <h1 className="text-3xl font-semibold tracking-tight">Oops!</h1>
+        <h1 className="text-3xl heading">Oops!</h1>
         <p className="text-muted-foreground">
           The page you are looking for was not found.
         </p>
