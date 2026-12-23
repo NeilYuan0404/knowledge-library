@@ -1,4 +1,4 @@
-# FastAPI Project - Development
+# Knowledge Library - Development
 
 ## Local Development
 
@@ -107,6 +107,8 @@ docker compose watch
 ## The `.env` File
 
 `.env.example` and `frontend/.env.example` are the committed local-development templates. Copy them to `.env` and `frontend/.env` before running the project. The copied files hold local defaults, passwords, and other configuration, and Git ignores them so machine-specific secrets stay untracked. Hostnames in the examples use `localhost` for processes running on your machine. Docker Compose overrides hostnames such as the database and SMTP server with their Compose service names.
+
+`.env.example` sets `MODEL_PROVIDER=fake`, so Conversations answer offline with stand-ins that only quote the Documents. To get real answers locally, set `MODEL_PROVIDER=openai` and `OPENAI_API_KEY` in `.env`, then run `python -m app.index_documents` in `backend` to embed the Documents with OpenAI; see [Document Indexing](./backend/README.md#document-indexing). The backend tests use the fakes either way.
 
 Do not store deployment secrets in `.env`. Configure them as described in the [FastAPI Cloud deployment guide](./deployment.md) or the [Docker Compose deployment guide](./deployment-docker-compose.md).
 

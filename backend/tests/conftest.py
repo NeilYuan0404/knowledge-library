@@ -7,9 +7,9 @@ from sqlmodel import Session, delete
 from app.core.config import settings
 from app.core.db import engine, init_db
 from app.main import app
-from app.models import Item, User
+from app.models import Document, User, Workspace
 from tests.utils.user import authentication_token_from_email
-from tests.utils.utils import get_superuser_token_headers
+from tests.utils.utils import get_administrator_token_headers
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -17,11 +17,25 @@ def db() -> Generator[Session]:
     with Session(engine) as session:
         init_db(session)
         yield session
-        statement = delete(Item)
-        session.execute(statement)
-        statement = delete(User)
-        session.execute(statement)
+        # Documents hold on to their Workspace and publisher, so they go first;
+        # memberships go with either side through ON DELETE CASCADE
+        session.execute(delete(Document))
+        session.execute(delete(Workspace))
+        session.execute(delete(User))
         session.commit()
+
+
+@pytest.fixture
+def no_other_documents(db: Session) -> None:
+    """
+    Starts the test with no Document in the library.
+
+    Retrieval ranks every Document the asker can read, and the fake embedder
+    hashes words into buckets, so a Document left behind by another test can,
+    by chance, be alike enough to a question to be cited.
+    """
+    db.execute(delete(Document))
+    db.commit()
 
 
 @pytest.fixture(scope="module")
@@ -31,12 +45,12 @@ def client() -> Generator[TestClient]:
 
 
 @pytest.fixture(scope="module")
-def superuser_token_headers(client: TestClient) -> dict[str, str]:
-    return get_superuser_token_headers(client)
+def administrator_token_headers(client: TestClient) -> dict[str, str]:
+    return get_administrator_token_headers(client)
 
 
 @pytest.fixture(scope="module")
-def normal_user_token_headers(client: TestClient, db: Session) -> dict[str, str]:
+def non_administrator_token_headers(client: TestClient, db: Session) -> dict[str, str]:
     return authentication_token_from_email(
         client=client, email=settings.EMAIL_TEST_USER, db=db
     )

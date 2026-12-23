@@ -1,11 +1,11 @@
-# FastAPI Project - Docker Compose Deployment
+# Knowledge Library - Docker Compose Deployment
 
 You can deploy the project to your own remote server with Docker Compose. The deployment configuration includes Traefik to handle HTTPS and route incoming traffic to the application.
 
 ## Preparation
 
 * Have a remote server ready and available.
-* Configure DNS records pointing to the server for the application domain and any supporting service subdomains you want to expose, such as `fastapi-project.example.com` and `adminer.fastapi-project.example.com`.
+* Configure DNS records pointing to the server for the application domain and any supporting service subdomains you want to expose, such as `knowledge-library.example.com` and `adminer.knowledge-library.example.com`.
 * Install and configure [Docker](https://docs.docker.com/engine/install/) on the remote server (Docker Engine, not Docker Desktop).
 
 ## Copy the Code
@@ -20,13 +20,21 @@ The `--filter=":- .gitignore"` option tells `rsync` to use the same ignore rules
 
 ### Environment Variables
 
-Set the application domain, project name, and first superuser email:
+Set the application domain, project name, and first Administrator email:
 
 ```bash
-export DOMAIN=fastapi-project.example.com
-export PROJECT_NAME="Full Stack FastAPI Project"
+export DOMAIN=knowledge-library.example.com
+export PROJECT_NAME="Knowledge Library"
 export FIRST_SUPERUSER=admin@example.com
 ```
+
+Choose the models that embed Documents and answer questions; the backend does not start without it:
+
+```bash
+export MODEL_PROVIDER=openai
+```
+
+Set `OPENAI_API_KEY` too, as a secret (see below). `MODEL_PROVIDER=fake` answers with offline stand-ins that understand nothing, and is meant only for development and tests.
 
 You can also configure these environment variables as needed:
 
@@ -34,10 +42,16 @@ You can also configure these environment variables as needed:
 * `SMTP_USER`: The SMTP server user.
 * `EMAILS_FROM_EMAIL`: The email account used to send emails.
 * `SENTRY_DSN`: The DSN for Sentry.
+* `DOCUMENT_UPLOAD_MAX_BYTES`: The largest file a User can upload as a Document, in bytes. The default is 26214400 (25 MB).
+* `OPENAI_EMBEDDING_MODEL`, `OPENAI_ANSWER_MODEL`, `OPENAI_ANSWER_MAX_TOKENS`, `OPENAI_TIMEOUT_SECONDS` and `OPENAI_BASE_URL`: Which OpenAI models to use, and how; see [Document Indexing](./backend/README.md#document-indexing).
+* `EMBEDDING_DIMENSIONS`: The size of the vectors Documents are embedded as. The default is 1536; see [Document Indexing](./backend/README.md#document-indexing).
+* `ANSWER_MIN_SIMILARITY`: How alike a Document chunk must be to a question for an answer to use it. The default is 0.3; see [Conversations](./backend/README.md#conversations).
+* `ANSWER_MAX_CHUNKS`: The most Document chunks one answer draws on. The default is 8.
+* `ANSWER_MAX_TURNS`: The most earlier turns of a Conversation a follow-up is retrieved for and asked with. The default is 6.
 
 ### Secrets
 
-Generate and set secure values for the database password, token signing key, and first superuser password:
+Generate and set secure values for the database password, token signing key, and first Administrator password:
 
 ```bash
 export POSTGRES_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
@@ -82,11 +96,20 @@ To enable emails, add these optional repository variables:
 
 To enable Sentry, add the optional `SENTRY_DSN` repository variable.
 
+To change the upload limit for Documents, add the optional `DOCUMENT_UPLOAD_MAX_BYTES` repository variable.
+
+Add the `MODEL_PROVIDER` repository variable, set to `openai`.
+
+To change the OpenAI models, add the optional `OPENAI_EMBEDDING_MODEL`, `OPENAI_ANSWER_MODEL`, `OPENAI_ANSWER_MAX_TOKENS`, `OPENAI_TIMEOUT_SECONDS` and `OPENAI_BASE_URL` repository variables.
+
+To tune indexing and answers, add the optional `EMBEDDING_DIMENSIONS`, `ANSWER_MIN_SIMILARITY`, `ANSWER_MAX_CHUNKS` and `ANSWER_MAX_TURNS` repository variables.
+
 Add these repository secrets:
 
 * `POSTGRES_PASSWORD`
 * `SECRET_KEY`
 * `FIRST_SUPERUSER_PASSWORD`
+* `OPENAI_API_KEY`
 
 To use an authenticated email provider, add the optional `SMTP_PASSWORD` repository secret.
 
@@ -120,10 +143,10 @@ When the runner is online, open the repository's **Actions** tab, select **Deplo
 
 ## URLs
 
-Replace `fastapi-project.example.com` with your domain.
+Replace `knowledge-library.example.com` with your domain.
 
-Application (frontend and API): `https://fastapi-project.example.com`
+Application (frontend and API): `https://knowledge-library.example.com`
 
-Interactive API docs: `https://fastapi-project.example.com/docs`
+Interactive API docs: `https://knowledge-library.example.com/docs`
 
-Adminer: `https://adminer.fastapi-project.example.com`
+Adminer: `https://adminer.knowledge-library.example.com`

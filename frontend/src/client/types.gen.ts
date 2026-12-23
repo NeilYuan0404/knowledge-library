@@ -5,6 +5,38 @@ export type ClientOptions = {
 };
 
 /**
+ * Body_documents-replace_original
+ */
+export type Body_documents_replace_original = {
+    /**
+     * File
+     */
+    file: Blob | File;
+    /**
+     * Title
+     */
+    title?: string | null;
+};
+
+/**
+ * Body_documents-upload_document
+ */
+export type Body_documents_upload_document = {
+    /**
+     * Workspace Id
+     */
+    workspace_id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
  * Body_login-login_access_token
  */
 export type Body_login_login_access_token = {
@@ -35,6 +67,276 @@ export type Body_login_login_access_token = {
 };
 
 /**
+ * CitationPublic
+ *
+ * A Document an answer used, as it was then: its id, to open it, and its
+ * title at the time. It is kept as it was even after the Document is changed,
+ * deleted, or can no longer be read by the Conversation's owner; opening it
+ * then answers as for any Document they cannot read.
+ */
+export type CitationPublic = {
+    /**
+     * Document Id
+     */
+    document_id: string;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
+ * ConversationCreate
+ *
+ * The question that starts a Conversation.
+ */
+export type ConversationCreate = {
+    /**
+     * Question
+     */
+    question: string;
+};
+
+/**
+ * ConversationMessagePublic
+ */
+export type ConversationMessagePublic = {
+    /**
+     * Role
+     */
+    role: 'question' | 'answer';
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Citations
+     */
+    citations: Array<CitationPublic>;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+};
+
+/**
+ * ConversationPublic
+ */
+export type ConversationPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Messages
+     */
+    messages: Array<ConversationMessagePublic>;
+};
+
+/**
+ * ConversationSummary
+ */
+export type ConversationSummary = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+};
+
+/**
+ * ConversationsPublic
+ */
+export type ConversationsPublic = {
+    /**
+     * Data
+     */
+    data: Array<ConversationSummary>;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
+ * DocumentCreate
+ */
+export type DocumentCreate = {
+    /**
+     * Workspace Id
+     */
+    workspace_id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Body
+     */
+    body: string;
+};
+
+/**
+ * DocumentOriginal
+ *
+ * The uploaded file a Document was published from, without its bytes.
+ */
+export type DocumentOriginal = {
+    /**
+     * Filename
+     */
+    filename: string;
+    /**
+     * Content Type
+     */
+    content_type: string;
+    /**
+     * Size
+     */
+    size: number;
+};
+
+/**
+ * DocumentPublic
+ */
+export type DocumentPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Workspace Id
+     */
+    workspace_id: string;
+    /**
+     * Workspace Name
+     */
+    workspace_name: string;
+    /**
+     * Publisher
+     */
+    publisher: string;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Body
+     */
+    body: string | null;
+    original: DocumentOriginal | null;
+    /**
+     * Searchable
+     */
+    searchable: boolean | null;
+    /**
+     * Changed By Administrator
+     */
+    changed_by_administrator: string | null;
+    /**
+     * Can Change
+     */
+    can_change: boolean;
+};
+
+/**
+ * DocumentSummary
+ *
+ * A Document as a list shows it, naming its Workspace and publisher.
+ */
+export type DocumentSummary = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Workspace Id
+     */
+    workspace_id: string;
+    /**
+     * Workspace Name
+     */
+    workspace_name: string;
+    /**
+     * Publisher
+     */
+    publisher: string;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+};
+
+/**
+ * DocumentUpdate
+ *
+ * A change to a Document's title, or a Markdown Document's Markdown, or
+ * both. An uploaded Document takes a title only; giving it Markdown is
+ * refused. Anything else, such as its Workspace, is refused rather than
+ * ignored; SQLModel cannot forbid extra fields, so this is a plain
+ * Pydantic model.
+ */
+export type DocumentUpdate = {
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Body
+     */
+    body?: string | null;
+};
+
+/**
+ * DocumentsPublic
+ */
+export type DocumentsPublic = {
+    /**
+     * Data
+     */
+    data: Array<DocumentSummary>;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
+ * FollowUpCreate
+ *
+ * Another question in a Conversation, answered in the light of the earlier.
+ */
+export type FollowUpCreate = {
+    /**
+     * Question
+     */
+    question: string;
+};
+
+/**
  * HTTPValidationError
  */
 export type HTTPValidationError = {
@@ -45,74 +347,6 @@ export type HTTPValidationError = {
 };
 
 /**
- * ItemCreate
- */
-export type ItemCreate = {
-    /**
-     * Title
-     */
-    title: string;
-    /**
-     * Description
-     */
-    description?: string | null;
-};
-
-/**
- * ItemPublic
- */
-export type ItemPublic = {
-    /**
-     * Title
-     */
-    title: string;
-    /**
-     * Description
-     */
-    description?: string | null;
-    /**
-     * Id
-     */
-    id: string;
-    /**
-     * Owner Id
-     */
-    owner_id: string;
-    /**
-     * Created At
-     */
-    created_at?: string | null;
-};
-
-/**
- * ItemUpdate
- */
-export type ItemUpdate = {
-    /**
-     * Title
-     */
-    title?: string | null;
-    /**
-     * Description
-     */
-    description?: string | null;
-};
-
-/**
- * ItemsPublic
- */
-export type ItemsPublic = {
-    /**
-     * Data
-     */
-    data: Array<ItemPublic>;
-    /**
-     * Count
-     */
-    count: number;
-};
-
-/**
  * Message
  */
 export type Message = {
@@ -120,42 +354,6 @@ export type Message = {
      * Message
      */
     message: string;
-};
-
-/**
- * NewPassword
- */
-export type NewPassword = {
-    /**
-     * Token
-     */
-    token: string;
-    /**
-     * New Password
-     */
-    new_password: string;
-};
-
-/**
- * PrivateUserCreate
- */
-export type PrivateUserCreate = {
-    /**
-     * Email
-     */
-    email: string;
-    /**
-     * Password
-     */
-    password: string;
-    /**
-     * Full Name
-     */
-    full_name: string;
-    /**
-     * Is Verified
-     */
-    is_verified?: boolean;
 };
 
 /**
@@ -199,9 +397,9 @@ export type UserCreate = {
      */
     is_active?: boolean;
     /**
-     * Is Superuser
+     * Is Administrator
      */
-    is_superuser?: boolean;
+    is_administrator?: boolean;
     /**
      * Full Name
      */
@@ -225,9 +423,9 @@ export type UserPublic = {
      */
     is_active?: boolean;
     /**
-     * Is Superuser
+     * Is Administrator
      */
-    is_superuser?: boolean;
+    is_administrator?: boolean;
     /**
      * Full Name
      */
@@ -243,24 +441,6 @@ export type UserPublic = {
 };
 
 /**
- * UserRegister
- */
-export type UserRegister = {
-    /**
-     * Email
-     */
-    email: string;
-    /**
-     * Password
-     */
-    password: string;
-    /**
-     * Full Name
-     */
-    full_name?: string | null;
-};
-
-/**
  * UserUpdate
  */
 export type UserUpdate = {
@@ -273,9 +453,9 @@ export type UserUpdate = {
      */
     is_active?: boolean | null;
     /**
-     * Is Superuser
+     * Is Administrator
      */
-    is_superuser?: boolean | null;
+    is_administrator?: boolean | null;
     /**
      * Full Name
      */
@@ -342,6 +522,58 @@ export type ValidationError = {
     };
 };
 
+/**
+ * WorkspaceCreate
+ */
+export type WorkspaceCreate = {
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * WorkspacePublic
+ */
+export type WorkspacePublic = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+};
+
+/**
+ * WorkspaceUpdate
+ */
+export type WorkspaceUpdate = {
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * WorkspacesPublic
+ */
+export type WorkspacesPublic = {
+    /**
+     * Data
+     */
+    data: Array<WorkspacePublic>;
+    /**
+     * Count
+     */
+    count: number;
+};
+
 export type loginLoginAccessTokenData = {
     body: Body_login_login_access_token;
     path?: never;
@@ -382,91 +614,6 @@ export type loginTestTokenResponses = {
 };
 
 export type loginTestTokenResponse = loginTestTokenResponses[keyof loginTestTokenResponses];
-
-export type loginRecoverPasswordData = {
-    body?: never;
-    path: {
-        /**
-         * Email
-         */
-        email: string;
-    };
-    query?: never;
-    url: '/api/v1/password-recovery/{email}';
-};
-
-export type loginRecoverPasswordErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type loginRecoverPasswordError = loginRecoverPasswordErrors[keyof loginRecoverPasswordErrors];
-
-export type loginRecoverPasswordResponses = {
-    /**
-     * Successful Response
-     */
-    200: Message;
-};
-
-export type loginRecoverPasswordResponse = loginRecoverPasswordResponses[keyof loginRecoverPasswordResponses];
-
-export type loginResetPasswordData = {
-    body: NewPassword;
-    path?: never;
-    query?: never;
-    url: '/api/v1/reset-password/';
-};
-
-export type loginResetPasswordErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type loginResetPasswordError = loginResetPasswordErrors[keyof loginResetPasswordErrors];
-
-export type loginResetPasswordResponses = {
-    /**
-     * Successful Response
-     */
-    200: Message;
-};
-
-export type loginResetPasswordResponse = loginResetPasswordResponses[keyof loginResetPasswordResponses];
-
-export type loginRecoverPasswordHtmlContentData = {
-    body?: never;
-    path: {
-        /**
-         * Email
-         */
-        email: string;
-    };
-    query?: never;
-    url: '/api/v1/password-recovery-html-content/{email}';
-};
-
-export type loginRecoverPasswordHtmlContentErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type loginRecoverPasswordHtmlContentError = loginRecoverPasswordHtmlContentErrors[keyof loginRecoverPasswordHtmlContentErrors];
-
-export type loginRecoverPasswordHtmlContentResponses = {
-    /**
-     * Successful Response
-     */
-    200: string;
-};
-
-export type loginRecoverPasswordHtmlContentResponse = loginRecoverPasswordHtmlContentResponses[keyof loginRecoverPasswordHtmlContentResponses];
 
 export type usersReadUsersData = {
     body?: never;
@@ -526,22 +673,6 @@ export type usersCreateUserResponses = {
 };
 
 export type usersCreateUserResponse = usersCreateUserResponses[keyof usersCreateUserResponses];
-
-export type usersDeleteUserMeData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/users/me';
-};
-
-export type usersDeleteUserMeResponses = {
-    /**
-     * Successful Response
-     */
-    200: Message;
-};
-
-export type usersDeleteUserMeResponse = usersDeleteUserMeResponses[keyof usersDeleteUserMeResponses];
 
 export type usersReadUserMeData = {
     body?: never;
@@ -608,61 +739,6 @@ export type usersUpdatePasswordMeResponses = {
 };
 
 export type usersUpdatePasswordMeResponse = usersUpdatePasswordMeResponses[keyof usersUpdatePasswordMeResponses];
-
-export type usersRegisterUserData = {
-    body: UserRegister;
-    path?: never;
-    query?: never;
-    url: '/api/v1/users/signup';
-};
-
-export type usersRegisterUserErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type usersRegisterUserError = usersRegisterUserErrors[keyof usersRegisterUserErrors];
-
-export type usersRegisterUserResponses = {
-    /**
-     * Successful Response
-     */
-    200: UserPublic;
-};
-
-export type usersRegisterUserResponse = usersRegisterUserResponses[keyof usersRegisterUserResponses];
-
-export type usersDeleteUserData = {
-    body?: never;
-    path: {
-        /**
-         * User Id
-         */
-        user_id: string;
-    };
-    query?: never;
-    url: '/api/v1/users/{user_id}';
-};
-
-export type usersDeleteUserErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type usersDeleteUserError = usersDeleteUserErrors[keyof usersDeleteUserErrors];
-
-export type usersDeleteUserResponses = {
-    /**
-     * Successful Response
-     */
-    200: Message;
-};
-
-export type usersDeleteUserResponse = usersDeleteUserResponses[keyof usersDeleteUserResponses];
 
 export type usersReadUserByIdData = {
     body?: never;
@@ -772,7 +848,7 @@ export type utilsHealthCheckResponses = {
 
 export type utilsHealthCheckResponse = utilsHealthCheckResponses[keyof utilsHealthCheckResponses];
 
-export type itemsReadItemsData = {
+export type workspacesReadWorkspacesData = {
     body?: never;
     path?: never;
     query?: {
@@ -785,163 +861,632 @@ export type itemsReadItemsData = {
          */
         limit?: number;
     };
-    url: '/api/v1/items/';
+    url: '/api/v1/workspaces/';
 };
 
-export type itemsReadItemsErrors = {
+export type workspacesReadWorkspacesErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type itemsReadItemsError = itemsReadItemsErrors[keyof itemsReadItemsErrors];
+export type workspacesReadWorkspacesError = workspacesReadWorkspacesErrors[keyof workspacesReadWorkspacesErrors];
 
-export type itemsReadItemsResponses = {
+export type workspacesReadWorkspacesResponses = {
     /**
      * Successful Response
      */
-    200: ItemsPublic;
+    200: WorkspacesPublic;
 };
 
-export type itemsReadItemsResponse = itemsReadItemsResponses[keyof itemsReadItemsResponses];
+export type workspacesReadWorkspacesResponse = workspacesReadWorkspacesResponses[keyof workspacesReadWorkspacesResponses];
 
-export type itemsCreateItemData = {
-    body: ItemCreate;
+export type workspacesCreateWorkspaceData = {
+    body: WorkspaceCreate;
     path?: never;
     query?: never;
-    url: '/api/v1/items/';
+    url: '/api/v1/workspaces/';
 };
 
-export type itemsCreateItemErrors = {
+export type workspacesCreateWorkspaceErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type itemsCreateItemError = itemsCreateItemErrors[keyof itemsCreateItemErrors];
+export type workspacesCreateWorkspaceError = workspacesCreateWorkspaceErrors[keyof workspacesCreateWorkspaceErrors];
 
-export type itemsCreateItemResponses = {
+export type workspacesCreateWorkspaceResponses = {
     /**
      * Successful Response
      */
-    200: ItemPublic;
+    200: WorkspacePublic;
 };
 
-export type itemsCreateItemResponse = itemsCreateItemResponses[keyof itemsCreateItemResponses];
+export type workspacesCreateWorkspaceResponse = workspacesCreateWorkspaceResponses[keyof workspacesCreateWorkspaceResponses];
 
-export type itemsDeleteItemData = {
+export type workspacesReadMyWorkspacesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/workspaces/mine';
+};
+
+export type workspacesReadMyWorkspacesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type workspacesReadMyWorkspacesError = workspacesReadMyWorkspacesErrors[keyof workspacesReadMyWorkspacesErrors];
+
+export type workspacesReadMyWorkspacesResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspacesPublic;
+};
+
+export type workspacesReadMyWorkspacesResponse = workspacesReadMyWorkspacesResponses[keyof workspacesReadMyWorkspacesResponses];
+
+export type workspacesDeleteWorkspaceData = {
     body?: never;
     path: {
         /**
-         * Id
+         * Workspace Id
          */
-        id: string;
+        workspace_id: string;
     };
     query?: never;
-    url: '/api/v1/items/{id}';
+    url: '/api/v1/workspaces/{workspace_id}';
 };
 
-export type itemsDeleteItemErrors = {
+export type workspacesDeleteWorkspaceErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type itemsDeleteItemError = itemsDeleteItemErrors[keyof itemsDeleteItemErrors];
+export type workspacesDeleteWorkspaceError = workspacesDeleteWorkspaceErrors[keyof workspacesDeleteWorkspaceErrors];
 
-export type itemsDeleteItemResponses = {
+export type workspacesDeleteWorkspaceResponses = {
     /**
      * Successful Response
      */
     200: Message;
 };
 
-export type itemsDeleteItemResponse = itemsDeleteItemResponses[keyof itemsDeleteItemResponses];
+export type workspacesDeleteWorkspaceResponse = workspacesDeleteWorkspaceResponses[keyof workspacesDeleteWorkspaceResponses];
 
-export type itemsReadItemData = {
+export type workspacesReadWorkspaceData = {
     body?: never;
     path: {
         /**
-         * Id
+         * Workspace Id
          */
-        id: string;
+        workspace_id: string;
     };
     query?: never;
-    url: '/api/v1/items/{id}';
+    url: '/api/v1/workspaces/{workspace_id}';
 };
 
-export type itemsReadItemErrors = {
+export type workspacesReadWorkspaceErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type itemsReadItemError = itemsReadItemErrors[keyof itemsReadItemErrors];
+export type workspacesReadWorkspaceError = workspacesReadWorkspaceErrors[keyof workspacesReadWorkspaceErrors];
 
-export type itemsReadItemResponses = {
+export type workspacesReadWorkspaceResponses = {
     /**
      * Successful Response
      */
-    200: ItemPublic;
+    200: WorkspacePublic;
 };
 
-export type itemsReadItemResponse = itemsReadItemResponses[keyof itemsReadItemResponses];
+export type workspacesReadWorkspaceResponse = workspacesReadWorkspaceResponses[keyof workspacesReadWorkspaceResponses];
 
-export type itemsUpdateItemData = {
-    body: ItemUpdate;
+export type workspacesRenameWorkspaceData = {
+    body: WorkspaceUpdate;
     path: {
         /**
-         * Id
+         * Workspace Id
          */
-        id: string;
+        workspace_id: string;
     };
     query?: never;
-    url: '/api/v1/items/{id}';
+    url: '/api/v1/workspaces/{workspace_id}';
 };
 
-export type itemsUpdateItemErrors = {
+export type workspacesRenameWorkspaceErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type itemsUpdateItemError = itemsUpdateItemErrors[keyof itemsUpdateItemErrors];
+export type workspacesRenameWorkspaceError = workspacesRenameWorkspaceErrors[keyof workspacesRenameWorkspaceErrors];
 
-export type itemsUpdateItemResponses = {
+export type workspacesRenameWorkspaceResponses = {
     /**
      * Successful Response
      */
-    200: ItemPublic;
+    200: WorkspacePublic;
 };
 
-export type itemsUpdateItemResponse = itemsUpdateItemResponses[keyof itemsUpdateItemResponses];
+export type workspacesRenameWorkspaceResponse = workspacesRenameWorkspaceResponses[keyof workspacesRenameWorkspaceResponses];
 
-export type privateCreateUserData = {
-    body: PrivateUserCreate;
+export type workspacesReadWorkspaceUsersData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace Id
+         */
+        workspace_id: string;
+    };
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/workspaces/{workspace_id}/users';
+};
+
+export type workspacesReadWorkspaceUsersErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type workspacesReadWorkspaceUsersError = workspacesReadWorkspaceUsersErrors[keyof workspacesReadWorkspaceUsersErrors];
+
+export type workspacesReadWorkspaceUsersResponses = {
+    /**
+     * Successful Response
+     */
+    200: UsersPublic;
+};
+
+export type workspacesReadWorkspaceUsersResponse = workspacesReadWorkspaceUsersResponses[keyof workspacesReadWorkspaceUsersResponses];
+
+export type workspacesRemoveUserFromWorkspaceData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace Id
+         */
+        workspace_id: string;
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspace_id}/users/{user_id}';
+};
+
+export type workspacesRemoveUserFromWorkspaceErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type workspacesRemoveUserFromWorkspaceError = workspacesRemoveUserFromWorkspaceErrors[keyof workspacesRemoveUserFromWorkspaceErrors];
+
+export type workspacesRemoveUserFromWorkspaceResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type workspacesRemoveUserFromWorkspaceResponse = workspacesRemoveUserFromWorkspaceResponses[keyof workspacesRemoveUserFromWorkspaceResponses];
+
+export type workspacesAddUserToWorkspaceData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace Id
+         */
+        workspace_id: string;
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspace_id}/users/{user_id}';
+};
+
+export type workspacesAddUserToWorkspaceErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type workspacesAddUserToWorkspaceError = workspacesAddUserToWorkspaceErrors[keyof workspacesAddUserToWorkspaceErrors];
+
+export type workspacesAddUserToWorkspaceResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type workspacesAddUserToWorkspaceResponse = workspacesAddUserToWorkspaceResponses[keyof workspacesAddUserToWorkspaceResponses];
+
+export type documentsReadDocumentsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/documents/';
+};
+
+export type documentsReadDocumentsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type documentsReadDocumentsError = documentsReadDocumentsErrors[keyof documentsReadDocumentsErrors];
+
+export type documentsReadDocumentsResponses = {
+    /**
+     * Successful Response
+     */
+    200: DocumentsPublic;
+};
+
+export type documentsReadDocumentsResponse = documentsReadDocumentsResponses[keyof documentsReadDocumentsResponses];
+
+export type documentsPublishDocumentData = {
+    body: DocumentCreate;
     path?: never;
     query?: never;
-    url: '/api/v1/private/users/';
+    url: '/api/v1/documents/';
 };
 
-export type privateCreateUserErrors = {
+export type documentsPublishDocumentErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type privateCreateUserError = privateCreateUserErrors[keyof privateCreateUserErrors];
+export type documentsPublishDocumentError = documentsPublishDocumentErrors[keyof documentsPublishDocumentErrors];
 
-export type privateCreateUserResponses = {
+export type documentsPublishDocumentResponses = {
     /**
      * Successful Response
      */
-    200: UserPublic;
+    200: DocumentPublic;
 };
 
-export type privateCreateUserResponse = privateCreateUserResponses[keyof privateCreateUserResponses];
+export type documentsPublishDocumentResponse = documentsPublishDocumentResponses[keyof documentsPublishDocumentResponses];
+
+export type documentsUploadDocumentData = {
+    body: Body_documents_upload_document;
+    path?: never;
+    query?: never;
+    url: '/api/v1/documents/upload';
+};
+
+export type documentsUploadDocumentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type documentsUploadDocumentError = documentsUploadDocumentErrors[keyof documentsUploadDocumentErrors];
+
+export type documentsUploadDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    200: DocumentPublic;
+};
+
+export type documentsUploadDocumentResponse = documentsUploadDocumentResponses[keyof documentsUploadDocumentResponses];
+
+export type documentsDeleteDocumentData = {
+    body?: never;
+    path: {
+        /**
+         * Document Id
+         */
+        document_id: string;
+    };
+    query?: never;
+    url: '/api/v1/documents/{document_id}';
+};
+
+export type documentsDeleteDocumentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type documentsDeleteDocumentError = documentsDeleteDocumentErrors[keyof documentsDeleteDocumentErrors];
+
+export type documentsDeleteDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type documentsDeleteDocumentResponse = documentsDeleteDocumentResponses[keyof documentsDeleteDocumentResponses];
+
+export type documentsReadDocumentData = {
+    body?: never;
+    path: {
+        /**
+         * Document Id
+         */
+        document_id: string;
+    };
+    query?: never;
+    url: '/api/v1/documents/{document_id}';
+};
+
+export type documentsReadDocumentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type documentsReadDocumentError = documentsReadDocumentErrors[keyof documentsReadDocumentErrors];
+
+export type documentsReadDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    200: DocumentPublic;
+};
+
+export type documentsReadDocumentResponse = documentsReadDocumentResponses[keyof documentsReadDocumentResponses];
+
+export type documentsChangeDocumentData = {
+    body: DocumentUpdate;
+    path: {
+        /**
+         * Document Id
+         */
+        document_id: string;
+    };
+    query?: never;
+    url: '/api/v1/documents/{document_id}';
+};
+
+export type documentsChangeDocumentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type documentsChangeDocumentError = documentsChangeDocumentErrors[keyof documentsChangeDocumentErrors];
+
+export type documentsChangeDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    200: DocumentPublic;
+};
+
+export type documentsChangeDocumentResponse = documentsChangeDocumentResponses[keyof documentsChangeDocumentResponses];
+
+export type documentsOpenOriginalData = {
+    body?: never;
+    path: {
+        /**
+         * Document Id
+         */
+        document_id: string;
+    };
+    query?: never;
+    url: '/api/v1/documents/{document_id}/original';
+};
+
+export type documentsOpenOriginalErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type documentsOpenOriginalError = documentsOpenOriginalErrors[keyof documentsOpenOriginalErrors];
+
+export type documentsOpenOriginalResponses = {
+    /**
+     * The uploaded file, byte for byte
+     */
+    200: Blob | File;
+};
+
+export type documentsOpenOriginalResponse = documentsOpenOriginalResponses[keyof documentsOpenOriginalResponses];
+
+export type documentsReplaceOriginalData = {
+    body: Body_documents_replace_original;
+    path: {
+        /**
+         * Document Id
+         */
+        document_id: string;
+    };
+    query?: never;
+    url: '/api/v1/documents/{document_id}/original';
+};
+
+export type documentsReplaceOriginalErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type documentsReplaceOriginalError = documentsReplaceOriginalErrors[keyof documentsReplaceOriginalErrors];
+
+export type documentsReplaceOriginalResponses = {
+    /**
+     * Successful Response
+     */
+    200: DocumentPublic;
+};
+
+export type documentsReplaceOriginalResponse = documentsReplaceOriginalResponses[keyof documentsReplaceOriginalResponses];
+
+export type conversationsReadConversationsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/conversations/';
+};
+
+export type conversationsReadConversationsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type conversationsReadConversationsError = conversationsReadConversationsErrors[keyof conversationsReadConversationsErrors];
+
+export type conversationsReadConversationsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConversationsPublic;
+};
+
+export type conversationsReadConversationsResponse = conversationsReadConversationsResponses[keyof conversationsReadConversationsResponses];
+
+export type conversationsStartConversationData = {
+    body: ConversationCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/conversations/';
+};
+
+export type conversationsStartConversationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type conversationsStartConversationError = conversationsStartConversationErrors[keyof conversationsStartConversationErrors];
+
+export type conversationsStartConversationResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConversationPublic;
+};
+
+export type conversationsStartConversationResponse = conversationsStartConversationResponses[keyof conversationsStartConversationResponses];
+
+export type conversationsReadConversationData = {
+    body?: never;
+    path: {
+        /**
+         * Conversation Id
+         */
+        conversation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/conversations/{conversation_id}';
+};
+
+export type conversationsReadConversationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type conversationsReadConversationError = conversationsReadConversationErrors[keyof conversationsReadConversationErrors];
+
+export type conversationsReadConversationResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConversationPublic;
+};
+
+export type conversationsReadConversationResponse = conversationsReadConversationResponses[keyof conversationsReadConversationResponses];
+
+export type conversationsAskFollowUpData = {
+    body: FollowUpCreate;
+    path: {
+        /**
+         * Conversation Id
+         */
+        conversation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/conversations/{conversation_id}/questions';
+};
+
+export type conversationsAskFollowUpErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type conversationsAskFollowUpError = conversationsAskFollowUpErrors[keyof conversationsAskFollowUpErrors];
+
+export type conversationsAskFollowUpResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConversationPublic;
+};
+
+export type conversationsAskFollowUpResponse = conversationsAskFollowUpResponses[keyof conversationsAskFollowUpResponses];

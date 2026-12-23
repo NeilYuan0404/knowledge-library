@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test"
-import { firstSuperuser, firstSuperuserPassword } from "./config.ts"
-import { createUser } from "./utils/privateApi.ts"
+import { firstAdministrator, firstAdministratorPassword } from "./config.ts"
+import { createUser } from "./utils/accountsApi.ts"
 import { randomEmail, randomPassword } from "./utils/random"
 import { logInUser, logOutUser } from "./utils/user"
 
-const tabs = ["My profile", "Password", "Danger zone"]
+const tabs = ["My profile", "Password"]
 
 test("My profile tab is active by default", async ({ page }) => {
   await page.goto("/settings")
@@ -14,14 +14,15 @@ test("My profile tab is active by default", async ({ page }) => {
   )
 })
 
-test("All tabs are visible", async ({ page }) => {
+test("Only profile and password tabs are shown", async ({ page }) => {
   await page.goto("/settings")
+  await expect(page.getByRole("tab")).toHaveCount(tabs.length)
   for (const tab of tabs) {
     await expect(page.getByRole("tab", { name: tab })).toBeVisible()
   }
 })
 
-test.describe("Edit user profile", () => {
+test.describe("Edit User profile", () => {
   test.use({ storageState: { cookies: [], origins: [] } })
   let email: string
   let password: string
@@ -38,7 +39,7 @@ test.describe("Edit user profile", () => {
     await page.getByRole("tab", { name: "My profile" }).click()
   })
 
-  test("Edit user name with a valid name", async ({ page }) => {
+  test("Edit User name with a valid name", async ({ page }) => {
     const updatedName = "Test User 2"
 
     await page.getByRole("button", { name: "Edit" }).click()
@@ -51,7 +52,7 @@ test.describe("Edit user profile", () => {
     ).toBeVisible()
   })
 
-  test("Edit user email with an invalid email shows error", async ({
+  test("Edit User email with an invalid email shows error", async ({
     page,
   }) => {
     await page.getByRole("button", { name: "Edit" }).click()
@@ -62,10 +63,10 @@ test.describe("Edit user profile", () => {
   })
 })
 
-test.describe("Edit user email", () => {
+test.describe("Edit User email", () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
-  test("Edit user email with a valid email", async ({ page }) => {
+  test("Edit User email with a valid email", async ({ page }) => {
     const email = randomEmail()
     const password = randomPassword()
     const updatedEmail = randomEmail()
@@ -202,9 +203,11 @@ test.describe("Change password validation", () => {
   })
 })
 
-test("Appearance button is visible in sidebar", async ({ page }) => {
+test("Theme control is visible in the top bar", async ({ page }) => {
   await page.goto("/settings")
-  await expect(page.getByTestId("theme-button")).toBeVisible()
+  await expect(
+    page.getByRole("banner").getByTestId("theme-button"),
+  ).toBeVisible()
 })
 
 test("User can switch between theme modes", async ({ page }) => {
@@ -223,34 +226,14 @@ test("User can switch between theme modes", async ({ page }) => {
 
 test("Selected mode is preserved across sessions", async ({ page }) => {
   await page.goto("/settings")
-
+  // Not the default, so it is only still light if the choice was kept
+  await expect(page.locator("html")).toHaveClass("dark")
   await page.getByTestId("theme-button").click()
-  if (
-    await page.evaluate(() =>
-      document.documentElement.classList.contains("dark"),
-    )
-  ) {
-    await page.getByTestId("light-mode").click()
-    await page.getByTestId("theme-button").click()
-  }
-
-  const isLightMode = await page.evaluate(() =>
-    document.documentElement.classList.contains("light"),
-  )
-  expect(isLightMode).toBe(true)
-
-  await page.getByTestId("theme-button").click()
-  await page.getByTestId("dark-mode").click()
-  let isDarkMode = await page.evaluate(() =>
-    document.documentElement.classList.contains("dark"),
-  )
-  expect(isDarkMode).toBe(true)
+  await page.getByTestId("light-mode").click()
+  await expect(page.locator("html")).toHaveClass("light")
 
   await logOutUser(page)
-  await logInUser(page, firstSuperuser, firstSuperuserPassword)
+  await logInUser(page, firstAdministrator, firstAdministratorPassword)
 
-  isDarkMode = await page.evaluate(() =>
-    document.documentElement.classList.contains("dark"),
-  )
-  expect(isDarkMode).toBe(true)
+  await expect(page.locator("html")).toHaveClass("light")
 })

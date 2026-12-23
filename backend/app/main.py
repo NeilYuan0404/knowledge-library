@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.routing import APIRoute
 from starlette.middleware.cors import CORSMiddleware
 
+from app.api.errors import REFUSALS, refused
 from app.api.main import api_router
 from app.core.config import settings
 
@@ -32,5 +33,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+for refusal in REFUSALS:
+    app.add_exception_handler(refusal, refused)
 app.include_router(api_router, prefix=settings.API_V1_STR)
 app.frontend("/", directory=FRONTEND_DIR)

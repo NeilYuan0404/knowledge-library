@@ -11,13 +11,16 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LayoutRouteImport } from './routes/_layout'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as RecoverPasswordRouteImport } from './routes/recover-password'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as SignupRouteImport } from './routes/signup'
 import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
-import { Route as LayoutAdminRouteImport } from './routes/_layout/admin'
-import { Route as LayoutItemsRouteImport } from './routes/_layout/items'
 import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
+import { Route as LayoutUsersRouteImport } from './routes/_layout/users'
+import { Route as LayoutWorkspacesRouteImport } from './routes/_layout/workspaces'
+import { Route as LayoutConversationsIndexRouteImport } from './routes/_layout/conversations/index'
+import { Route as LayoutConversationsConversationIdRouteImport } from './routes/_layout/conversations/$conversationId'
+import { Route as LayoutDocumentsIndexRouteImport } from './routes/_layout/documents/index'
+import { Route as LayoutDocumentsDocumentIdRouteImport } from './routes/_layout/documents/$documentId'
+import { Route as LayoutDocumentsNewRouteImport } from './routes/_layout/documents/new'
+import { Route as LayoutDocumentsDocumentIdEditRouteImport } from './routes/_layout/documents/$documentId_.edit'
 
 const LayoutRoute = LayoutRouteImport.update({
   id: '/_layout',
@@ -28,34 +31,9 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const RecoverPasswordRoute = RecoverPasswordRouteImport.update({
-  id: '/recover-password',
-  path: '/recover-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SignupRoute = SignupRouteImport.update({
-  id: '/signup',
-  path: '/signup',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const LayoutIndexRoute = LayoutIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => LayoutRoute,
-} as any)
-const LayoutAdminRoute = LayoutAdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
-  getParentRoute: () => LayoutRoute,
-} as any)
-const LayoutItemsRoute = LayoutItemsRouteImport.update({
-  id: '/items',
-  path: '/items',
   getParentRoute: () => LayoutRoute,
 } as any)
 const LayoutSettingsRoute = LayoutSettingsRouteImport.update({
@@ -63,79 +41,138 @@ const LayoutSettingsRoute = LayoutSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutUsersRoute = LayoutUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutWorkspacesRoute = LayoutWorkspacesRouteImport.update({
+  id: '/workspaces',
+  path: '/workspaces',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutConversationsIndexRoute =
+  LayoutConversationsIndexRouteImport.update({
+    id: '/conversations/',
+    path: '/conversations/',
+    getParentRoute: () => LayoutRoute,
+  } as any)
+const LayoutConversationsConversationIdRoute =
+  LayoutConversationsConversationIdRouteImport.update({
+    id: '/conversations/$conversationId',
+    path: '/conversations/$conversationId',
+    getParentRoute: () => LayoutRoute,
+  } as any)
+const LayoutDocumentsIndexRoute = LayoutDocumentsIndexRouteImport.update({
+  id: '/documents/',
+  path: '/documents/',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutDocumentsDocumentIdRoute =
+  LayoutDocumentsDocumentIdRouteImport.update({
+    id: '/documents/$documentId',
+    path: '/documents/$documentId',
+    getParentRoute: () => LayoutRoute,
+  } as any)
+const LayoutDocumentsNewRoute = LayoutDocumentsNewRouteImport.update({
+  id: '/documents/new',
+  path: '/documents/new',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutDocumentsDocumentIdEditRoute =
+  LayoutDocumentsDocumentIdEditRouteImport.update({
+    id: '/documents/$documentId_/edit',
+    path: '/documents/$documentId/edit',
+    getParentRoute: () => LayoutRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof LayoutIndexRoute
   '/login': typeof LoginRoute
-  '/recover-password': typeof RecoverPasswordRoute
-  '/reset-password': typeof ResetPasswordRoute
-  '/signup': typeof SignupRoute
-  '/admin': typeof LayoutAdminRoute
-  '/items': typeof LayoutItemsRoute
   '/settings': typeof LayoutSettingsRoute
+  '/users': typeof LayoutUsersRoute
+  '/workspaces': typeof LayoutWorkspacesRoute
+  '/conversations/$conversationId': typeof LayoutConversationsConversationIdRoute
+  '/documents/$documentId': typeof LayoutDocumentsDocumentIdRoute
+  '/documents/new': typeof LayoutDocumentsNewRoute
+  '/conversations/': typeof LayoutConversationsIndexRoute
+  '/documents/': typeof LayoutDocumentsIndexRoute
+  '/documents/$documentId/edit': typeof LayoutDocumentsDocumentIdEditRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
-  '/recover-password': typeof RecoverPasswordRoute
-  '/reset-password': typeof ResetPasswordRoute
-  '/signup': typeof SignupRoute
-  '/admin': typeof LayoutAdminRoute
-  '/items': typeof LayoutItemsRoute
   '/settings': typeof LayoutSettingsRoute
+  '/users': typeof LayoutUsersRoute
+  '/workspaces': typeof LayoutWorkspacesRoute
   '/': typeof LayoutIndexRoute
+  '/conversations/$conversationId': typeof LayoutConversationsConversationIdRoute
+  '/documents/$documentId': typeof LayoutDocumentsDocumentIdRoute
+  '/documents/new': typeof LayoutDocumentsNewRoute
+  '/conversations': typeof LayoutConversationsIndexRoute
+  '/documents': typeof LayoutDocumentsIndexRoute
+  '/documents/$documentId/edit': typeof LayoutDocumentsDocumentIdEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_layout': typeof LayoutRouteWithChildren
   '/login': typeof LoginRoute
-  '/recover-password': typeof RecoverPasswordRoute
-  '/reset-password': typeof ResetPasswordRoute
-  '/signup': typeof SignupRoute
-  '/_layout/admin': typeof LayoutAdminRoute
-  '/_layout/items': typeof LayoutItemsRoute
   '/_layout/settings': typeof LayoutSettingsRoute
+  '/_layout/users': typeof LayoutUsersRoute
+  '/_layout/workspaces': typeof LayoutWorkspacesRoute
   '/_layout/': typeof LayoutIndexRoute
+  '/_layout/conversations/$conversationId': typeof LayoutConversationsConversationIdRoute
+  '/_layout/documents/$documentId': typeof LayoutDocumentsDocumentIdRoute
+  '/_layout/documents/new': typeof LayoutDocumentsNewRoute
+  '/_layout/conversations/': typeof LayoutConversationsIndexRoute
+  '/_layout/documents/': typeof LayoutDocumentsIndexRoute
+  '/_layout/documents/$documentId_/edit': typeof LayoutDocumentsDocumentIdEditRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/login'
-    | '/recover-password'
-    | '/reset-password'
-    | '/signup'
-    | '/admin'
-    | '/items'
     | '/settings'
+    | '/users'
+    | '/workspaces'
+    | '/conversations/$conversationId'
+    | '/documents/$documentId'
+    | '/documents/new'
+    | '/conversations/'
+    | '/documents/'
+    | '/documents/$documentId/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
-    | '/recover-password'
-    | '/reset-password'
-    | '/signup'
-    | '/admin'
-    | '/items'
     | '/settings'
+    | '/users'
+    | '/workspaces'
     | '/'
+    | '/conversations/$conversationId'
+    | '/documents/$documentId'
+    | '/documents/new'
+    | '/conversations'
+    | '/documents'
+    | '/documents/$documentId/edit'
   id:
     | '__root__'
     | '/_layout'
     | '/login'
-    | '/recover-password'
-    | '/reset-password'
-    | '/signup'
-    | '/_layout/admin'
-    | '/_layout/items'
     | '/_layout/settings'
+    | '/_layout/users'
+    | '/_layout/workspaces'
     | '/_layout/'
+    | '/_layout/conversations/$conversationId'
+    | '/_layout/documents/$documentId'
+    | '/_layout/documents/new'
+    | '/_layout/conversations/'
+    | '/_layout/documents/'
+    | '/_layout/documents/$documentId_/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   LayoutRoute: typeof LayoutRouteWithChildren
   LoginRoute: typeof LoginRoute
-  RecoverPasswordRoute: typeof RecoverPasswordRoute
-  ResetPasswordRoute: typeof ResetPasswordRoute
-  SignupRoute: typeof SignupRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -154,46 +191,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/recover-password': {
-      id: '/recover-password'
-      path: '/recover-password'
-      fullPath: '/recover-password'
-      preLoaderRoute: typeof RecoverPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/signup': {
-      id: '/signup'
-      path: '/signup'
-      fullPath: '/signup'
-      preLoaderRoute: typeof SignupRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_layout/': {
       id: '/_layout/'
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof LayoutIndexRouteImport
-      parentRoute: typeof LayoutRoute
-    }
-    '/_layout/admin': {
-      id: '/_layout/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof LayoutAdminRouteImport
-      parentRoute: typeof LayoutRoute
-    }
-    '/_layout/items': {
-      id: '/_layout/items'
-      path: '/items'
-      fullPath: '/items'
-      preLoaderRoute: typeof LayoutItemsRouteImport
       parentRoute: typeof LayoutRoute
     }
     '/_layout/settings': {
@@ -203,21 +205,90 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutSettingsRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/users': {
+      id: '/_layout/users'
+      path: '/users'
+      fullPath: '/users'
+      preLoaderRoute: typeof LayoutUsersRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/workspaces': {
+      id: '/_layout/workspaces'
+      path: '/workspaces'
+      fullPath: '/workspaces'
+      preLoaderRoute: typeof LayoutWorkspacesRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/conversations/': {
+      id: '/_layout/conversations/'
+      path: '/conversations'
+      fullPath: '/conversations/'
+      preLoaderRoute: typeof LayoutConversationsIndexRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/conversations/$conversationId': {
+      id: '/_layout/conversations/$conversationId'
+      path: '/conversations/$conversationId'
+      fullPath: '/conversations/$conversationId'
+      preLoaderRoute: typeof LayoutConversationsConversationIdRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/documents/': {
+      id: '/_layout/documents/'
+      path: '/documents'
+      fullPath: '/documents/'
+      preLoaderRoute: typeof LayoutDocumentsIndexRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/documents/$documentId': {
+      id: '/_layout/documents/$documentId'
+      path: '/documents/$documentId'
+      fullPath: '/documents/$documentId'
+      preLoaderRoute: typeof LayoutDocumentsDocumentIdRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/documents/new': {
+      id: '/_layout/documents/new'
+      path: '/documents/new'
+      fullPath: '/documents/new'
+      preLoaderRoute: typeof LayoutDocumentsNewRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/documents/$documentId_/edit': {
+      id: '/_layout/documents/$documentId_/edit'
+      path: '/documents/$documentId/edit'
+      fullPath: '/documents/$documentId/edit'
+      preLoaderRoute: typeof LayoutDocumentsDocumentIdEditRouteImport
+      parentRoute: typeof LayoutRoute
+    }
   }
 }
 
 interface LayoutRouteChildren {
-  LayoutAdminRoute: typeof LayoutAdminRoute
-  LayoutItemsRoute: typeof LayoutItemsRoute
   LayoutSettingsRoute: typeof LayoutSettingsRoute
+  LayoutUsersRoute: typeof LayoutUsersRoute
+  LayoutWorkspacesRoute: typeof LayoutWorkspacesRoute
   LayoutIndexRoute: typeof LayoutIndexRoute
+  LayoutConversationsConversationIdRoute: typeof LayoutConversationsConversationIdRoute
+  LayoutDocumentsDocumentIdRoute: typeof LayoutDocumentsDocumentIdRoute
+  LayoutDocumentsNewRoute: typeof LayoutDocumentsNewRoute
+  LayoutConversationsIndexRoute: typeof LayoutConversationsIndexRoute
+  LayoutDocumentsIndexRoute: typeof LayoutDocumentsIndexRoute
+  LayoutDocumentsDocumentIdEditRoute: typeof LayoutDocumentsDocumentIdEditRoute
 }
 
 const LayoutRouteChildren: LayoutRouteChildren = {
-  LayoutAdminRoute: LayoutAdminRoute,
-  LayoutItemsRoute: LayoutItemsRoute,
   LayoutSettingsRoute: LayoutSettingsRoute,
+  LayoutUsersRoute: LayoutUsersRoute,
+  LayoutWorkspacesRoute: LayoutWorkspacesRoute,
   LayoutIndexRoute: LayoutIndexRoute,
+  LayoutConversationsConversationIdRoute:
+    LayoutConversationsConversationIdRoute,
+  LayoutDocumentsDocumentIdRoute: LayoutDocumentsDocumentIdRoute,
+  LayoutDocumentsNewRoute: LayoutDocumentsNewRoute,
+  LayoutConversationsIndexRoute: LayoutConversationsIndexRoute,
+  LayoutDocumentsIndexRoute: LayoutDocumentsIndexRoute,
+  LayoutDocumentsDocumentIdEditRoute: LayoutDocumentsDocumentIdEditRoute,
 }
 
 const LayoutRouteWithChildren =
@@ -226,9 +297,6 @@ const LayoutRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   LayoutRoute: LayoutRouteWithChildren,
   LoginRoute: LoginRoute,
-  RecoverPasswordRoute: RecoverPasswordRoute,
-  ResetPasswordRoute: ResetPasswordRoute,
-  SignupRoute: SignupRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

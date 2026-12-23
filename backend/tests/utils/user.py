@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
-from app import crud
+from app import crud, users
 from app.core.config import settings
 from app.models import User, UserCreate, UserUpdate
 from tests.utils.utils import random_email, random_lower_string
@@ -19,31 +19,41 @@ def user_authentication_headers(
     return headers
 
 
+def first_administrator(db: Session) -> User:
+    user = crud.get_user_by_email(session=db, email=settings.FIRST_SUPERUSER)
+    assert user, "The first Administrator is set up by init_db"
+    return user
+
+
+def add_user(db: Session, user_in: UserCreate) -> User:
+    """Add a User as the first Administrator would."""
+    return users.add_user(db, sender=first_administrator(db), user_in=user_in)
+
+
 def create_random_user(db: Session) -> User:
     email = random_email()
     password = random_lower_string()
-    user_in = UserCreate(email=email, password=password)
-    user = crud.create_user(session=db, user_create=user_in)
-    return user
+    return add_user(db, UserCreate(email=email, password=password))
 
 
 def authentication_token_from_email(
     *, client: TestClient, email: str, db: Session
 ) -> dict[str, str]:
     """
-    Return a valid token for the user with given email.
+    Return a valid token for the User with given email.
 
-    If the user doesn't exist it is created first.
+    If the User doesn't exist it is created first.
     """
     password = random_lower_string()
     user = crud.get_user_by_email(session=db, email=email)
     if not user:
-        user_in_create = UserCreate(email=email, password=password)
-        user = crud.create_user(session=db, user_create=user_in_create)
+        add_user(db, UserCreate(email=email, password=password))
     else:
-        user_in_update = UserUpdate(password=password)
-        if not user.id:
-            raise Exception("User id not set")
-        user = crud.update_user(session=db, db_user=user, user_in=user_in_update)
+        users.change_user(
+            db,
+            sender=first_administrator(db),
+            user_id=user.id,
+            change=UserUpdate(password=password),
+        )
 
     return user_authentication_headers(client=client, email=email, password=password)

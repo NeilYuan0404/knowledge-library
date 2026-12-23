@@ -18,7 +18,8 @@ services:
       - --log
 
   db:
-    image: postgres:18
+    # Postgres with pgvector, for retrieving Document chunks by their embeddings
+    image: pgvector/pgvector:pg18
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
       interval: 10s
@@ -63,6 +64,18 @@ services:
       EMAILS_FROM_EMAIL: ${EMAILS_FROM_EMAIL}
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?Variable not set}@db:5432/app
       SENTRY_DSN: ${SENTRY_DSN:-}
+      DOCUMENT_UPLOAD_MAX_BYTES: ${DOCUMENT_UPLOAD_MAX_BYTES:-}
+      MODEL_PROVIDER: ${MODEL_PROVIDER:?Variable not set}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-}
+      OPENAI_ANSWER_MODEL: ${OPENAI_ANSWER_MODEL:-}
+      OPENAI_ANSWER_MAX_TOKENS: ${OPENAI_ANSWER_MAX_TOKENS:-}
+      OPENAI_TIMEOUT_SECONDS: ${OPENAI_TIMEOUT_SECONDS:-}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-}
+      ANSWER_MIN_SIMILARITY: ${ANSWER_MIN_SIMILARITY:-}
+      ANSWER_MAX_CHUNKS: ${ANSWER_MAX_CHUNKS:-}
+      ANSWER_MAX_TURNS: ${ANSWER_MAX_TURNS:-}
 
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/utils/health-check/"]

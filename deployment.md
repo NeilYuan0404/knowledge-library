@@ -1,4 +1,4 @@
-# FastAPI Project - Deployment
+# Knowledge Library - Deployment
 
 Deploy the project to [FastAPI Cloud](https://fastapicloud.com) with the included GitHub Actions workflow.
 
@@ -8,6 +8,8 @@ Create an application in FastAPI Cloud and set its [Application Directory](https
 
 Connect a PostgreSQL database using the [Neon](https://fastapicloud.com/docs/integrations/neon-integration/) or [Supabase](https://fastapicloud.com/docs/integrations/supabase-integration/) integration. Both integrations configure a `DATABASE_URL` secret automatically. You can also configure `DATABASE_URL` manually for another PostgreSQL provider.
 
+The database must offer the [pgvector](https://github.com/pgvector/pgvector) extension, which Conversations retrieve Documents with; Neon and Supabase both do. The first migration to need it creates it, so the database user must be allowed to run `CREATE EXTENSION vector`.
+
 ## Configure the Application
 
 ### Environment Variables
@@ -15,7 +17,7 @@ Connect a PostgreSQL database using the [Neon](https://fastapicloud.com/docs/int
 Add these required [environment variables](https://fastapicloud.com/docs/builds-and-deployments/environment-variables/) to the FastAPI Cloud application:
 
 * `PROJECT_NAME`: The name of the project, used in the API documentation and emails.
-* `FIRST_SUPERUSER`: The email address of the first superuser.
+* `FIRST_SUPERUSER`: The email address of the first Administrator.
 * `FRONTEND_HOST`: The public URL of the application, such as the generated `https://your-app.fastapicloud.dev` URL or a custom domain.
 
 To enable emails, add these optional environment variables with values from your email provider:
@@ -26,13 +28,22 @@ To enable emails, add these optional environment variables with values from your
 
 To enable Sentry, configure `SENTRY_DSN`.
 
+To change how long a session lasts, set `ACCESS_TOKEN_EXPIRE_MINUTES`. The default is 8 days; see [Accounts and Sessions](./backend/README.md#accounts-and-sessions).
+
+To change the largest file a User can upload as a Document, set `DOCUMENT_UPLOAD_MAX_BYTES` in bytes. The default is 26214400 (25 MB).
+
+Set `MODEL_PROVIDER` to `openai`: the backend does not start without it. To change the OpenAI models, set `OPENAI_EMBEDDING_MODEL`, `OPENAI_ANSWER_MODEL`, `OPENAI_ANSWER_MAX_TOKENS`, `OPENAI_TIMEOUT_SECONDS` or `OPENAI_BASE_URL`.
+
+To change the size of the vectors Documents are embedded as, set `EMBEDDING_DIMENSIONS`; see [Document Indexing](./backend/README.md#document-indexing).
+
 ### Secrets
 
 Add these required values and mark them as secrets:
 
 * `SECRET_KEY`: A secret key used to sign security tokens.
-* `FIRST_SUPERUSER_PASSWORD`: The password of the first superuser.
+* `FIRST_SUPERUSER_PASSWORD`: The password of the first Administrator.
 * `DATABASE_URL`: The PostgreSQL connection URL, configured automatically when using a database integration.
+* `OPENAI_API_KEY`: The key the backend calls OpenAI with.
 
 To enable emails with an authenticated provider, add `SMTP_PASSWORD` as a secret.
 
@@ -55,23 +66,27 @@ uv run fastapi cloud setup-ci --secrets-only --app-id <your-app-id>
 
 If the GitHub CLI is installed and authenticated, the command configures `FASTAPI_CLOUD_TOKEN` and `FASTAPI_CLOUD_APP_ID` automatically. Otherwise, it prints the values so you can add them in your repository under **Settings** > **Secrets and variables** > **Actions**.
 
-The workflow runs database migrations and creates the first superuser before deploying. In the repository's **Settings** > **Secrets and variables** > **Actions** page, add these repository variables:
+The workflow runs database migrations and creates the first Administrator before deploying. In the repository's **Settings** > **Secrets and variables** > **Actions** page, add these repository variables:
 
 * `PROJECT_NAME`
 * `FIRST_SUPERUSER`
+* `MODEL_PROVIDER`
 
 Add these repository secrets:
 
 * `DATABASE_URL`
 * `SECRET_KEY`
 * `FIRST_SUPERUSER_PASSWORD`
+* `OPENAI_API_KEY`
+
+The preparation step embeds Documents again when the embedding model changes, so if you changed `OPENAI_EMBEDDING_MODEL`, `OPENAI_BASE_URL` or `EMBEDDING_DIMENSIONS` in FastAPI Cloud, add the same repository variables.
 
 Use the same values configured in FastAPI Cloud. For `DATABASE_URL`, use the connection URL from your database provider. The database must be reachable from GitHub-hosted runners so the preparation step can connect to it.
 
 The deployment workflow performs these steps:
 
 1. Installs and builds the frontend into `backend/app/frontend`.
-2. Runs `backend/scripts/prestart.sh` to apply database migrations and create the first superuser.
+2. Runs `backend/scripts/prestart.sh` to apply database migrations, create the first Administrator, and index any Markdown Documents that need it.
 3. Deploys the project with `uv run fastapi deploy`.
 
 ## URLs

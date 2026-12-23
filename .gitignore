@@ -1,6 +1,7 @@
 .vscode/*
 !.vscode/extensions.json
 node_modules/
+.venv/
 backend/app/frontend/
 /test-results/
 /playwright-report/
@@ -12,3 +13,8 @@ backend/app/frontend/
 .env
 .env.*
 !.env.example
+
+# Auto-generated skill symlinks for Claude Code (canonical copies live in .agents/skills)
+.claude/skills/*
+!.claude/skills/fastapi
+!.claude/skills/library-skills
