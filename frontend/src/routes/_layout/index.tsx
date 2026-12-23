@@ -98,6 +98,7 @@ function RecentDocuments() {
 function Home() {
   return (
     <div className="grid grid-cols-1 gap-8 @4xl:grid-cols-[minmax(0,1fr)_20rem] @4xl:gap-12">
+      <h1 className="sr-only">Home</h1>
       <RecentDocuments />
       <MyWorkspaces />
     </div>
