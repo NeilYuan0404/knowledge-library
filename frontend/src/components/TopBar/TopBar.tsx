@@ -12,9 +12,11 @@ interface TopBarProps {
   /** Whether the Conversation panel is open */
   panelOpen: boolean
   onTogglePanel: () => void
+  /** The control that opens and closes it, to give focus back to */
+  robotRef: React.Ref<HTMLButtonElement>
 }
 
-export function TopBar({ panelOpen, onTogglePanel }: TopBarProps) {
+export function TopBar({ panelOpen, onTogglePanel, robotRef }: TopBarProps) {
   const { user: currentUser } = useAuth()
   const isAdministrator = currentUser?.is_administrator ?? false
 
@@ -30,6 +32,7 @@ export function TopBar({ panelOpen, onTogglePanel }: TopBarProps) {
           {/* Whose panel it is must be known before it can be opened */}
           {currentUser && (
             <IconControl
+              ref={robotRef}
               icon={Bot}
               name="Conversation"
               aria-expanded={panelOpen}

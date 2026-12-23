@@ -7,7 +7,7 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, description, actions }: PageHeaderProps) {
   return (
-    <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <header className="flex flex-col gap-4 @2xl:flex-row @2xl:items-start @2xl:justify-between">
       <div className="flex min-w-0 flex-col gap-1">
         <h1 className="text-3xl heading break-words">{title}</h1>
         {description && (
