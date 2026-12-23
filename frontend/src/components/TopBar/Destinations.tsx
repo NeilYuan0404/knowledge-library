@@ -1,5 +1,5 @@
 import { Link, linkOptions } from "@tanstack/react-router"
-import { FileText, History, House, LayoutGrid, Menu, Users } from "lucide-react"
+import { FileText, House, LayoutGrid, Menu, Users } from "lucide-react"
 
 import { IconControl } from "@/components/Common/IconControl"
 import {
@@ -21,11 +21,6 @@ const userDestinations = [
     title: "Documents",
     icon: FileText,
     link: linkOptions({ to: "/documents" }),
-  },
-  {
-    title: "Conversations",
-    icon: History,
-    link: linkOptions({ to: "/conversations" }),
   },
 ]
 
