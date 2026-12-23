@@ -43,7 +43,7 @@ from sqlalchemy.orm import aliased
 from sqlalchemy.orm.util import AliasedClass
 from sqlmodel import Session, col, func, select
 
-from app import indexing, upload_formats
+from app import indexing, upload_formats, workspaces
 from app.core.config import settings
 from app.embeddings import EmbeddingFailed, EmbeddingProvider, configured_provider
 from app.models import (
@@ -58,7 +58,6 @@ from app.models import (
     DocumentUpload,
     User,
     Workspace,
-    WorkspaceMembership,
 )
 
 logger = logging.getLogger(__name__)
@@ -379,7 +378,7 @@ def _publish(
     # Holding the membership row until the commit makes a removal from the
     # Workspace wait, so nobody publishes into one they were just removed from.
     _check_membership(
-        session, publisher=publisher, workspace_id=document.workspace_id, lock=True
+        session, publisher=publisher, workspace_id=document.workspace_id, hold=True
     )
     session.add(document)
     if upload is not None:
@@ -397,16 +396,12 @@ def _check_membership(
     *,
     publisher: User,
     workspace_id: uuid.UUID,
-    lock: bool = False,
+    hold: bool = False,
 ) -> None:
     """Refuse a publisher who does not belong to the Workspace."""
-    statement = select(WorkspaceMembership).where(
-        col(WorkspaceMembership.workspace_id) == workspace_id,
-        col(WorkspaceMembership.user_id) == publisher.id,
-    )
-    if lock:
-        statement = statement.with_for_update(read=True)
-    if session.exec(statement).first() is None:
+    if not workspaces.belongs(
+        session, user=publisher, workspace_id=workspace_id, hold=hold
+    ):
         session.rollback()
         raise NotInWorkspace
 
@@ -441,15 +436,9 @@ def _lock_changeable(
         raise DocumentNotFound
     if changer.is_administrator:
         return document
-    membership = session.exec(
-        select(WorkspaceMembership)
-        .where(
-            col(WorkspaceMembership.workspace_id) == document.workspace_id,
-            col(WorkspaceMembership.user_id) == changer.id,
-        )
-        .with_for_update(read=True)
-    ).first()
-    if membership is None:
+    if not workspaces.belongs(
+        session, user=changer, workspace_id=document.workspace_id, hold=True
+    ):
         session.rollback()
         raise DocumentNotFound
     if document.publisher_id != changer.id:
@@ -533,11 +522,7 @@ def readable_by(reader: User) -> ColumnElement[bool]:
     """
     if reader.is_administrator:
         return sa_true()
-    return col(Document.workspace_id).in_(
-        select(WorkspaceMembership.workspace_id).where(
-            col(WorkspaceMembership.user_id) == reader.id
-        )
-    )
+    return col(Document.workspace_id).in_(workspaces.ids_of_workspaces_of(reader))
 
 
 def _named(user: type[User] | AliasedClass[User]) -> ColumnElement[str]:

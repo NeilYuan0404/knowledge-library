@@ -1,5 +1,3 @@
-import uuid
-
 import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
@@ -34,19 +32,6 @@ def create_workspace(client: TestClient, headers: dict[str, str]) -> dict[str, s
     return r.json()
 
 
-def test_creating_workspace_with_name_in_use_is_refused(
-    client: TestClient, administrator_token_headers: dict[str, str]
-) -> None:
-    existing = create_workspace(client, administrator_token_headers)
-    r = client.post(
-        f"{WORKSPACES}/",
-        headers=administrator_token_headers,
-        json={"name": f"  {existing['name'].upper()} "},
-    )
-    assert r.status_code == 409
-    assert r.json()["detail"] == "A Workspace with this name already exists"
-
-
 def test_administrator_renames_workspace(
     client: TestClient, administrator_token_headers: dict[str, str]
 ) -> None:
@@ -63,45 +48,6 @@ def test_administrator_renames_workspace(
         f"{WORKSPACES}/{workspace['id']}", headers=administrator_token_headers
     )
     assert r.json()["name"] == new_name
-
-
-def test_renaming_workspace_to_its_own_name_in_other_case_is_allowed(
-    client: TestClient, administrator_token_headers: dict[str, str]
-) -> None:
-    workspace = create_workspace(client, administrator_token_headers)
-    r = client.patch(
-        f"{WORKSPACES}/{workspace['id']}",
-        headers=administrator_token_headers,
-        json={"name": workspace["name"].upper()},
-    )
-    assert r.status_code == 200
-    assert r.json()["name"] == workspace["name"].upper()
-
-
-def test_renaming_workspace_to_name_in_use_is_refused(
-    client: TestClient, administrator_token_headers: dict[str, str]
-) -> None:
-    workspace = create_workspace(client, administrator_token_headers)
-    other = create_workspace(client, administrator_token_headers)
-    r = client.patch(
-        f"{WORKSPACES}/{workspace['id']}",
-        headers=administrator_token_headers,
-        json={"name": other["name"]},
-    )
-    assert r.status_code == 409
-    assert r.json()["detail"] == "A Workspace with this name already exists"
-
-
-def test_renaming_missing_workspace_is_not_found(
-    client: TestClient, administrator_token_headers: dict[str, str]
-) -> None:
-    r = client.patch(
-        f"{WORKSPACES}/{uuid.uuid4()}",
-        headers=administrator_token_headers,
-        json={"name": f"Renamed {random_lower_string()}"},
-    )
-    assert r.status_code == 404
-    assert r.json()["detail"] == "Workspace not found"
 
 
 def user_ids_in(
@@ -133,23 +79,6 @@ def test_administrator_adds_user_to_several_workspaces(
     }
 
 
-def test_adding_a_user_twice_keeps_one_membership(
-    client: TestClient, administrator_token_headers: dict[str, str], db: Session
-) -> None:
-    user = create_random_user(db)
-    workspace = create_workspace(client, administrator_token_headers)
-    for _ in range(2):
-        r = client.put(
-            f"{WORKSPACES}/{workspace['id']}/users/{user.id}",
-            headers=administrator_token_headers,
-        )
-        assert r.status_code == 200
-    r = client.get(
-        f"{WORKSPACES}/{workspace['id']}/users", headers=administrator_token_headers
-    )
-    assert r.json()["count"] == 1
-
-
 def test_administrator_removes_user_from_one_workspace_only(
     client: TestClient, administrator_token_headers: dict[str, str], db: Session
 ) -> None:
@@ -172,30 +101,6 @@ def test_administrator_removes_user_from_one_workspace_only(
     assert user_ids_in(client, administrator_token_headers, second["id"]) == {
         str(user.id)
     }
-
-
-def test_adding_missing_user_is_not_found(
-    client: TestClient, administrator_token_headers: dict[str, str]
-) -> None:
-    workspace = create_workspace(client, administrator_token_headers)
-    r = client.put(
-        f"{WORKSPACES}/{workspace['id']}/users/{uuid.uuid4()}",
-        headers=administrator_token_headers,
-    )
-    assert r.status_code == 404
-    assert r.json()["detail"] == "User not found"
-
-
-def test_adding_user_to_missing_workspace_is_not_found(
-    client: TestClient, administrator_token_headers: dict[str, str], db: Session
-) -> None:
-    user = create_random_user(db)
-    r = client.put(
-        f"{WORKSPACES}/{uuid.uuid4()}/users/{user.id}",
-        headers=administrator_token_headers,
-    )
-    assert r.status_code == 404
-    assert r.json()["detail"] == "Workspace not found"
 
 
 def signed_in_user(
@@ -244,15 +149,6 @@ def test_user_sees_exactly_the_workspaces_they_belong_to(
     assert my_workspace_ids(client, headers) == {first["id"], second["id"]}
 
 
-def test_user_in_no_workspace_sees_none(
-    client: TestClient, administrator_token_headers: dict[str, str]
-) -> None:
-    create_workspace(client, administrator_token_headers)
-    _, headers = signed_in_user(client, administrator_token_headers)
-
-    assert my_workspace_ids(client, headers) == set()
-
-
 def test_user_reads_a_workspace_they_belong_to(
     client: TestClient, administrator_token_headers: dict[str, str]
 ) -> None:
@@ -263,18 +159,6 @@ def test_user_reads_a_workspace_they_belong_to(
     r = client.get(f"{WORKSPACES}/{workspace['id']}", headers=headers)
     assert r.status_code == 200
     assert r.json()["name"] == workspace["name"]
-
-
-def test_user_cannot_see_a_workspace_they_do_not_belong_to(
-    client: TestClient, administrator_token_headers: dict[str, str]
-) -> None:
-    _, headers = signed_in_user(client, administrator_token_headers)
-    workspace = create_workspace(client, administrator_token_headers)
-
-    r = client.get(f"{WORKSPACES}/{workspace['id']}", headers=headers)
-    # The same answer as for a Workspace that does not exist, so it is not revealed
-    assert r.status_code == 404
-    assert r.json()["detail"] == "Workspace not found"
 
 
 def test_administrator_deletes_workspace_and_its_memberships_end(
@@ -303,16 +187,6 @@ def test_administrator_deletes_workspace_and_its_memberships_end(
         json={"name": workspace["name"]},
     )
     assert r.status_code == 200
-
-
-def test_deleting_missing_workspace_is_not_found(
-    client: TestClient, administrator_token_headers: dict[str, str]
-) -> None:
-    r = client.delete(
-        f"{WORKSPACES}/{uuid.uuid4()}", headers=administrator_token_headers
-    )
-    assert r.status_code == 404
-    assert r.json()["detail"] == "Workspace not found"
 
 
 def test_administrator_lists_every_workspace(

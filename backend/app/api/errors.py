@@ -1,7 +1,7 @@
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from app import conversations, documents, upload_formats, users
+from app import conversations, documents, upload_formats, users, workspaces
 
 # Every way a domain module refuses, as HTTP. A disabled sender gets 401 like
 # any other session that is over, so the UI signs out; 403 only ever means
@@ -10,6 +10,7 @@ REFUSALS = (
     users.UserAdministrationRefused,
     documents.DocumentRefused,
     conversations.ConversationRefused,
+    workspaces.WorkspaceRefused,
 )
 # A detail of None means the refusal states its own, as when it names a limit
 _REFUSALS: dict[type[Exception], tuple[int, str | None]] = {
@@ -78,6 +79,14 @@ _REFUSALS: dict[type[Exception], tuple[int, str | None]] = {
         503,
         "The question could not be answered right now, so nothing was kept. "
         "Try again later.",
+    ),
+    # The same answer whether the Workspace is missing or merely not the reader's
+    workspaces.WorkspaceNotFound: (404, "Workspace not found"),
+    workspaces.UserNotFound: (404, "User not found"),
+    workspaces.NameTaken: (409, "A Workspace with this name already exists"),
+    workspaces.ContainsDocuments: (
+        409,
+        "This Workspace contains Documents, so it cannot be deleted",
     ),
 }
 
