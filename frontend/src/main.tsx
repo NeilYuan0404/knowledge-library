@@ -28,7 +28,15 @@ client.setConfig({
 // in flight and leaves a blank document, so navigate once.
 let returningToSignIn = false
 client.instance.interceptors.response.use(undefined, (error) => {
-  if (error instanceof AxiosError && error.response?.status === 401) {
+  // One sent before Log Out says nothing of whoever has signed in since
+  const token = localStorage.getItem("access_token")
+  const isEarlierSession =
+    token && error.config?.headers.Authorization !== `Bearer ${token}`
+  if (
+    error instanceof AxiosError &&
+    error.response?.status === 401 &&
+    !isEarlierSession
+  ) {
     localStorage.removeItem("access_token")
     if (!returningToSignIn && window.location.pathname !== "/login") {
       returningToSignIn = true

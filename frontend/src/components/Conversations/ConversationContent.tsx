@@ -9,12 +9,16 @@ import { Skeleton } from "@/components/ui/skeleton"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
 import { isNotFound } from "@/utils/isNotFound"
+import { isSignedIn } from "@/utils/isSignedIn"
 import { type QuestionData, QuestionForm } from "./QuestionForm"
 
 /** A Conversation's questions, answers and Sources, and a follow-up form. */
 export function ConversationContent({
+  userId,
   conversationId,
 }: {
+  /** Whose it is */
+  userId: string
   conversationId: string
 }) {
   const queryClient = useQueryClient()
@@ -39,6 +43,7 @@ export function ConversationContent({
         body: data,
       }),
     onSuccess: ({ data: followed }) => {
+      if (!isSignedIn(queryClient, userId)) return
       queryClient.setQueryData(["conversations", conversationId], followed)
     },
     onError: handleError.bind(showErrorToast),

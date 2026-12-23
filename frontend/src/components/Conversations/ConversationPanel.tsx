@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useCurrentConversation } from "@/hooks/useCurrentConversation"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
+import { isSignedIn } from "@/utils/isSignedIn"
 import { ConversationContent } from "./ConversationContent"
 import { ConversationHistory } from "./ConversationHistory"
 import { type QuestionData, QuestionForm } from "./QuestionForm"
@@ -44,8 +45,7 @@ export function ConversationPanel({ userId, open }: ConversationPanelProps) {
               variant="outline"
               size="sm"
               onClick={() => {
-                // With none current, the form is already there behind history
-                if (conversationId !== null) makeCurrent(null)
+                makeCurrent(null)
                 setInHistory(false)
               }}
             >
@@ -67,7 +67,8 @@ export function ConversationPanel({ userId, open }: ConversationPanelProps) {
           <ConversationHistory
             currentId={conversationId}
             onChoose={(id) => {
-              if (id !== conversationId) makeCurrent(id)
+              // Even the one shown already, whose save may have failed
+              makeCurrent(id)
               setInHistory(false)
               // What was chosen goes away with the list
               historyControl.current?.focus()
@@ -79,9 +80,12 @@ export function ConversationPanel({ userId, open }: ConversationPanelProps) {
           kept. By id, so nothing typed or pending in one moves to another. */}
       <PanelView key={conversationId} hidden={inHistory}>
         {conversationId ? (
-          <ConversationContent conversationId={conversationId} />
+          <ConversationContent
+            userId={userId}
+            conversationId={conversationId}
+          />
         ) : conversationId === null ? (
-          <StartConversation onStarted={makeCurrent} />
+          <StartConversation userId={userId} onStarted={makeCurrent} />
         ) : current.isError ? (
           <LoadFailed
             message="The Conversation could not be loaded."
@@ -106,8 +110,10 @@ function PanelView(props: { hidden?: boolean; children: React.ReactNode }) {
 }
 
 function StartConversation({
+  userId,
   onStarted,
 }: {
+  userId: string
   onStarted: (conversationId: string) => void
 }) {
   const queryClient = useQueryClient()
@@ -117,6 +123,7 @@ function StartConversation({
     mutationFn: (data: QuestionData) =>
       ConversationsService.startConversation({ body: data }),
     onSuccess: ({ data: conversation }) => {
+      if (!isSignedIn(queryClient, userId)) return
       queryClient.setQueryData(["conversations", conversation.id], conversation)
       queryClient.invalidateQueries({
         queryKey: ["conversations"],
