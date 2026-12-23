@@ -14,6 +14,8 @@ from app.models import (
     ConversationCreate,
     ConversationPublic,
     ConversationsPublic,
+    CurrentConversationPublic,
+    CurrentConversationUpdate,
     FollowUpCreate,
 )
 
@@ -57,6 +59,36 @@ def read_conversations(
     return conversations.list_conversations(
         session, owner=current_user, skip=skip, limit=limit
     )
+
+
+# Before "/{conversation_id}", which would take "current" for an id
+@router.get("/current", response_model=CurrentConversationPublic)
+def read_current_conversation(session: SessionDep, current_user: CurrentUser) -> Any:
+    """
+    Get which of their own Conversations the current User is in, if any.
+    """
+    return CurrentConversationPublic(
+        conversation_id=conversations.read_current_conversation(
+            session, owner=current_user
+        )
+    )
+
+
+@router.put("/current", response_model=CurrentConversationPublic)
+def save_current_conversation(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    current_in: CurrentConversationUpdate,
+) -> Any:
+    """
+    Save which of their own Conversations the current User is in, or that
+    they are in none. Anyone else's is not found. The last save wins.
+    """
+    conversations.save_current_conversation(
+        session, owner=current_user, conversation_id=current_in.conversation_id
+    )
+    return CurrentConversationPublic(conversation_id=current_in.conversation_id)
 
 
 @router.get("/{conversation_id}", response_model=ConversationPublic)

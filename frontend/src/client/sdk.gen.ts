@@ -2,7 +2,7 @@
 
 import { type Client, formDataBodySerializer, type Options as Options2, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { conversationsAskFollowUpData, conversationsAskFollowUpErrors, conversationsAskFollowUpResponses, conversationsReadConversationData, conversationsReadConversationErrors, conversationsReadConversationResponses, conversationsReadConversationsData, conversationsReadConversationsErrors, conversationsReadConversationsResponses, conversationsStartConversationData, conversationsStartConversationErrors, conversationsStartConversationResponses, documentsChangeDocumentData, documentsChangeDocumentErrors, documentsChangeDocumentResponses, documentsDeleteDocumentData, documentsDeleteDocumentErrors, documentsDeleteDocumentResponses, documentsOpenOriginalData, documentsOpenOriginalErrors, documentsOpenOriginalResponses, documentsPublishDocumentData, documentsPublishDocumentErrors, documentsPublishDocumentResponses, documentsReadDocumentData, documentsReadDocumentErrors, documentsReadDocumentResponses, documentsReadDocumentsData, documentsReadDocumentsErrors, documentsReadDocumentsResponses, documentsReplaceOriginalData, documentsReplaceOriginalErrors, documentsReplaceOriginalResponses, documentsUploadDocumentData, documentsUploadDocumentErrors, documentsUploadDocumentResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, usersCreateUserData, usersCreateUserErrors, usersCreateUserResponses, usersReadUserByIdData, usersReadUserByIdErrors, usersReadUserByIdResponses, usersReadUserMeData, usersReadUserMeResponses, usersReadUsersData, usersReadUsersErrors, usersReadUsersResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserData, usersUpdateUserErrors, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, usersUpdateUserResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses, workspacesAddUserToWorkspaceData, workspacesAddUserToWorkspaceErrors, workspacesAddUserToWorkspaceResponses, workspacesCreateWorkspaceData, workspacesCreateWorkspaceErrors, workspacesCreateWorkspaceResponses, workspacesDeleteWorkspaceData, workspacesDeleteWorkspaceErrors, workspacesDeleteWorkspaceResponses, workspacesReadMyWorkspacesData, workspacesReadMyWorkspacesErrors, workspacesReadMyWorkspacesResponses, workspacesReadWorkspaceData, workspacesReadWorkspaceErrors, workspacesReadWorkspaceResponses, workspacesReadWorkspacesData, workspacesReadWorkspacesErrors, workspacesReadWorkspacesResponses, workspacesReadWorkspaceUsersData, workspacesReadWorkspaceUsersErrors, workspacesReadWorkspaceUsersResponses, workspacesRemoveUserFromWorkspaceData, workspacesRemoveUserFromWorkspaceErrors, workspacesRemoveUserFromWorkspaceResponses, workspacesRenameWorkspaceData, workspacesRenameWorkspaceErrors, workspacesRenameWorkspaceResponses } from './types.gen';
+import type { conversationsAskFollowUpData, conversationsAskFollowUpErrors, conversationsAskFollowUpResponses, conversationsReadConversationData, conversationsReadConversationErrors, conversationsReadConversationResponses, conversationsReadConversationsData, conversationsReadConversationsErrors, conversationsReadConversationsResponses, conversationsReadCurrentConversationData, conversationsReadCurrentConversationResponses, conversationsSaveCurrentConversationData, conversationsSaveCurrentConversationErrors, conversationsSaveCurrentConversationResponses, conversationsStartConversationData, conversationsStartConversationErrors, conversationsStartConversationResponses, documentsChangeDocumentData, documentsChangeDocumentErrors, documentsChangeDocumentResponses, documentsDeleteDocumentData, documentsDeleteDocumentErrors, documentsDeleteDocumentResponses, documentsOpenOriginalData, documentsOpenOriginalErrors, documentsOpenOriginalResponses, documentsPublishDocumentData, documentsPublishDocumentErrors, documentsPublishDocumentResponses, documentsReadDocumentData, documentsReadDocumentErrors, documentsReadDocumentResponses, documentsReadDocumentsData, documentsReadDocumentsErrors, documentsReadDocumentsResponses, documentsReplaceOriginalData, documentsReplaceOriginalErrors, documentsReplaceOriginalResponses, documentsUploadDocumentData, documentsUploadDocumentErrors, documentsUploadDocumentResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, usersCreateUserData, usersCreateUserErrors, usersCreateUserResponses, usersReadUserByIdData, usersReadUserByIdErrors, usersReadUserByIdResponses, usersReadUserMeData, usersReadUserMeResponses, usersReadUsersData, usersReadUsersErrors, usersReadUsersResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserData, usersUpdateUserErrors, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, usersUpdateUserResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses, workspacesAddUserToWorkspaceData, workspacesAddUserToWorkspaceErrors, workspacesAddUserToWorkspaceResponses, workspacesCreateWorkspaceData, workspacesCreateWorkspaceErrors, workspacesCreateWorkspaceResponses, workspacesDeleteWorkspaceData, workspacesDeleteWorkspaceErrors, workspacesDeleteWorkspaceResponses, workspacesReadMyWorkspacesData, workspacesReadMyWorkspacesErrors, workspacesReadMyWorkspacesResponses, workspacesReadWorkspaceData, workspacesReadWorkspaceErrors, workspacesReadWorkspaceResponses, workspacesReadWorkspacesData, workspacesReadWorkspacesErrors, workspacesReadWorkspacesResponses, workspacesReadWorkspaceUsersData, workspacesReadWorkspaceUsersErrors, workspacesReadWorkspaceUsersResponses, workspacesRemoveUserFromWorkspaceData, workspacesRemoveUserFromWorkspaceErrors, workspacesRemoveUserFromWorkspaceResponses, workspacesRenameWorkspaceData, workspacesRenameWorkspaceErrors, workspacesRenameWorkspaceResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -506,6 +506,39 @@ export class ConversationsService {
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
             url: '/api/v1/conversations/',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+    
+    /**
+     * Read Current Conversation
+     *
+     * Get which of their own Conversations the current User is in, if any.
+     */
+    public static readCurrentConversation<ThrowOnError extends boolean = true>(options?: Options<conversationsReadCurrentConversationData, ThrowOnError>) {
+        return (options?.client ?? client).get<conversationsReadCurrentConversationResponses, unknown, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/conversations/current',
+            ...options
+        });
+    }
+    
+    /**
+     * Save Current Conversation
+     *
+     * Save which of their own Conversations the current User is in, or that
+     * they are in none. Anyone else's is not found. The last save wins.
+     */
+    public static saveCurrentConversation<ThrowOnError extends boolean = true>(options: Options<conversationsSaveCurrentConversationData, ThrowOnError>) {
+        return (options.client ?? client).put<conversationsSaveCurrentConversationResponses, conversationsSaveCurrentConversationErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/conversations/current',
             ...options,
             headers: {
                 'Content-Type': 'application/json',

@@ -174,6 +174,26 @@ export type ConversationsPublic = {
 };
 
 /**
+ * CurrentConversationPublic
+ */
+export type CurrentConversationPublic = {
+    /**
+     * Conversation Id
+     */
+    conversation_id: string | null;
+};
+
+/**
+ * CurrentConversationUpdate
+ */
+export type CurrentConversationUpdate = {
+    /**
+     * Conversation Id
+     */
+    conversation_id: string | null;
+};
+
+/**
  * DocumentCreate
  */
 export type DocumentCreate = {
@@ -1430,6 +1450,47 @@ export type conversationsStartConversationResponses = {
 };
 
 export type conversationsStartConversationResponse = conversationsStartConversationResponses[keyof conversationsStartConversationResponses];
+
+export type conversationsReadCurrentConversationData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/conversations/current';
+};
+
+export type conversationsReadCurrentConversationResponses = {
+    /**
+     * Successful Response
+     */
+    200: CurrentConversationPublic;
+};
+
+export type conversationsReadCurrentConversationResponse = conversationsReadCurrentConversationResponses[keyof conversationsReadCurrentConversationResponses];
+
+export type conversationsSaveCurrentConversationData = {
+    body: CurrentConversationUpdate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/conversations/current';
+};
+
+export type conversationsSaveCurrentConversationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type conversationsSaveCurrentConversationError = conversationsSaveCurrentConversationErrors[keyof conversationsSaveCurrentConversationErrors];
+
+export type conversationsSaveCurrentConversationResponses = {
+    /**
+     * Successful Response
+     */
+    200: CurrentConversationPublic;
+};
+
+export type conversationsSaveCurrentConversationResponse = conversationsSaveCurrentConversationResponses[keyof conversationsSaveCurrentConversationResponses];
 
 export type conversationsReadConversationData = {
     body?: never;

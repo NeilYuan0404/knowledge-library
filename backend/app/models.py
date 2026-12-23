@@ -335,6 +335,30 @@ class Conversation(SQLModel, table=True):
     )
 
 
+class CurrentConversation(SQLModel, table=True):
+    """
+    Which of their Conversations a User is in, kept on their account so that
+    any computer can continue it. A User who is in none has no row.
+    """
+
+    user_id: uuid.UUID = Field(
+        foreign_key="user.id", primary_key=True, ondelete="CASCADE"
+    )
+    conversation_id: uuid.UUID = Field(
+        foreign_key="conversation.id", ondelete="CASCADE", index=True
+    )
+
+
+class CurrentConversationPublic(SQLModel):
+    # None when the User is in no Conversation
+    conversation_id: uuid.UUID | None
+
+
+class CurrentConversationUpdate(SQLModel):
+    # None to be in no Conversation; it must be said, not left out
+    conversation_id: uuid.UUID | None
+
+
 class CitationPublic(SQLModel):
     """
     A Document an answer used, as it was then: its id, to open it, and its

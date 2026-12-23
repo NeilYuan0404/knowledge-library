@@ -24,6 +24,10 @@ is every one retrieved for it, not only those it cites, since the model may
 restate one it left uncited. Such a turn still shows when the Conversation is
 opened, citations and all, since its owner has seen it.
 
+A User is in at most one Conversation at a time, their current one. It is
+theirs alone too: only they can read or change which it is, and it can only be
+a Conversation of their own.
+
 Both providers are network calls, so they are called with no transaction
 open, and the Conversation is stored only once there is an answer: when a
 provider fails, nothing is stored.
@@ -36,7 +40,8 @@ import uuid
 from collections.abc import Sequence
 
 from sqlalchemy import select as sa_select
-from sqlmodel import Session, col, func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlmodel import Session, col, delete, func, select
 
 from app import documents, retrieval
 from app.core.config import settings
@@ -53,6 +58,7 @@ from app.models import (
     ConversationPublic,
     ConversationsPublic,
     ConversationSummary,
+    CurrentConversation,
     Document,
     User,
 )
@@ -207,6 +213,39 @@ def read_conversation(
             for message in messages
         ],
     )
+
+
+def read_current_conversation(session: Session, *, owner: User) -> uuid.UUID | None:
+    """The id of the Conversation the owner is in, or None."""
+    current = session.get(CurrentConversation, owner.id)
+    return current.conversation_id if current else None
+
+
+def save_current_conversation(
+    session: Session, *, owner: User, conversation_id: uuid.UUID | None
+) -> None:
+    """
+    The owner is now in this Conversation of theirs, or in none. The last
+    save wins, whatever was saved before it.
+    """
+    if conversation_id is None:
+        session.execute(
+            delete(CurrentConversation).where(
+                col(CurrentConversation.user_id) == owner.id
+            )
+        )
+    else:
+        _owned(session, owner=owner, conversation_id=conversation_id)
+        # One statement, so two first saves at once do not collide
+        session.execute(
+            insert(CurrentConversation)
+            .values(user_id=owner.id, conversation_id=conversation_id)
+            .on_conflict_do_update(
+                index_elements=["user_id"],
+                set_={"conversation_id": conversation_id},
+            )
+        )
+    session.commit()
 
 
 def _owned(
