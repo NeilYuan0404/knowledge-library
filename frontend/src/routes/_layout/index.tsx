@@ -4,7 +4,6 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { DocumentsService } from "@/client"
 import { CenteredMessage } from "@/components/Common/CenteredMessage"
 import { LoadFailed } from "@/components/Common/LoadFailed"
-import { AskQuestion } from "@/components/Conversations/AskQuestion"
 import { DocumentItem } from "@/components/Documents/DocumentItem"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useMyWorkspaces } from "@/hooks/useMyWorkspaces"
@@ -99,10 +98,7 @@ function RecentDocuments() {
 function Home() {
   return (
     <div className="grid grid-cols-1 gap-8 @4xl:grid-cols-[minmax(0,1fr)_20rem] @4xl:gap-12">
-      <div className="flex min-w-0 flex-col gap-8">
-        <AskQuestion />
-        <RecentDocuments />
-      </div>
+      <RecentDocuments />
       <MyWorkspaces />
     </div>
   )

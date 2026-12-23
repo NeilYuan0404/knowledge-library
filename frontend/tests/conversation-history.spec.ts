@@ -195,6 +195,7 @@ test("History that fails to load is not shown as empty, and can be tried again",
   await askQuestions(user, ["Where do I park?"])
   const page = await signIn(browser, user)
   await robot(page).click()
+  await question(page).fill("Not asked yet")
   await page.route(historyApi, (route) => route.abort())
   await historyControl(page).click()
 
@@ -208,6 +209,12 @@ test("History that fails to load is not shown as empty, and can be tried again",
   await page.unroute(historyApi)
   await panel(page).getByRole("button", { name: "Try again" }).click()
   await expect(earlier(page)).toHaveText([/Where do I park\?/])
+
+  // Asking was never in the way of it
+  await historyControl(page).click()
+  await expect(question(page)).toHaveValue("Not asked yet")
+  await submit(page)
+  await expect(answers(page)).toHaveCount(1)
 })
 
 test("History past the first hundred loads on demand, retrying what fails", async ({

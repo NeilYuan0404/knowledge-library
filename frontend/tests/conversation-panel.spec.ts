@@ -28,6 +28,14 @@ import {
 // only the Documents written around it
 const uniqueWord = () => `w${Math.random().toString(36).slice(2)}`
 
+/** The middle has loaded, and has nothing to ask with and no history. */
+const expectOnlyBrowsing = async (page: Page) => {
+  const middle = page.getByRole("main")
+  await expect(middle.getByRole("heading").first()).toBeVisible()
+  await expect(middle.getByLabel(/question/i)).toHaveCount(0)
+  await expect(middle.getByText("Your Conversations")).toHaveCount(0)
+}
+
 /** A User who can read one Document, which answers questions with its word. */
 const newReader = async () => {
   const user = await newUser()
@@ -46,7 +54,23 @@ const newReader = async () => {
 test("A User asks and follows up in the panel without leaving the page", async ({
   browser,
 }) => {
-  const { user, word, document } = await newReader()
+  const { user, workspace, word, document } = await newReader()
+  // Two more of the same title: one that does not answer, and a better match
+  // that the User cannot read
+  await publishDocument(user, {
+    workspace_id: workspace.id,
+    title: "Holidays",
+    body: "Public holidays follow the national calendar.",
+  })
+  const outsider = await newUser()
+  const sealed = await createWorkspace(`Workspace ${uniqueWord()}`, [
+    outsider.id,
+  ])
+  await publishDocument(outsider, {
+    workspace_id: sealed.id,
+    title: "Holidays",
+    body: `How many ${word} days off? Secret bonus days.`,
+  })
   const page = await signIn(browser, user)
   await page.getByRole("link", { name: "Documents", exact: true }).click()
 
@@ -60,6 +84,8 @@ test("A User asks and follows up in the panel without leaving the page", async (
   await expect(answers(page)).toContainText(
     `Everyone gets **${word}** days off, <b>paid</b>.`,
   )
+  await expect(answers(page)).not.toContainText("Secret")
+  await expect(answers(page).getByRole("link")).toHaveCount(1)
   await expect(page).toHaveURL("/documents")
 
   // Means nothing on its own: only the earlier question names the subject
@@ -76,6 +102,7 @@ test("A User asks and follows up in the panel without leaving the page", async (
   await expect(
     page.getByRole("main").getByRole("heading", { name: "Holidays" }),
   ).toBeVisible()
+  await expectOnlyBrowsing(page)
   await expect(answers(page)).toHaveCount(2)
 })
 
@@ -93,7 +120,7 @@ test("A question no readable Document supports is refused, with no Sources", asy
   await expect(panel(page).getByText("Sources")).toHaveCount(0)
 })
 
-test("The robot is on every signed-in page, and an open panel stays open between them", async ({
+test("The robot is on every signed-in page, and an open panel stays open between them, the only place to ask", async ({
   page,
   browser,
 }) => {
@@ -118,11 +145,13 @@ test("The robot is on every signed-in page, and an open panel stays open between
     ).toHaveAccessibleName(name)
     await expect(robot(page)).toBeVisible()
     await expect(panel(page)).toBeVisible()
+    await expectOnlyBrowsing(page)
   }
   await openAccountMenu(page)
   await page.getByRole("menuitem", { name: "User Settings" }).click()
   await expect(page).toHaveURL("/settings")
   await expect(panel(page)).toBeVisible()
+  await expectOnlyBrowsing(page)
 
   await robot(page).click()
   await expect(panel(page)).toBeHidden()
@@ -201,6 +230,11 @@ test("The form refuses an empty question and one too long", async ({
 }) => {
   const page = await signIn(browser, await newUser())
   await robot(page).click()
+  await expect(
+    panel(page).getByText(
+      "Answered only from the Documents you can read, each one it uses cited. Only you can see this Conversation.",
+    ),
+  ).toBeVisible()
 
   await question(page).fill("   ")
   await submit(page)
