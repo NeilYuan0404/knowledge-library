@@ -3,25 +3,25 @@ import { askQuestions } from "./utils/accountsApi.ts"
 import {
   answers,
   ask,
+  asked,
+  currentConversationApi,
+  currentSaved,
   followUp,
+  historyControl,
+  holdRequests,
   newUser,
   panel,
   question,
   robot,
   signIn,
+  startApi,
   submit,
 } from "./utils/conversationPanel.ts"
-
-const historyControl = (page: Page) =>
-  panel(page).getByRole("button", { name: "History", exact: true })
 
 const earlier = (page: Page) => panel(page).getByRole("listitem")
 
 // The list alone: its address has a query
 const historyApi = "**/api/v1/conversations/?*"
-
-const asked = (page: Page, text: string) =>
-  panel(page).getByRole("heading", { name: text })
 
 test("A User finds an earlier Conversation of their own and continues it beside the page", async ({
   browser,
@@ -40,11 +40,7 @@ test("A User finds an earlier Conversation of their own and continues it beside 
     /Who has the keys\?/,
     /Where do I park\?/,
   ])
-  const saved = page.waitForResponse(
-    (response) =>
-      response.request().method() === "PUT" &&
-      response.url().endsWith("/conversations/current"),
-  )
+  const saved = currentSaved(page)
   await earlier(page).getByRole("button", { name: "Where do I park?" }).click()
 
   await expect(asked(page, "Where do I park?")).toBeVisible()
@@ -56,7 +52,7 @@ test("A User finds an earlier Conversation of their own and continues it beside 
   await expect(answers(page)).toHaveCount(2)
 
   // On the account, so it is still the one after a refresh
-  expect((await saved).ok()).toBe(true)
+  await saved
   await page.reload()
   await expect(asked(page, "Where do I park?")).toBeVisible()
 })
@@ -129,15 +125,7 @@ test("A Conversation chosen while a question is being answered stays the current
   await askQuestions(user, ["Where do I park?"])
   const page = await signIn(browser, user)
   await robot(page).click()
-  let answer = () => {}
-  const held = new Promise<void>((resolve) => {
-    answer = resolve
-  })
-  // Only the question's own address: the list has a query
-  await page.route("**/api/v1/conversations/", async (route) => {
-    await held
-    await route.continue()
-  })
+  const answer = await holdRequests(page, startApi)
   await question(page).fill("Who has the keys?")
   await submit(page)
   await historyControl(page).click()
@@ -161,16 +149,12 @@ test("A Conversation can be chosen while the current one is still loading", asyn
   const user = await newUser()
   await askQuestions(user, ["Where do I park?"])
   const page = await signIn(browser, user)
-  let load = () => {}
-  const held = new Promise<void>((resolve) => {
-    load = resolve
-  })
-  await page.route("**/api/v1/conversations/current", async (route) => {
-    if (route.request().method() === "GET") {
-      await held
-      await route.fulfill({ json: { conversation_id: null } })
-    } else await route.continue()
-  })
+  const load = await holdRequests(
+    page,
+    currentConversationApi,
+    (route) => route.fulfill({ json: { conversation_id: null } }),
+    "GET",
+  )
   await robot(page).click()
   await historyControl(page).click()
   await earlier(page).getByRole("button", { name: "Where do I park?" }).click()

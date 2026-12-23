@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { isAxiosError } from "axios"
 
 import {
   type Body_login_login_access_token as AccessToken,
@@ -9,6 +8,7 @@ import {
   UsersService,
 } from "@/client"
 import { handleError } from "@/utils"
+import { retryTransient } from "@/utils/retryTransient"
 import useCustomToast from "./useCustomToast"
 
 const isLoggedIn = () => {
@@ -25,18 +25,7 @@ const useAuth = () => {
     queryFn: async () => (await UsersService.readUserMe()).data,
     enabled: isLoggedIn(),
     // The User menu has no manual retry while the profile is unavailable.
-    retry: (failureCount, error) => {
-      if (failureCount >= 3 || !isAxiosError(error)) return false
-      const status = error.response?.status
-      return (
-        status === undefined ||
-        status === 429 ||
-        status === 502 ||
-        status === 503 ||
-        status === 504
-      )
-    },
-    retryDelay: (attempt) => 1000 * 2 ** attempt + Math.random() * 250,
+    ...retryTransient,
   })
 
   const login = async (data: AccessToken) => {
@@ -57,7 +46,14 @@ const useAuth = () => {
   const logout = () => {
     localStorage.removeItem("access_token")
     // The next person to sign in must not see data fetched for this one
-    queryClient.clear()
+    queryClient.getQueryCache().clear()
+    const mutations = queryClient.getMutationCache()
+    for (const mutation of mutations.getAll()) {
+      // One waiting to be sent, with this User's own token, still is
+      if (mutation.options.meta?.outlivesLogOut !== true) {
+        mutations.remove(mutation)
+      }
+    }
     navigate({ to: "/login" })
   }
 

@@ -8,12 +8,16 @@ import {
 import {
   answers,
   ask,
+  currentConversationApi,
+  currentSaved,
   followUp,
+  holdRequests,
   newUser,
   panel,
   question,
   robot,
   signIn,
+  startApi,
   submit,
 } from "./utils/conversationPanel.ts"
 import {
@@ -207,15 +211,11 @@ test("The current Conversation is kept through closing, New question, and anothe
   await expect(asked(elsewhere)).toBeVisible()
 
   // Emptied there, it stays on screen here until a refresh
-  const saved = elsewhere.waitForResponse(
-    (response) =>
-      response.request().method() === "PUT" &&
-      response.url().endsWith("/conversations/current"),
-  )
+  const saved = currentSaved(elsewhere)
   await panel(elsewhere).getByRole("button", { name: "New question" }).click()
   await expect(question(elsewhere)).toBeVisible()
   await expect(asked(elsewhere)).toHaveCount(0)
-  expect((await saved).ok()).toBe(true)
+  await saved
   await robot(elsewhere).click()
   await robot(elsewhere).click()
   await expect(question(elsewhere)).toBeVisible()
@@ -287,14 +287,7 @@ test("Closing the panel keeps a question being answered", async ({
 }) => {
   const page = await signIn(browser, await newUser())
   await robot(page).click()
-  let answer = () => {}
-  const held = new Promise<void>((resolve) => {
-    answer = resolve
-  })
-  await page.route("**/api/v1/conversations/", async (route) => {
-    await held
-    await route.continue()
-  })
+  const answer = await holdRequests(page, startApi)
 
   await question(page).fill("Where do I park?")
   await submit(page)
@@ -312,14 +305,7 @@ test("An answer that arrives after Log Out is not shown to the next User", async
   const [first, second] = [await newUser(), await newUser()]
   const page = await signIn(browser, first)
   await robot(page).click()
-  let answer = () => {}
-  const held = new Promise<void>((resolve) => {
-    answer = resolve
-  })
-  await page.route("**/api/v1/conversations/", async (route) => {
-    await held
-    await route.continue()
-  })
+  const answer = await holdRequests(page, startApi)
   await question(page).fill("Is this private?")
   await submit(page)
 
@@ -329,7 +315,7 @@ test("An answer that arrives after Log Out is not shown to the next User", async
   await submitLoginForm(page, second.email, second.password)
   await robot(page).click()
   await expect(question(page)).toBeVisible()
-  const answered = page.waitForResponse("**/api/v1/conversations/")
+  const answered = page.waitForResponse(startApi)
   answer()
   await (await answered).finished()
 
@@ -346,7 +332,7 @@ test("A Conversation that cannot be opened is not found, and New question goes o
   const [first, second] = [await newUser(), await newUser()]
   const [theirs] = await askQuestions(first, ["Who can see this?"])
   const page = await signIn(browser, second)
-  await page.route("**/api/v1/conversations/current", (route) =>
+  await page.route(currentConversationApi, (route) =>
     route.request().method() === "GET"
       ? route.fulfill({ json: { conversation_id: theirs.id } })
       : route.continue(),

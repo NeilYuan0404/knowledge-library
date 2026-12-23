@@ -7,6 +7,8 @@
 
 @theme inline {
   --font-sans: "Source Sans 3 Variable", ui-sans-serif, system-ui, sans-serif;
+  /* What sits below the top bar is placed by this */
+  --spacing-top-bar: 3.5rem;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

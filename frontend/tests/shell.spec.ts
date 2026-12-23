@@ -81,6 +81,9 @@ test("An Administrator sees all four destinations in the top bar", async ({
   await topBar(page).getByRole("link", { name: "Knowledge Library" }).click()
   await expect(page).toHaveURL("/")
   await expect(currentDestination(page)).toHaveAccessibleName("Home")
+  await expect(
+    page.getByRole("heading", { name: "Home", level: 1 }),
+  ).toBeAttached()
 })
 
 test("The account control recovers after two temporary profile failures", async ({
