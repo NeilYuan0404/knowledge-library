@@ -1,12 +1,21 @@
-import { type Browser, expect, type Page, test } from "@playwright/test"
+import { expect, type Page, test } from "@playwright/test"
 import {
   askQuestions,
-  createUser,
   createWorkspace,
   publishDocument,
   removeFromWorkspace,
 } from "./utils/accountsApi.ts"
-import { randomEmail, randomPassword } from "./utils/random.ts"
+import {
+  answers,
+  ask,
+  followUp,
+  newUser,
+  panel,
+  question,
+  robot,
+  signIn,
+  submit,
+} from "./utils/conversationPanel.ts"
 import {
   logInUser,
   logOutUser,
@@ -18,44 +27,6 @@ import {
 // A word no other Document in the library contains, so a question matches
 // only the Documents written around it
 const uniqueWord = () => `w${Math.random().toString(36).slice(2)}`
-
-const robot = (page: Page) =>
-  page.getByRole("banner").getByRole("button", { name: "Conversation" })
-
-const panel = (page: Page) =>
-  page.getByRole("complementary", { name: "Conversation" })
-
-const answers = (page: Page) =>
-  panel(page).getByRole("region", { name: "Answer" })
-
-const question = (page: Page) =>
-  panel(page).getByLabel("Question", { exact: true })
-
-const followUp = (page: Page) => panel(page).getByLabel("Follow-up question")
-
-const submit = (page: Page) =>
-  panel(page).getByRole("button", { name: "Ask", exact: true }).click()
-
-const ask = async (page: Page, text: string) => {
-  await question(page).fill(text)
-  await submit(page)
-  await expect(answers(page)).toHaveCount(1)
-}
-
-const signIn = async (
-  browser: Browser,
-  user: { email: string; password: string },
-) => {
-  const page = await openSignedOutPage(browser)
-  await logInUser(page, user.email, user.password)
-  return page
-}
-
-const newUser = async () => {
-  const user = { email: randomEmail(), password: randomPassword() }
-  const { id } = await createUser(user)
-  return { ...user, id }
-}
 
 /** A User who can read one Document, which answers questions with its word. */
 const newReader = async () => {
