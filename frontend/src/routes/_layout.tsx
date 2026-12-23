@@ -29,7 +29,15 @@ function Layout() {
       />
       <PanelLayout
         open={panelOpen}
-        panel={user && <ConversationPanel key={user.id} userId={user.id} />}
+        panel={
+          user && (
+            <ConversationPanel
+              key={user.id}
+              userId={user.id}
+              open={panelOpen}
+            />
+          )
+        }
       >
         <main className="mx-auto max-w-7xl px-4 py-6 md:p-8">
           <Outlet />

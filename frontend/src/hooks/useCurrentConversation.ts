@@ -34,11 +34,13 @@ export function useCurrentConversation(userId: string) {
       showErrorToast("The current Conversation could not be saved."),
   })
 
-  const makeCurrent = (conversationId: string | null) => {
+  const makeCurrent = async (conversationId: string | null) => {
     // An answer can arrive once its User has logged out, and someone else
     // has signed in
     const signedIn = queryClient.getQueryData<UserPublic>(["currentUser"])
     if (signedIn?.id !== userId) return
+    // One still loading must not replace the one just chosen
+    await queryClient.cancelQueries({ queryKey })
     queryClient.setQueryData(queryKey, conversationId)
     save.mutate(conversationId)
   }
