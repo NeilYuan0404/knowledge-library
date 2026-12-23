@@ -158,10 +158,13 @@ export const askQuestions = async (
   const { data: token } = await LoginService.loginAccessToken({
     body: { username: email, password },
   })
+  const started = []
   for (const question of questions) {
-    await ConversationsService.startConversation({
+    const { data } = await ConversationsService.startConversation({
       headers: { Authorization: `Bearer ${token.access_token}` },
       body: { question },
     })
+    started.push(data)
   }
+  return started
 }

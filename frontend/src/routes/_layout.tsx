@@ -1,7 +1,10 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router"
 
+import { ConversationPanel } from "@/components/Conversations/ConversationPanel"
+import { PanelLayout } from "@/components/Conversations/PanelLayout"
 import { TopBar } from "@/components/TopBar/TopBar"
-import { isLoggedIn } from "@/hooks/useAuth"
+import useAuth, { isLoggedIn } from "@/hooks/useAuth"
+import { usePanelOpen } from "@/hooks/usePanelOpen"
 
 export const Route = createFileRoute("/_layout")({
   component: Layout,
@@ -15,12 +18,23 @@ export const Route = createFileRoute("/_layout")({
 })
 
 function Layout() {
+  const { user } = useAuth()
+  const [panelOpen, setPanelOpen] = usePanelOpen(user?.id)
+
   return (
     <div className="min-h-svh">
-      <TopBar />
-      <main className="mx-auto max-w-7xl px-4 py-6 md:p-8">
-        <Outlet />
-      </main>
+      <TopBar
+        panelOpen={panelOpen}
+        onTogglePanel={() => setPanelOpen(!panelOpen)}
+      />
+      <PanelLayout
+        open={panelOpen}
+        panel={user && <ConversationPanel key={user.id} userId={user.id} />}
+      >
+        <main className="mx-auto max-w-7xl px-4 py-6 md:p-8">
+          <Outlet />
+        </main>
+      </PanelLayout>
     </div>
   )
 }

@@ -11,8 +11,12 @@ export const Route = createRootRoute({
       <Outlet />
       {import.meta.env.DEV ? (
         <>
-          <TanStackRouterDevtools position="bottom-right" />
-          <ReactQueryDevtools initialIsOpen={false} />
+          {/* On the left, clear of the Conversation panel's form */}
+          <TanStackRouterDevtools position="bottom-left" />
+          <ReactQueryDevtools
+            initialIsOpen={false}
+            buttonPosition="bottom-left"
+          />
         </>
       ) : null}
     </>

@@ -16,7 +16,7 @@ export async function logInUser(page: Page, email: string, password: string) {
   await submitLoginForm(page, email, password)
   await page.waitForURL("/")
   await expect(
-    page.getByRole("heading", { name: "Ask a question" }),
+    page.getByRole("heading", { name: "Recent Documents" }),
   ).toBeVisible()
 }
 
