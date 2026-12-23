@@ -1,6 +1,7 @@
-import { useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import { cn } from "@/lib/utils"
+import { PanelGap } from "./PanelGap"
 
 interface PanelLayoutProps {
   /** The current page */
@@ -8,29 +9,100 @@ interface PanelLayoutProps {
   /** What the panel holds */
   panel: React.ReactNode
   open: boolean
+  /** The width the User chose, in pixels, if they have */
+  width: number | undefined
+  onResize: (width: number) => void
+  /** Called when the User presses Escape while the panel covers the page */
+  onDismiss: () => void
 }
+
+// Tailwind's md, from which the panel is beside the page rather than over it
+const BESIDE_PAGE = "(min-width: 48rem)"
+const DEFAULT_WIDTH = 384
+const MIN_WIDTH = 320
+// About a phone's width, which every page is laid out for
+const MIN_PAGE_WIDTH = 400
+// The gap (w-3) and the panel's right margin (mr-2)
+const AROUND_PANEL = 20
 
 /**
  * Where the Conversation panel sits, whatever it holds: beside the current
  * page when wide, and over it, below the top bar, when narrow.
  */
-export function PanelLayout({ children, panel, open }: PanelLayoutProps) {
+export function PanelLayout({
+  children,
+  panel,
+  open,
+  width: chosen = DEFAULT_WIDTH,
+  onResize,
+  onDismiss,
+}: PanelLayoutProps) {
   // Loaded once it is first opened, then only hidden, so that closing it
   // keeps a question being typed or answered
   const [opened, setOpened] = useState(open)
   if (open && !opened) setOpened(true)
 
+  const layout = useRef<HTMLDivElement>(null)
+  const [available, setAvailable] = useState(0)
+  useLayoutEffect(() => {
+    const element = layout.current
+    if (!element) return
+    const measure = () => setAvailable(element.clientWidth)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!open) return
+    const dismiss = (event: KeyboardEvent) => {
+      // Not one that closed a menu or dialog, or an input method's own
+      if (event.key !== "Escape" || event.defaultPrevented) return
+      if (event.isComposing || window.matchMedia(BESIDE_PAGE).matches) return
+      onDismiss()
+    }
+    document.addEventListener("keydown", dismiss)
+    return () => document.removeEventListener("keydown", dismiss)
+  }, [open, onDismiss])
+
+  // Set only while the User is dragging, and theirs once they let go
+  const [dragged, setDragged] = useState<number>()
+  const max = Math.max(available - MIN_PAGE_WIDTH - AROUND_PANEL, MIN_WIDTH)
+  // Only what is shown fits the window: the width they chose is kept
+  const width = Math.min(Math.max(dragged ?? chosen, MIN_WIDTH), max)
+
   return (
-    <div className="flex items-start">
-      <div className="min-w-0 flex-1">{children}</div>
+    <div ref={layout} className="flex items-start">
+      {/* A container, so that a page lays itself out by the room it has
+          and not by the window's. While covered it is out of reach, of the
+          keyboard and screen readers too. */}
+      <div
+        className={cn(
+          "@container min-w-0 flex-1",
+          open && "invisible md:visible",
+        )}
+      >
+        {children}
+      </div>
+      {open && (
+        <PanelGap
+          width={width}
+          min={MIN_WIDTH}
+          max={max}
+          onDrag={setDragged}
+          onResize={onResize}
+        />
+      )}
       {opened && (
         <aside
           aria-label="Conversation"
           hidden={!open}
+          style={{ "--panel-width": `${width}px` } as React.CSSProperties}
           className={cn(
             "overflow-y-auto overscroll-contain bg-background",
             "fixed inset-x-0 top-14 bottom-0 z-5",
-            "md:sticky md:inset-x-auto md:bottom-auto md:h-[calc(100svh-3.5rem)] md:w-96 md:shrink-0 md:border-l",
+            "md:sticky md:inset-x-auto md:top-16 md:bottom-auto md:my-2 md:mr-2 md:h-[calc(100svh-4.5rem)] md:w-(--panel-width) md:shrink-0 md:rounded-lg md:border md:bg-card",
           )}
         >
           {panel}

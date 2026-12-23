@@ -119,8 +119,8 @@ export function DataTable<TData extends RecordData>({
       </div>
 
       {data.length > 0 && (
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+        <div className="flex flex-col @2xl:flex-row items-start @2xl:items-center justify-between gap-4">
+          <div className="flex flex-col @2xl:flex-row @2xl:items-center gap-4">
             <div className="text-sm text-muted-foreground">
               Showing{" "}
               {table.state.pagination.pageIndex *

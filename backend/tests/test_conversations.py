@@ -5,9 +5,11 @@ Postgres with the fake providers.
 The database is shared by every test, so each Document is written around a
 word of its own: questions match only the Documents meant to be found. Every
 test also starts with no Document left behind by another, which a question
-could otherwise match by a chance collision of words.
+could otherwise match by the words they share.
 """
 
+import math
+import re
 import uuid
 from collections.abc import Sequence
 
@@ -35,8 +37,28 @@ from tests.utils.utils import random_lower_string
 
 pytestmark = pytest.mark.usefixtures("no_other_documents")
 
-# Wide enough that words of different Documents rarely share a bucket
-EMBEDDER = FakeEmbeddingProvider(dimensions=1024)
+
+class DistinctWordsEmbedder(FakeEmbeddingProvider):
+    """
+    The fake, giving each word a dimension of its own. Hashing puts two words
+    in one bucket now and then, which makes texts more alike than the words
+    they share, and these tests depend on exactly how alike texts are.
+    """
+
+    def __init__(self, dimensions: int) -> None:
+        super().__init__(dimensions)
+        self.buckets: dict[str, int] = {}
+
+    def _embed(self, text: str) -> list[float]:
+        vector = [0.0] * self.dimensions
+        for word in re.findall(r"\w+", text.lower()):
+            # Past the last dimension this is an IndexError, never a collision
+            vector[self.buckets.setdefault(word, len(self.buckets))] += 1.0
+        norm = math.hypot(*vector)
+        return [value / norm for value in vector]
+
+
+EMBEDDER = DistinctWordsEmbedder(dimensions=1024)
 
 
 def publish(
@@ -228,7 +250,9 @@ def test_the_relevance_threshold_decides_what_is_alike_enough(
     db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     user = create_random_user(db)
-    word = random_lower_string()
+    # Hashed into 1024 buckets, this word falls in the same one as "other",
+    # which would make the Document alike enough to cite
+    word = "zkglstbscipjljeozakycqtkwxzxyeon"
     # Shares one word in three with the question
     document = publish(db, user, title="Faint", body=f"{word} other things")
     question = f"{word} unrelated words"
