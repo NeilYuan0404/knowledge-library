@@ -25,7 +25,7 @@ function MyWorkspaces() {
 
   return (
     <section aria-labelledby="your-workspaces" className="flex flex-col gap-3">
-      <h2 id="your-workspaces" className="text-xl font-semibold tracking-tight">
+      <h2 id="your-workspaces" className="text-xl heading">
         Your Workspaces
       </h2>
       {isPending ? (
@@ -63,10 +63,7 @@ function RecentDocuments() {
   return (
     <section aria-labelledby="recent-documents" className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-4">
-        <h2
-          id="recent-documents"
-          className="text-xl font-semibold tracking-tight"
-        >
+        <h2 id="recent-documents" className="text-xl heading">
           Recent Documents
         </h2>
         <Link

@@ -19,10 +19,7 @@ function Conversations() {
         aria-labelledby="your-conversations"
         className="flex flex-col gap-3"
       >
-        <h2
-          id="your-conversations"
-          className="text-xl font-semibold tracking-tight"
-        >
+        <h2 id="your-conversations" className="text-xl heading">
           Your Conversations
         </h2>
         <ConversationList />

@@ -105,7 +105,7 @@ function ConversationPage() {
 function Message({ message }: { message: ConversationMessagePublic }) {
   if (message.role === "question") {
     return (
-      <h2 className="text-xl font-semibold tracking-tight wrap-anywhere whitespace-pre-wrap">
+      <h2 className="text-xl heading wrap-anywhere whitespace-pre-wrap">
         <span className="sr-only">You asked: </span>
         {message.content}
       </h2>
