@@ -38,22 +38,34 @@ from tests.utils.utils import random_lower_string
 pytestmark = pytest.mark.usefixtures("no_other_documents")
 
 
-class DistinctWordsEmbedder(FakeEmbeddingProvider):
+class DistinctWordsEmbedder:
     """
-    The fake, giving each word a dimension of its own. Hashing puts two words
-    in one bucket now and then, which makes texts more alike than the words
-    they share, and these tests depend on exactly how alike texts are.
+    An `EmbeddingProvider` giving each word a dimension of its own. The fake
+    hashes words, which puts two in one bucket now and then and makes texts
+    more alike than the words they share, and these tests depend on exactly
+    how alike texts are.
     """
 
     def __init__(self, dimensions: int) -> None:
-        super().__init__(dimensions)
-        self.buckets: dict[str, int] = {}
+        self.dimensions = dimensions
+        self.words: dict[str, int] = {}
 
-    def _embed(self, text: str) -> list[float]:
+    @property
+    def model(self) -> str:
+        return f"distinct-words-{self.dimensions}"
+
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        return [self._vector(text) for text in texts]
+
+    def _vector(self, text: str) -> list[float]:
+        words = re.findall(r"\w+", text.lower())
+        # A text without words still needs a vector that can be stored
+        if not words:
+            return [1.0 / math.sqrt(self.dimensions)] * self.dimensions
         vector = [0.0] * self.dimensions
-        for word in re.findall(r"\w+", text.lower()):
+        for word in words:
             # Past the last dimension this is an IndexError, never a collision
-            vector[self.buckets.setdefault(word, len(self.buckets))] += 1.0
+            vector[self.words.setdefault(word, len(self.words))] += 1.0
         norm = math.hypot(*vector)
         return [value / norm for value in vector]
 
@@ -250,9 +262,7 @@ def test_the_relevance_threshold_decides_what_is_alike_enough(
     db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     user = create_random_user(db)
-    # Hashed into 1024 buckets, this word falls in the same one as "other",
-    # which would make the Document alike enough to cite
-    word = "zkglstbscipjljeozakycqtkwxzxyeon"
+    word = random_lower_string()
     # Shares one word in three with the question
     document = publish(db, user, title="Faint", body=f"{word} other things")
     question = f"{word} unrelated words"
@@ -634,3 +644,42 @@ def test_a_turn_asked_after_one_no_longer_readable_never_reaches_the_model(
     follow_up(db, user, conversation, f"{kept} only?", llm)
 
     assert llm.histories == [[]]
+
+
+def test_a_users_current_conversation_is_the_last_saved_until_emptied(
+    db: Session,
+) -> None:
+    user = create_random_user(db)
+    first, second = ask(db, user, "One?"), ask(db, user, "Two?")
+    assert conversations.read_current_conversation(db, owner=user) is None
+
+    # None saved yet, then replaced, saved again, emptied, and emptied again
+    for conversation_id in (first.id, second.id, second.id, None, None, first.id):
+        conversations.save_current_conversation(
+            db, owner=user, conversation_id=conversation_id
+        )
+        db.expire_all()
+        assert (
+            conversations.read_current_conversation(db, owner=user) == conversation_id
+        )
+
+
+def test_nobody_else_can_read_or_change_a_current_conversation(db: Session) -> None:
+    owner = create_random_user(db)
+    mine = ask(db, owner, "Mine?").id
+    conversations.save_current_conversation(db, owner=owner, conversation_id=mine)
+
+    for other in (create_random_user(db), make_administrator(db)):
+        assert conversations.read_current_conversation(db, owner=other) is None
+        theirs = ask(db, other, "Theirs?").id
+        conversations.save_current_conversation(db, owner=other, conversation_id=theirs)
+        # Someone else's is refused as a missing one is, and changes nothing
+        for refused in (mine, uuid.uuid4()):
+            with pytest.raises(conversations.ConversationNotFound):
+                conversations.save_current_conversation(
+                    db, owner=other, conversation_id=refused
+                )
+        assert conversations.read_current_conversation(db, owner=other) == theirs
+        conversations.save_current_conversation(db, owner=other, conversation_id=None)
+
+    assert conversations.read_current_conversation(db, owner=owner) == mine
