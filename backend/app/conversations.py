@@ -229,7 +229,7 @@ def save_current_conversation(
     save wins, whatever was saved before it.
     """
     if conversation_id is None:
-        session.execute(
+        session.exec(
             delete(CurrentConversation).where(
                 col(CurrentConversation.user_id) == owner.id
             )
@@ -237,7 +237,7 @@ def save_current_conversation(
     else:
         _owned(session, owner=owner, conversation_id=conversation_id)
         # One statement, so two first saves at once do not collide
-        session.execute(
+        session.exec(
             insert(CurrentConversation)
             .values(user_id=owner.id, conversation_id=conversation_id)
             .on_conflict_do_update(
