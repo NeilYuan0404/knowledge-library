@@ -40,7 +40,15 @@ function Layout() {
           setPanelOpen(false)
           robot.current?.focus()
         }}
-        panel={user && <ConversationPanel key={user.id} userId={user.id} />}
+        panel={
+          user && (
+            <ConversationPanel
+              key={user.id}
+              userId={user.id}
+              open={panelOpen}
+            />
+          )
+        }
       >
         <main className="mx-auto max-w-7xl px-4 py-6 @3xl:p-8">
           <Outlet />

@@ -4,24 +4,21 @@ import {
   createWorkspace,
   publishDocument,
 } from "./utils/accountsApi.ts"
+import {
+  newUser,
+  panel,
+  question,
+  robot,
+  signIn,
+} from "./utils/conversationPanel.ts"
 import { randomEmail, randomPassword } from "./utils/random.ts"
 import { findRowOnAnyTablePage } from "./utils/table.ts"
 import {
   logInUser,
   logOutUser,
   openAccountMenu,
-  openSignedOutPage,
   submitLoginForm,
 } from "./utils/user.ts"
-
-const robot = (page: Page) =>
-  page.getByRole("banner").getByRole("button", { name: "Conversation" })
-
-const panel = (page: Page) =>
-  page.getByRole("complementary", { name: "Conversation" })
-
-const question = (page: Page) =>
-  panel(page).getByLabel("Question", { exact: true })
 
 // What the User drags or, by keyboard, moves to size the panel
 const gap = (page: Page) =>
@@ -50,22 +47,14 @@ const dragGap = async (page: Page, by: number) => {
   await page.mouse.move(startX + by, startY, { steps: 4 })
 }
 
-const newUser = async () => {
-  const user = { email: randomEmail(), password: randomPassword() }
-  await createUser(user)
-  return user
-}
-
 /** A User who has just opened the panel in a window this wide. */
 const openPanel = async (
   browser: Browser,
   width: number,
   user?: { email: string; password: string },
 ) => {
-  const { email, password } = user ?? (await newUser())
-  const page = await openSignedOutPage(browser)
+  const page = await signIn(browser, user ?? (await newUser()))
   await page.setViewportSize({ width, height: 800 })
-  await logInUser(page, email, password)
   await robot(page).click()
   await expect(question(page)).toBeVisible()
   return page
