@@ -1,12 +1,20 @@
 import { Link } from "@tanstack/react-router"
+import { Bot } from "lucide-react"
 
 import { Appearance } from "@/components/Common/Appearance"
+import { IconControl } from "@/components/Common/IconControl"
 import { Wordmark } from "@/components/Common/Wordmark"
 import useAuth from "@/hooks/useAuth"
 import { Destinations, DestinationsMenu } from "./Destinations"
 import { UserMenu } from "./UserMenu"
 
-export function TopBar() {
+interface TopBarProps {
+  /** Whether the Conversation panel is open */
+  panelOpen: boolean
+  onTogglePanel: () => void
+}
+
+export function TopBar({ panelOpen, onTogglePanel }: TopBarProps) {
   const { user: currentUser } = useAuth()
   const isAdministrator = currentUser?.is_administrator ?? false
 
@@ -18,7 +26,17 @@ export function TopBar() {
           <Wordmark />
         </Link>
         <Destinations isAdministrator={isAdministrator} />
-        <div className="ml-auto flex min-w-0 items-center gap-1">
+        <div className="ml-auto flex min-w-0 items-center md:gap-1">
+          {/* Whose panel it is must be known before it can be opened */}
+          {currentUser && (
+            <IconControl
+              icon={Bot}
+              name="Conversation"
+              aria-expanded={panelOpen}
+              onClick={onTogglePanel}
+              className="aria-expanded:bg-primary/10 aria-expanded:text-primary"
+            />
+          )}
           <Appearance />
           {currentUser && <UserMenu user={currentUser} />}
         </div>
