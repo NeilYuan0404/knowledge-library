@@ -81,7 +81,7 @@ The production model choice is [ADR 0003](./docs/adr/0003-openai-for-embeddings-
 
 Signed-in home, with readable Documents:
 
-![Signed-in dashboard](docs/mvp-acceptance/screenshots/02-signed-in.png)
+![Signed-in home](docs/mvp-acceptance/screenshots/02-signed-in.png)
 
 A colleague reading a published Document:
 
@@ -149,13 +149,19 @@ uv run bash scripts/test.sh
 
 The backend tests always use the offline fakes.
 
-Playwright, with the API already running:
+Playwright, from the repository root, with the API already running:
 
 ```bash
 bun run --filter frontend test
 ```
 
-GitHub Actions runs backend tests, Playwright, and a Compose smoke build.
+That script runs `bunx playwright test`. GitHub Actions runs the same suite with:
+
+```bash
+docker compose run --rm playwright bunx playwright test
+```
+
+GitHub Actions runs backend tests, Playwright, a Compose smoke build, pre-commit, and zizmor.
 
 ## Documentation
 
@@ -172,6 +178,8 @@ GitHub Actions runs backend tests, Playwright, and a Compose smoke build.
 ## Current status
 
 The library path is implemented: accounts, Workspaces, Documents, permission-aware retrieval, citations, refusals, and private Conversations.
+
+The restyle is on main.
 
 Still open:
 
