@@ -56,9 +56,8 @@ export function ConversationPanel({ userId, open }: ConversationPanelProps) {
             ref={historyControl}
             icon={History}
             name="History"
-            aria-expanded={inHistory}
+            expanded={inHistory}
             onClick={() => setInHistory(!inHistory)}
-            className="aria-expanded:bg-primary/10 aria-expanded:text-primary"
           />
         </div>
       </header>

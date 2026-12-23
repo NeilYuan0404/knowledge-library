@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test"
 import { askQuestions } from "./utils/accountsApi.ts"
 import {
   ask,
+  asked,
   currentConversationApi,
   currentSaved,
   followUp,
@@ -20,9 +21,6 @@ import {
   openAccountMenu,
   submitLoginForm,
 } from "./utils/user.ts"
-
-const asked = (page: Page, text: string) =>
-  panel(page).getByRole("heading", { name: text })
 
 const choose = async (page: Page, text: string) => {
   await historyControl(page).click()

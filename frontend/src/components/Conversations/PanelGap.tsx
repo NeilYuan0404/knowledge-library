@@ -13,6 +13,9 @@ interface PanelGapProps {
 
 const KEY_STEP = 20
 
+/** In pixels */
+export const GAP_WIDTH = 12
+
 /**
  * The gap between the current page and the panel, dragged to size the panel.
  * With the keyboard, arrows size it, and Home and End make it least and most.
@@ -74,8 +77,9 @@ export function PanelGap({ width, min, max, onDrag, onResize }: PanelGapProps) {
         onDrag(undefined)
         if (drag.current.width !== undefined) onResize(drag.current.width)
       }}
+      style={{ width: GAP_WIDTH }}
       data-dragging={dragging || undefined}
-      className="group/gap sticky top-14 hidden h-[calc(100svh-3.5rem)] w-3 shrink-0 cursor-col-resize touch-none items-center justify-center outline-none select-none md:flex"
+      className="group/gap sticky top-top-bar hidden h-[calc(100svh-var(--spacing-top-bar))] shrink-0 cursor-col-resize touch-none items-center justify-center outline-none select-none md:flex"
     >
       {/* The light, only while dragging */}
       <span className="absolute inset-y-2 w-0.5 rounded-full bg-primary opacity-0 shadow-[0_0_10px_2px_var(--primary)] group-data-dragging/gap:opacity-100 motion-safe:transition-opacity" />

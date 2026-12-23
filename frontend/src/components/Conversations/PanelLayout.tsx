@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import { cn } from "@/lib/utils"
-import { PanelGap } from "./PanelGap"
+import { GAP_WIDTH, PanelGap } from "./PanelGap"
 
 interface PanelLayoutProps {
   /** The current page */
@@ -22,8 +22,8 @@ const DEFAULT_WIDTH = 384
 const MIN_WIDTH = 320
 // About a phone's width, which every page is laid out for
 const MIN_PAGE_WIDTH = 400
-// The gap (w-3) and the panel's right margin (mr-2)
-const AROUND_PANEL = 20
+// Around the panel when beside the page, except at the gap
+const MARGIN = 8
 
 /**
  * Where the Conversation panel sits, whatever it holds: beside the current
@@ -68,7 +68,10 @@ export function PanelLayout({
 
   // Set only while the User is dragging, and theirs once they let go
   const [dragged, setDragged] = useState<number>()
-  const max = Math.max(available - MIN_PAGE_WIDTH - AROUND_PANEL, MIN_WIDTH)
+  const max = Math.max(
+    available - MIN_PAGE_WIDTH - GAP_WIDTH - MARGIN,
+    MIN_WIDTH,
+  )
   // Only what is shown fits the window: the width they chose is kept
   const width = Math.min(Math.max(dragged ?? chosen, MIN_WIDTH), max)
 
@@ -98,11 +101,16 @@ export function PanelLayout({
         <aside
           aria-label="Conversation"
           hidden={!open}
-          style={{ "--panel-width": `${width}px` } as React.CSSProperties}
+          style={
+            {
+              "--panel-width": `${width}px`,
+              "--panel-margin": `${MARGIN}px`,
+            } as React.CSSProperties
+          }
           className={cn(
             "overflow-y-auto overscroll-contain bg-background",
-            "fixed inset-x-0 top-14 bottom-0 z-5",
-            "md:sticky md:inset-x-auto md:top-16 md:bottom-auto md:my-2 md:mr-2 md:h-[calc(100svh-4.5rem)] md:w-(--panel-width) md:shrink-0 md:rounded-lg md:border md:bg-card",
+            "fixed inset-x-0 top-top-bar bottom-0 z-5",
+            "md:sticky md:inset-x-auto md:top-[calc(var(--spacing-top-bar)+var(--panel-margin))] md:bottom-auto md:my-(--panel-margin) md:mr-(--panel-margin) md:h-[calc(100svh-var(--spacing-top-bar)-2*var(--panel-margin))] md:w-(--panel-width) md:shrink-0 md:rounded-lg md:border md:bg-card",
           )}
         >
           {panel}

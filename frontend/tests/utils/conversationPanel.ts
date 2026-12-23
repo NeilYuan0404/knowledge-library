@@ -15,6 +15,10 @@ export const answers = (page: Page) =>
 export const question = (page: Page) =>
   panel(page).getByLabel("Question", { exact: true })
 
+/** The heading a question is shown as in the open Conversation. */
+export const asked = (page: Page, text: string) =>
+  panel(page).getByRole("heading", { name: text })
+
 export const followUp = (page: Page) =>
   panel(page).getByLabel("Follow-up question")
 

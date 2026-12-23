@@ -11,6 +11,8 @@ interface IconControlProps
   name: string
   /** Where it leads; without it, the control is a button */
   link?: LinkProps
+  /** Whether what it shows and hides is open, for a control that does so */
+  expanded?: boolean
 }
 
 /** An icon-only control, such as those in the top bar. */
@@ -18,6 +20,7 @@ export function IconControl({
   icon: Icon,
   name,
   link,
+  expanded,
   className,
   ...props
 }: IconControlProps) {
@@ -38,9 +41,12 @@ export function IconControl({
       size="icon"
       className={cn(
         "group/icon-control relative text-muted-foreground hover:text-foreground",
+        expanded !== undefined &&
+          "aria-expanded:bg-primary/10 aria-expanded:text-primary",
         className,
       )}
       asChild={!!link}
+      aria-expanded={expanded}
       {...props}
     >
       {link ? <Link {...link}>{content}</Link> : content}
