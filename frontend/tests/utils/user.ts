@@ -20,8 +20,23 @@ export async function logInUser(page: Page, email: string, password: string) {
   ).toBeVisible()
 }
 
+const accountControl = (page: Page) =>
+  page.getByRole("banner").getByRole("button", { name: "Account" })
+
+export async function openAccountMenu(page: Page) {
+  await accountControl(page).click()
+}
+
+/** The account menu names the User who is signed in; it is closed again. */
+export async function expectSignedInAs(page: Page, email: string) {
+  await openAccountMenu(page)
+  await expect(page.getByRole("menu")).toContainText(email)
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menu")).toHaveCount(0)
+}
+
 export async function logOutUser(page: Page) {
-  await page.getByTestId("user-menu").click()
+  await openAccountMenu(page)
   await page.getByRole("menuitem", { name: "Log out" }).click()
   await page.goto("/login")
 }
