@@ -82,7 +82,7 @@ const UserInformation = () => {
 
   return (
     <div className="flex max-w-xl flex-col gap-3">
-      <h2 className="text-xl font-semibold tracking-tight">User Information</h2>
+      <h2 className="text-xl heading">User Information</h2>
       <Form {...form}>
         <form
           onSubmit={form.handleSubmit(onSubmit)}

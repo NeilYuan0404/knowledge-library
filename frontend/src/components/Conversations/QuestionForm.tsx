@@ -69,6 +69,7 @@ export function QuestionForm({
                   rows={rows}
                   placeholder={placeholder}
                   disabled={pending}
+                  className="max-h-80 border-primary/60 shadow-[0_0_10px] shadow-primary/25 dark:border-primary/60"
                   {...field}
                 />
               </FormControl>

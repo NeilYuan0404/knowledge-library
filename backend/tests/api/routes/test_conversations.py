@@ -307,6 +307,84 @@ def test_answers_citing_a_lost_or_deleted_document_stay_and_its_citation_is_not_
     assert r.json()["messages"][:6] == before["messages"]
 
 
+CURRENT = f"{CONVERSATIONS}/current"
+
+
+def started(client: TestClient, headers: dict[str, str], question: str) -> str:
+    r = client.post(f"{CONVERSATIONS}/", headers=headers, json={"question": question})
+    assert r.status_code == 200
+    conversation_id: str = r.json()["id"]
+    return conversation_id
+
+
+def test_a_user_saves_and_empties_their_current_conversation(
+    client: TestClient, db: Session
+) -> None:
+    _, user = signed_in_user(client, db)
+    r = client.get(CURRENT, headers=user)
+    assert (r.status_code, r.json()) == (200, {"conversation_id": None})
+    first, second = started(client, user, "One?"), started(client, user, "Two?")
+
+    # The last save wins, and every later read has it
+    for conversation_id in (first, second, first, None):
+        r = client.put(CURRENT, headers=user, json={"conversation_id": conversation_id})
+        assert (r.status_code, r.json()) == (200, {"conversation_id": conversation_id})
+        r = client.get(CURRENT, headers=user)
+        assert r.json() == {"conversation_id": conversation_id}
+
+
+def test_nobody_else_can_read_or_change_a_users_current_conversation(
+    client: TestClient, db: Session, administrator_token_headers: dict[str, str]
+) -> None:
+    _, owner = signed_in_user(client, db)
+    _, other = signed_in_user(client, db)
+    mine = started(client, owner, "Mine?")
+    client.put(CURRENT, headers=owner, json={"conversation_id": mine})
+
+    for headers in (other, administrator_token_headers):
+        theirs = started(client, headers, "Theirs?")
+        r = client.put(CURRENT, headers=headers, json={"conversation_id": theirs})
+        assert r.status_code == 200
+        # Refused, and what they had saved stays
+        r = client.put(CURRENT, headers=headers, json={"conversation_id": mine})
+        assert (r.status_code, r.json()) == (404, {"detail": "Conversation not found"})
+        r = client.get(CURRENT, headers=headers)
+        assert r.json() == {"conversation_id": theirs}
+        client.put(CURRENT, headers=headers, json={"conversation_id": None})
+
+    r = client.get(CURRENT, headers=owner)
+    assert r.json() == {"conversation_id": mine}
+
+
+def test_saving_a_missing_conversation_as_current_is_not_found(
+    client: TestClient, db: Session
+) -> None:
+    _, user = signed_in_user(client, db)
+
+    r = client.put(
+        CURRENT,
+        headers=user,
+        json={"conversation_id": "00000000-0000-0000-0000-000000000000"},
+    )
+
+    assert (r.status_code, r.json()) == (404, {"detail": "Conversation not found"})
+
+
+def test_which_conversation_is_current_must_be_said(
+    client: TestClient, db: Session
+) -> None:
+    _, user = signed_in_user(client, db)
+
+    r = client.put(CURRENT, headers=user, json={})
+
+    assert r.status_code == 422
+
+
+def test_the_current_conversation_needs_a_session(client: TestClient) -> None:
+    assert client.get(CURRENT).status_code == 401
+    assert client.put(CURRENT, json={"conversation_id": None}).status_code == 401
+
+
 class HistoryRecordingLLM:
     """Cites only the source titled "Kept", and keeps what it was sent."""
 

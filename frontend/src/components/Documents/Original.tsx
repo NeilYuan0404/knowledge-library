@@ -49,7 +49,7 @@ export function Original({
   })
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 rounded-lg border bg-card px-4 py-3 @2xl:flex-row @2xl:items-center @2xl:justify-between">
       <div className="flex min-w-0 items-center gap-3">
         <FileText className="size-8 shrink-0 text-muted-foreground" />
         <div className="flex min-w-0 flex-col">

@@ -9,7 +9,7 @@ const ErrorComponent = () => {
     >
       <div className="flex flex-col gap-1">
         <p className="text-sm font-medium text-muted-foreground">Error</p>
-        <h1 className="text-3xl font-semibold tracking-tight">Oops!</h1>
+        <h1 className="text-3xl heading">Oops!</h1>
         <p className="text-muted-foreground">
           Something went wrong. Please try again.
         </p>

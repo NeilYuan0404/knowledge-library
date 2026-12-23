@@ -4,7 +4,6 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { DocumentsService } from "@/client"
 import { CenteredMessage } from "@/components/Common/CenteredMessage"
 import { LoadFailed } from "@/components/Common/LoadFailed"
-import { AskQuestion } from "@/components/Conversations/AskQuestion"
 import { DocumentItem } from "@/components/Documents/DocumentItem"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useMyWorkspaces } from "@/hooks/useMyWorkspaces"
@@ -25,7 +24,7 @@ function MyWorkspaces() {
 
   return (
     <section aria-labelledby="your-workspaces" className="flex flex-col gap-3">
-      <h2 id="your-workspaces" className="text-xl font-semibold tracking-tight">
+      <h2 id="your-workspaces" className="text-xl heading">
         Your Workspaces
       </h2>
       {isPending ? (
@@ -63,10 +62,7 @@ function RecentDocuments() {
   return (
     <section aria-labelledby="recent-documents" className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-4">
-        <h2
-          id="recent-documents"
-          className="text-xl font-semibold tracking-tight"
-        >
+        <h2 id="recent-documents" className="text-xl heading">
           Recent Documents
         </h2>
         <Link
@@ -101,11 +97,9 @@ function RecentDocuments() {
 
 function Home() {
   return (
-    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12">
-      <div className="flex min-w-0 flex-col gap-8">
-        <AskQuestion />
-        <RecentDocuments />
-      </div>
+    <div className="grid grid-cols-1 gap-8 @4xl:grid-cols-[minmax(0,1fr)_20rem] @4xl:gap-12">
+      <h1 className="sr-only">Home</h1>
+      <RecentDocuments />
       <MyWorkspaces />
     </div>
   )

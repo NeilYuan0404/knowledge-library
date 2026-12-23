@@ -8,6 +8,7 @@ import {
 import { randomEmail, randomPassword } from "./utils/random"
 import { findRowOnAnyTablePage, returnToTab } from "./utils/table"
 import {
+  expectSignedInAs,
   logInUser,
   openPageUntilSignedOut,
   openSignedOutPage,
@@ -541,11 +542,11 @@ test.describe("Dismissed Administrator", () => {
     // ...and they land on Home, still signed in, without the
     // Administrator pages
     await page.waitForURL("/")
-    await expect(page.getByTestId("user-menu")).toContainText(email)
+    await expectSignedInAs(page, email)
     await expect(page.getByRole("link", { name: "Users" })).toHaveCount(0)
 
     await page.goto("/users")
     await page.waitForURL("/")
-    await expect(page.getByTestId("user-menu")).toContainText(email)
+    await expectSignedInAs(page, email)
   })
 })
